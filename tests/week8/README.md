@@ -70,3 +70,21 @@ $adb="$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"; & $adb -s emulator-
 ```
 
 Đường dẫn APK ở trên tính từ `tests/week8`; nếu đứng ở thư mục gốc `PhishGuardVN-khiem-qa`, dùng `..\PhishGuardVN-w8-hy-review\mobile\app\build\app\outputs\flutter-apk\app-debug.apk`. Tắt Wi-Fi và dữ liệu di động trên emulator riêng; mở app và làm theo ma trận. Sau kiểm thử, bật lại mạng cho emulator nếu cần.
+
+### Kiểm lại commit 7c866eb và lỗi asset
+
+Tại checkout Android đúng `7c866eb892ee97c5ff089f3eae34a441b4b391d6`, trong `mobile/app` chạy `flutter analyze --no-pub`, `flutter test --no-pub --reporter expanded` và `flutter build apk --debug --no-pub`. Xem ma trận để phân biệt kết quả của từng SHA.
+
+Từ thư mục gốc QA, lệnh dưới đây build một APK thử với asset Student bị thay đổi một byte, lưu vào thư mục tạm và khôi phục asset cùng APK build trước đó. Chỉ cài APK này lên emulator QA riêng, sau đó cài lại APK bình thường. Không phát hành APK thử:
+
+```powershell
+$qaApk=Join-Path $env:TEMP 'phishguard-student-corrupt-qa.apk'; python tests/week8/build_corrupt_student_apk.py --app ..\PhishGuardVN-w8-hy-review\mobile\app --flutter D:\tools\flutter\bin\flutter.bat --output $qaApk
+```
+
+Chọn đúng ID emulator QA rồi cài thử, mở app và kiểm thông báo, trạng thái nút phân tích và việc không tự đổi engine. Lệnh bên dưới chỉ là ví dụ: `emulator-5554` phải được xác nhận bằng `adb devices -l` và `adb -s emulator-5554 emu avd name` trước khi chạy.
+
+```powershell
+$adb=Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe'; & $adb -s emulator-5554 install -r $qaApk
+```
+
+Sau đó cài lại APK bình thường đã build bằng `flutter build apk --debug --no-pub`; khi cần, bật lại mạng trên emulator QA.
