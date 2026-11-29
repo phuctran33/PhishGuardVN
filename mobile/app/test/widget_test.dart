@@ -8,62 +8,23 @@ import 'package:phishguard_android/src/bootstrap.dart';
 import 'package:phishguard_android/src/extractor_loader.dart';
 import 'package:phishguard_android/src/home_page.dart';
 import 'package:phishguard_android/src/parity_page.dart';
+import 'package:phishguard_android/src/student_loader.dart';
 import 'package:phishguard_android/src/teacher_contract.dart';
 import 'package:phishguard_android/src/teacher_loader.dart';
-import 'package:phishguard_android/src/url_classifier.dart';
 import 'package:phishguard_features/phishguard_features.dart';
 
+import 'support/engine_fakes.dart';
 import 'support/map_bundle.dart';
 
-E2Extractor _extractor() {
-  final psl = PublicSuffixList.fromRules(['com', 'vn', 'com.vn', 'top']);
-  const csv = 'brand_id,canonical_name,aliases,official_domains,official_suffixes,typo_ignore_tokens\n'
-      'vcb,Vietcombank,VCB,vietcombank.com.vn,,\n';
-  return E2Extractor(psl, BrandReference.fromBytes(Uint8List.fromList(utf8.encode(csv))));
+Future<void> _pumpHome(WidgetTester tester, AppRuntime runtime) async {
+  await tester.pumpWidget(MaterialApp(home: HomePage(runtime: runtime)));
 }
 
-/// Lớp giả đi qua đúng đoạn bảo vệ của GuardedClassifier; chỉ [infer] là giả.
-class _FakeClassifier extends GuardedClassifier {
-  _FakeClassifier(super.extractor, {this.phishing = true, this.failWith});
-
-  final bool phishing;
-  final Object? failWith;
-  int inferCalls = 0;
-
-  @override
-  Classified infer(String url) {
-    inferCalls++;
-    final error = failWith;
-    if (error != null) throw error;
-    return Classified(
-      phishing: phishing,
-      score: phishing ? 0.91 : 0.12,
-      threshold: teacherThreshold,
-      decisionRule: teacherDecisionRule,
-      modelVersion: teacherModelVersion,
-    );
-  }
-}
-
-const _teacherInfo = TeacherRuntimeInfo(
-  modelVersion: teacherModelVersion,
-  threshold: teacherThreshold,
-  decisionRule: teacherDecisionRule,
-  sourceBundleSha256: teacherSourceBundleSha256,
-  svmBytes: 10,
-  modelBytes: 20,
-  timings: TeacherLoadTimings(
-    read: Duration(milliseconds: 1),
-    hash: Duration(milliseconds: 2),
-    parse: Duration(milliseconds: 3),
-    build: Duration(milliseconds: 4),
-  ),
-);
-
-Future<void> _pumpHome(WidgetTester tester, E2Extractor extractor, UrlClassifier classifier) async {
-  await tester.pumpWidget(MaterialApp(
-    home: HomePage(extractor: extractor, classifier: classifier, teacherInfo: _teacherInfo),
-  ));
+/// Các test dưới đây kiểm thẻ kết quả Teacher nên chọn Teacher tường minh
+/// (mặc định của app là Student).
+Future<void> _useTeacher(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('engine_teacher')));
+  await tester.pump();
 }
 
 Future<void> _analyze(WidgetTester tester, String url) async {
@@ -72,13 +33,8 @@ Future<void> _analyze(WidgetTester tester, String url) async {
   await tester.pump();
 }
 
-AppRuntime _runtime(E2Extractor extractor, UrlClassifier classifier) => AppRuntime(
-      extractorInfo: LoadedExtractor(extractor, 4, 1, 'a' * 64),
-      teacherInfo: _teacherInfo,
-      classifier: classifier,
-    );
-
-Map<String, dynamic> _parityCase(E2Extractor extractor, String name, String url) {
+Map<String, dynamic> _parityCase(
+    E2Extractor extractor, String name, String url) {
   final r = extractor.extract(url);
   final p = r.parsed;
   return {
@@ -95,16 +51,22 @@ Map<String, dynamic> _parityCase(E2Extractor extractor, String name, String url)
       'query': p.query,
       'is_ip': p.isIp,
     },
-    'expected': r.isClassifiable ? r.toMap() : {for (final n in e2FeatureOrder) n: null},
+    'expected':
+        r.isClassifiable ? r.toMap() : {for (final n in e2FeatureOrder) n: null},
   };
 }
 
+AppRuntime _runtimeWith(FakeTeacherClassifier teacher) =>
+    buildRuntime(teacherClassifier: teacher);
+
 void main() {
-  group('màn hình chính', () {
-    testWidgets('phishing: hiển thị nhãn, điểm, ngưỡng, quy tắc, phiên bản và cảnh báo', (tester) async {
-      final extractor = _extractor();
-      final classifier = _FakeClassifier(extractor, phishing: true);
-      await _pumpHome(tester, extractor, classifier);
+  group('màn hình chính (Teacher chọn tường minh)', () {
+    testWidgets(
+        'phishing: hiển thị nhãn, điểm, ngưỡng, quy tắc, phiên bản và cảnh báo',
+        (tester) async {
+      final classifier = FakeTeacherClassifier(fakeExtractor(), phishing: true);
+      await _pumpHome(tester, _runtimeWith(classifier));
+      await _useTeacher(tester);
       await _analyze(tester, 'https://vietcombank-login.top/verify');
 
       expect(find.byKey(const Key('result_teacher')), findsOneWidget);
@@ -120,37 +82,44 @@ void main() {
     });
 
     testWidgets('benign: nhãn đúng, không khẳng định an toàn', (tester) async {
-      final extractor = _extractor();
-      await _pumpHome(tester, extractor, _FakeClassifier(extractor, phishing: false));
+      await _pumpHome(
+          tester,
+          _runtimeWith(
+              FakeTeacherClassifier(fakeExtractor(), phishing: false)));
+      await _useTeacher(tester);
       await _analyze(tester, 'https://www.vietcombank.com.vn/');
 
       expect(find.byKey(const Key('result_teacher')), findsOneWidget);
       expect(find.text('Chưa phát hiện dấu hiệu lừa đảo'), findsOneWidget);
       expect(find.text('Có dấu hiệu lừa đảo'), findsNothing);
-      expect(find.textContaining('không có nghĩa là website chắc chắn an toàn'), findsOneWidget);
+      expect(find.textContaining('không có nghĩa là website chắc chắn an toàn'),
+          findsOneWidget);
       expect(find.textContaining('%'), findsNothing);
     });
 
     testWidgets('chi tiết E2: mở ra thấy đủ 20 dòng đặc trưng', (tester) async {
-      final extractor = _extractor();
-      await _pumpHome(tester, extractor, _FakeClassifier(extractor));
+      await _pumpHome(tester, buildRuntime());
+      await _useTeacher(tester);
       await _analyze(tester, 'https://vietcombank-login.top/verify');
 
-      expect(find.byKey(const Key('feature_row_url_len')), findsNothing); // đang thu gọn
+      expect(find.byKey(const Key('feature_row_url_len')), findsNothing);
       await tester.ensureVisible(find.byKey(const Key('e2_details_tile')));
       await tester.tap(find.byKey(const Key('e2_details_tile')));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('result_ok')), findsOneWidget);
       for (final name in e2FeatureOrder) {
-        expect(find.byKey(Key('feature_row_$name')), findsOneWidget, reason: name);
+        expect(find.byKey(Key('feature_row_$name')), findsOneWidget,
+            reason: name);
       }
     });
 
-    testWidgets('URL không phân loại được: báo lỗi, không gọi mô hình, không có dòng đặc trưng', (tester) async {
-      final extractor = _extractor();
-      final classifier = _FakeClassifier(extractor);
-      await _pumpHome(tester, extractor, classifier);
+    testWidgets(
+        'URL không phân loại được: báo lỗi, không gọi mô hình, không có dòng đặc trưng',
+        (tester) async {
+      final classifier = FakeTeacherClassifier(fakeExtractor());
+      await _pumpHome(tester, _runtimeWith(classifier));
+      await _useTeacher(tester);
       await _analyze(tester, 'https://example.com:99999/');
 
       expect(find.byKey(const Key('result_invalid')), findsOneWidget);
@@ -162,9 +131,9 @@ void main() {
     });
 
     testWidgets('ô trống bị từ chối, không gọi mô hình', (tester) async {
-      final extractor = _extractor();
-      final classifier = _FakeClassifier(extractor);
-      await _pumpHome(tester, extractor, classifier);
+      final classifier = FakeTeacherClassifier(fakeExtractor());
+      await _pumpHome(tester, _runtimeWith(classifier));
+      await _useTeacher(tester);
       await tester.tap(find.byKey(const Key('analyze_button')));
       await tester.pump();
 
@@ -173,10 +142,11 @@ void main() {
       expect(classifier.inferCalls, 0);
     });
 
-    testWidgets('khoảng trắng hai đầu bị từ chối, không trim ngầm', (tester) async {
-      final extractor = _extractor();
-      final classifier = _FakeClassifier(extractor);
-      await _pumpHome(tester, extractor, classifier);
+    testWidgets('khoảng trắng hai đầu bị từ chối, không trim ngầm',
+        (tester) async {
+      final classifier = FakeTeacherClassifier(fakeExtractor());
+      await _pumpHome(tester, _runtimeWith(classifier));
+      await _useTeacher(tester);
       await _analyze(tester, ' https://example.com/ ');
 
       expect(find.byKey(const Key('result_invalid')), findsOneWidget);
@@ -186,8 +156,11 @@ void main() {
     });
 
     testWidgets('lỗi suy luận không bao giờ hiện như một nhãn', (tester) async {
-      final extractor = _extractor();
-      await _pumpHome(tester, extractor, _FakeClassifier(extractor, failWith: StateError('hỏng')));
+      await _pumpHome(
+          tester,
+          _runtimeWith(FakeTeacherClassifier(fakeExtractor(),
+              failWith: StateError('hỏng'))));
+      await _useTeacher(tester);
       await _analyze(tester, 'https://vietcombank-login.top/verify');
 
       expect(find.byKey(const Key('result_error')), findsOneWidget);
@@ -197,31 +170,70 @@ void main() {
       expect(find.text('Chưa phát hiện dấu hiệu lừa đảo'), findsNothing);
     });
 
-    testWidgets('chân trang hiển thị phiên bản Teacher và thời gian nạp', (tester) async {
-      final extractor = _extractor();
-      await _pumpHome(tester, extractor, _FakeClassifier(extractor));
+    testWidgets('chân trang hiển thị phiên bản Teacher và thời gian nạp',
+        (tester) async {
+      await _pumpHome(tester, buildRuntime());
 
       expect(find.textContaining('Teacher $teacherModelVersion'), findsOneWidget);
       expect(find.textContaining('nạp 10 ms'), findsOneWidget);
     });
+
+    testWidgets('chân trang hiển thị cả phiên bản Student', (tester) async {
+      await _pumpHome(tester, buildRuntime());
+
+      expect(find.textContaining('Student student-mlp-kd-int8-v1'),
+          findsOneWidget);
+    });
   });
 
   group('khởi tạo ứng dụng', () {
-    testWidgets('khởi tạo thành công -> vào màn hình phân tích', (tester) async {
-      final extractor = _extractor();
+    testWidgets('khởi tạo thành công -> vào màn hình phân tích, Student là mặc định',
+        (tester) async {
       await tester.pumpWidget(PhishGuardApp(
-        bootstrap: () async => _runtime(extractor, _FakeClassifier(extractor)),
+        bootstrap: () async => buildRuntime(),
       ));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('analyze_button')), findsOneWidget);
       expect(find.byKey(const Key('boot_error')), findsNothing);
+      expect(
+          tester.widget<ChoiceChip>(find.byKey(const Key('engine_student'))).selected,
+          isTrue);
     });
 
-    testWidgets('Teacher không nạp được -> màn hình lỗi, không có ô phân tích', (tester) async {
+    testWidgets('Teacher không nạp được nhưng Student nạp được -> app vẫn khởi động',
+        (tester) async {
+      await tester.pumpWidget(PhishGuardApp(
+        bootstrap: () async => buildRuntime(teacher: false),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('boot_error')), findsNothing);
+      expect(find.byKey(const Key('analyze_button')), findsOneWidget);
+      expect(find.byKey(const Key('engine_error')), findsNothing);
+    });
+
+    testWidgets('Student không nạp được nhưng Teacher nạp được -> app vẫn khởi động, báo lỗi Student',
+        (tester) async {
+      await tester.pumpWidget(PhishGuardApp(
+        bootstrap: () async => buildRuntime(student: false),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('boot_error')), findsNothing);
+      expect(find.byKey(const Key('engine_error')), findsOneWidget);
+    });
+
+    testWidgets('cả hai engine không nạp được -> màn hình lỗi, không có ô phân tích',
+        (tester) async {
       await tester.pumpWidget(PhishGuardApp(
         bootstrap: () async => throw const BootstrapFailure(
-          TeacherLoadException(TeacherLoadFailure.missingAsset, 'thiếu asset thử nghiệm'),
+          TeacherLoadException(
+              TeacherLoadFailure.missingAsset, 'thiếu asset thử nghiệm'),
+          studentError: StudentLoadException(
+              StudentLoadFailure.missingAsset, 'thiếu Student thử nghiệm'),
+          teacherError: TeacherLoadException(
+              TeacherLoadFailure.missingAsset, 'thiếu asset thử nghiệm'),
         ),
       ));
       await tester.pumpAndSettle();
@@ -234,18 +246,23 @@ void main() {
       expect(find.textContaining('sync_assets.sh'), findsWidgets);
     });
 
-    testWidgets('Thử lại: lần sau thành công thì vào màn hình phân tích', (tester) async {
-      final extractor = _extractor();
+    testWidgets('Thử lại: lần sau thành công thì vào màn hình phân tích',
+        (tester) async {
       var calls = 0;
       await tester.pumpWidget(PhishGuardApp(
         bootstrap: () async {
           calls++;
           if (calls == 1) {
             throw const BootstrapFailure(
-              TeacherLoadException(TeacherLoadFailure.hashMismatch, 'lệch thử nghiệm'),
+              TeacherLoadException(
+                  TeacherLoadFailure.hashMismatch, 'lệch thử nghiệm'),
+              studentError: StudentLoadException(
+                  StudentLoadFailure.hashMismatch, 'lệch Student thử nghiệm'),
+              teacherError: TeacherLoadException(
+                  TeacherLoadFailure.hashMismatch, 'lệch thử nghiệm'),
             );
           }
-          return _runtime(extractor, _FakeClassifier(extractor));
+          return buildRuntime();
         },
       ));
       await tester.pumpAndSettle();
@@ -257,12 +274,19 @@ void main() {
       expect(find.byKey(const Key('analyze_button')), findsOneWidget);
     });
 
-    testWidgets('extractor đã nạp: màn hình lỗi cho mở parity E2 (không phải dự đoán)', (tester) async {
-      final extractor = _extractor();
+    testWidgets(
+        'extractor đã nạp: màn hình lỗi cho mở parity E2 (không phải dự đoán)',
+        (tester) async {
+      final extractor = fakeExtractor();
       await tester.pumpWidget(PhishGuardApp(
         bootstrap: () async => throw BootstrapFailure(
-          const TeacherLoadException(TeacherLoadFailure.contractMismatch, 'sai hợp đồng thử nghiệm'),
+          const TeacherLoadException(
+              TeacherLoadFailure.contractMismatch, 'sai hợp đồng thử nghiệm'),
           extractorInfo: LoadedExtractor(extractor, 4, 1, 'a' * 64),
+          studentError: const StudentLoadException(
+              StudentLoadFailure.contractMismatch, 'sai hợp đồng Student'),
+          teacherError: const TeacherLoadException(
+              TeacherLoadFailure.contractMismatch, 'sai hợp đồng thử nghiệm'),
         ),
       ));
       await tester.pumpAndSettle();
@@ -276,7 +300,7 @@ void main() {
 
   group('parity E2 không bị hồi quy', () {
     testWidgets('trang parity vẫn chạy bộ ca và báo khớp', (tester) async {
-      final extractor = _extractor();
+      final extractor = fakeExtractor();
       final fixture = {
         'tolerance': 1e-6,
         'cases': [
@@ -285,9 +309,11 @@ void main() {
         ],
       };
       final bundle = MapBundle({
-        'assets/mobile_parity_cases.json': Uint8List.fromList(utf8.encode(jsonEncode(fixture))),
+        'assets/mobile_parity_cases.json':
+            Uint8List.fromList(utf8.encode(jsonEncode(fixture))),
       });
-      await tester.pumpWidget(MaterialApp(home: ParityPage(extractor: extractor, bundle: bundle)));
+      await tester.pumpWidget(
+          MaterialApp(home: ParityPage(extractor: extractor, bundle: bundle)));
       await tester.tap(find.byKey(const Key('run_parity_button')));
       await tester.pumpAndSettle();
 
