@@ -98,9 +98,11 @@ jobs:
           import hashlib
           import json
           from phishguard_vn.inspection_catalog import active_catalog
+          from phishguard_vn.inspection_catalog_v3 import active_catalog_v3
           from phishguard_vn.similar_cases import CORPUS_PATH, SimilarCasesIndex
           from phishguard_vn.teacher import load_teacher
           assert active_catalog() is not None
+          assert active_catalog_v3() is not None
           manifest = json.loads(CORPUS_PATH.read_bytes())["manifest"]
           assert manifest["input_split"] == "train"
           assert manifest["cases"] == len(SimilarCasesIndex.load(CORPUS_PATH).cases)

@@ -26,7 +26,9 @@ from phishguard_vn.prediction import predict_url
 from phishguard_vn.similar_cases import CORPUS_PATH, SimilarCasesIndex
 from phishguard_vn.url_parser import SCHEME_RE, parse_url
 from phishguard_vn.inspection_catalog import active_catalog
+from phishguard_vn.inspection_catalog_v3 import active_catalog_v3
 from phishguard_vn.url_inspection import inspect_with_catalog
+from phishguard_vn.url_inspection_v3 import inspect_url_v3
 
 MAX_URL_LENGTH = 4096
 # Covers a maximum-length URL even when all code points use JSON surrogate escapes.
@@ -109,6 +111,70 @@ class InspectionResponse(BaseModel):
     features: dict[str, FiniteFloat]
     matches: list[BrandMatch]
     limitations: list[str]
+
+
+class BrandEvidenceV3(BaseModel):
+    type: Literal["reference_domain_match", "hostname_brand_mismatch", "possible_lookalike",
+                  "contextual_mention", "ambiguous_match"]
+    zone: Literal["domain", "subdomain", "tenant", "path", "query"]
+    rule_id: str
+    attention: Literal["info", "review"]
+    explanation: str
+    alias: str | None = None
+    observed: str | None = None
+    distance: int | None = None
+    scripts: list[str] | None = None
+    relationship_source: str | None = None
+
+
+class BrandFindingV3(BaseModel):
+    brand_id: str
+    name: str
+    reference_domains: list[str]
+    evidence: list[BrandEvidenceV3]
+
+
+class AnatomyV3(BaseModel):
+    hostname: str
+    unicode_hostname: str
+    registrable_domain: str | None
+    subdomain: str
+    public_suffix: str | None
+    site_domain: str | None
+    tenant_domain: str | None
+    provider_suffix: str | None
+    private_suffix: bool
+    is_ip: bool
+    scheme: Literal["http", "https"]
+    scheme_was_added: bool
+    port: int | None
+    path_present: bool
+    query_present: bool
+    fragment_present: bool
+    userinfo_present: bool
+    script_groups: list[str]
+
+
+class InspectionV3Response(BaseModel):
+    scope: Literal["rule_based_url_inspection_v3"]
+    inspection_engine_version: str
+    catalog_version: str
+    catalog_sha256: str
+    reference_brands: int
+    official_brand_ids: list[str]
+    status: Literal["ok", "no_identifiable_brand"]
+    findings_truncated: bool
+    findings: list[BrandFindingV3]
+    anatomy: AnatomyV3
+    limitations: list[str]
+
+
+class BrandDirectoryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    query: StrictStr = Field(default="", max_length=120)
+    category: StrictStr = Field(default="", max_length=64)
+    vietnam_scope: StrictStr = Field(default="", max_length=64)
+    page: int = Field(default=1, ge=1, le=120, strict=True)
 
 
 class SimilarCaseHighlight(BaseModel):
@@ -390,7 +456,10 @@ def create_app(*, bundle_path: str | Path | None = None, bundle_format: str = "v
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request, exc):
         reason = "invalid_json" if any(e["type"] == "json_invalid" for e in exc.errors()) else "schema_validation"
-        return error(422, "INVALID_REQUEST", "Body phải gồm duy nhất url là chuỗi 1–4096 ký tự, không chỉ khoảng trắng.", reason)
+        message = ("Kiểm tra từ khóa, bộ lọc danh mục và số trang."
+                   if request.scope["path"] == "/brand-directory" else
+                   "Body phải gồm duy nhất url là chuỗi 1–4096 ký tự, không chỉ khoảng trắng.")
+        return error(422, "INVALID_REQUEST", message, reason)
 
     @app.exception_handler(HTTPException)
     async def http_error(request, exc):
@@ -441,6 +510,27 @@ def create_app(*, bundle_path: str | Path | None = None, bundle_format: str = "v
             return InspectionResponse.model_validate(inspect_with_catalog(url))
         except Exception:
             return error(503, "INSPECTION_UNAVAILABLE", "Chưa thể phân tích quy tắc URL. Vui lòng thử lại.", "reference_unavailable")
+
+    @app.post("/inspect/v3", response_model=InspectionV3Response,
+              responses={status: {"model": ErrorResponse} for status in (413, 422, 503)})
+    def inspect_v3(payload: PredictRequest):
+        url, failure = _validated_url(payload.url)
+        if failure is not None:
+            return failure
+        index = active_catalog_v3()
+        if index is None:
+            return error(503, "INSPECTION_UNAVAILABLE", "Danh mục thương hiệu v3 chưa sẵn sàng.", "reference_unavailable")
+        try:
+            return inspect_url_v3(url, index)
+        except ValueError:
+            return error(422, "INVALID_URL", "URL không hợp lệ để đọc cấu trúc.", "invalid_url")
+
+    @app.post("/brand-directory", responses={status: {"model": ErrorResponse} for status in (413, 422, 503)})
+    def brand_directory(payload: BrandDirectoryRequest):
+        index = active_catalog_v3()
+        if index is None:
+            return error(503, "INSPECTION_UNAVAILABLE", "Danh mục thương hiệu v3 chưa sẵn sàng.", "reference_unavailable")
+        return index.directory(payload.query, payload.category, payload.vietnam_scope, payload.page)
 
     @app.post("/similar-cases", response_model=SimilarCasesResponse,
               responses={status: {"model": ErrorResponse} for status in (413, 422, 503)})

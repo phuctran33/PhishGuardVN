@@ -1,0 +1,57 @@
+brand_id,alias,specificity,source_url
+apple,apple inc,specific,https://help.apple.com/pdf/applestyleguide/en_US/apple-style-guide.pdf
+apple,apple,context,https://www.apple.com/vn/
+bao_minh,bảo minh,specific,https://www.baominh.com.vn/
+vtv,vtv news,specific,https://vtv.vn/
+vtv,vtv,context,https://vtv.vn/
+vietnamairlines,vietnam airlines group,specific,https://www.vietnamairlines.com/content/dam/vna/vna-footer/investor-relations/bao-cao-thuong-nien/2026/BCTN2025.TIENGANH.pdf
+grab,grab rides,specific,https://www.grab.com/vn/transport/
+grab,grab,context,https://www.grab.com/vn/
+aia_vn,aia việt nam,specific,https://www.aia.com.vn/vi.html
+fwd_vn,fwd việt nam,specific,https://www.fwd.com.vn/vi/
+hsbc_vn,hsbc việt nam,specific,https://www.hsbc.com.vn/
+hsbc_vn,hsbc,context,https://www.hsbc.com.vn/
+vimo,ví điện tử vimo,specific,https://vimo.vn/home
+vimo,vimo,context,https://vimo.vn/home
+itelecom,itel việt nam,specific,https://itel.vn/
+itelecom,itel,context,https://itel.vn/
+ssi,ssi securities,specific,https://www.ssi.com.vn/
+ssi,ssi,context,https://www.ssi.com.vn/
+org_vnsc_vn,chứng khoán vina,specific,https://cbonds.hnx.vn/danh-sach-thanh-vien
+org_vnsc_vn,vnsc,context,https://cbonds.hnx.vn/danh-sach-thanh-vien
+org_vps_com_vn,chứng khoán vps,specific,https://cbonds.hnx.vn/danh-sach-thanh-vien
+org_vps_com_vn,vps,context,https://cbonds.hnx.vn/danh-sach-thanh-vien
+org_vndirect_com_vn,vndirect,specific,https://cbonds.hnx.vn/danh-sach-thanh-vien
+org_vcbs_com_vn,chứng khoán vcbs,specific,https://cbonds.hnx.vn/danh-sach-thanh-vien
+org_vcbs_com_vn,vcbs,context,https://cbonds.hnx.vn/danh-sach-thanh-vien
+org_vpbanks_com_vn,vpbanks,specific,https://cbonds.hnx.vn/danh-sach-thanh-vien
+org_shs_com_vn,chứng khoán shs,specific,https://cbonds.hnx.vn/danh-sach-thanh-vien
+org_shs_com_vn,shs,context,https://cbonds.hnx.vn/danh-sach-thanh-vien
+org_mbs_com_vn,chứng khoán mb,specific,https://cbonds.hnx.vn/danh-sach-thanh-vien
+org_mbs_com_vn,mbs,context,https://cbonds.hnx.vn/danh-sach-thanh-vien
+org_bvsc_com_vn,chứng khoán bảo việt,specific,https://cbonds.hnx.vn/danh-sach-thanh-vien
+org_bvsc_com_vn,bvsc,context,https://cbonds.hnx.vn/danh-sach-thanh-vien
+org_indovinabank_com_vn,indovinabank,specific,https://vnba.org.vn/vi/vnba/member/ngan-hang-tnhh-indovina--ivb-118.htm
+org_ncb_bank_vn,ncb bank,specific,https://vnba.org.vn/vi/vnba/member/ngan-hang-tmcp-quoc-dan--ncb-27.htm
+org_scb_com_vn,scb ngân hàng,specific,https://vnba.org.vn/vi/vnba/member/ngan-hang-tmcp-sai-gon--scb-29.htm
+org_scb_com_vn,scb,context,https://vnba.org.vn/vi/vnba/member/ngan-hang-tmcp-sai-gon--scb-29.htm
+org_saigonbank_com_vn,sài gòn công thương,specific,https://vnba.org.vn/vi/vnba/member/ngan-hang-tmcp-sai-gon-cong-thuong--saigonbank-30.htm
+bambooairways,bamboo airways,specific,https://noibaiairport.vn/vi/flights/airlines
+vietravelairlines,vietravel airlines,specific,https://noibaiairport.vn/vi/flights/airlines
+vietjet,vietjet air,specific,https://noibaiairport.vn/vi/flights/airlines
+vnexpress,vnexpress,specific,https://vnexpress.net/
+thanhnien,báo thanh niên,specific,https://thanhnien.vn/
+tuoitre,báo tuổi trẻ,specific,https://tuoitre.vn/
+dantri,dân trí,specific,https://dantri.com.vn/
+google_youtube,youtube,specific,https://www.youtube.com/howyoutubeworks/
+netflix,netflix,specific,https://www.netflix.com/vn/
+microsoft,microsoft,specific,https://www.microsoft.com/vi-vn/
+samsung,samsung,specific,https://www.samsung.com/vn/
+prudential_vn,prudential việt nam,specific,https://www.prudential.com.vn/vi/
+generali_vn,generali việt nam,specific,https://generali.vn/
+chubb_vn,bảo hiểm chubb,specific,https://www.chubb.com/vn-vn/
+insurance_pvi,bảo hiểm dầu khí,specific,https://www.pvi.com.vn/vi
+fpt_telecom,fpt internet,specific,https://fpt.vn/vi
+vieclam24h,việc làm 24h,specific,https://vieclam24h.vn/
+vietnamworks,vietnam works,specific,https://www.vietnamworks.com/
+vinacapital,vina capital,specific,https://vinacapital.com/
