@@ -82,13 +82,16 @@ jobs:
           persist-credentials: false
       - name: Build the backend image
         run: docker build --target backend --tag phishguardvn:ci .
-      - name: Smoke test the 512 MiB container
+      - name: Smoke test under Render Free CPU and memory limits
         run: |
-          container=$(docker run --rm --detach --memory 512m --publish 127.0.0.1:18000:10000 \
+          container=$(docker run --rm --detach --memory 512m --memory-swap 512m --cpus 0.1 \
+            --publish 127.0.0.1:18000:10000 \
             --env PHISHGUARD_CORS_ORIGINS=https://web.example.org phishguardvn:ci)
           trap 'docker stop "$container" >/dev/null 2>&1 || true' EXIT
-          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:18000/ready
+          time curl --fail --silent --show-error --retry 90 --retry-all-errors --retry-delay 1 http://127.0.0.1:18000/ready
           python3 scripts/smoke_release.py http://127.0.0.1:18000 --origin https://web.example.org
+          docker stats --no-stream --format '{{.MemUsage}}' "$container"
+          docker exec "$container" cat /sys/fs/cgroup/memory.peak
       - name: Verify the installed resources offline
         run: |
           docker run --rm --network none --entrypoint python phishguardvn:ci -c '
