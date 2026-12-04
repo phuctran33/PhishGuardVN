@@ -461,8 +461,9 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
     } finally {
       if (mounted && revision == _revision) {
         setState(() => _inspectionRequestRevision = null);
-        if (open)
+        if (open) {
           _reveal(_inspectionFeedback, revision, interaction: interaction);
+        }
       }
     }
   }
