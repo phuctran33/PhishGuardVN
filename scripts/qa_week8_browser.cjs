@@ -121,6 +121,7 @@ function button(page, name) {
 }
 
 async function enterUrl(page, value) {
+  await scrollToTop(page);
   const field = page.getByRole('textbox', { name: /URL cần kiểm tra/ }).first();
   await scrollToControl(page, field);
   await field.click();
@@ -266,6 +267,11 @@ async function touchPortrait(browser) {
     if (v3Web) await tap('Sao chép văn bản');
     await visible(page, v3Web ? 'Đã sao chép' : 'Đã sao chép báo cáo.');
     assert.match(await page.evaluate(() => window.touchReport), /example\[\.\]com/);
+    if (v3Web) {
+      const dialog = page.getByRole('dialog');
+      await tap(dialog.getByRole('button', { name: 'Đóng', exact: true }));
+      await dialog.waitFor({ state: 'detached' });
+    }
     await scrollToTop(page);
     await tap(page.getByRole('button', { name: /Đổi giao diện/ }).first());
     await tap(page.getByRole('menuitemcheckbox', { name: 'Tối', exact: true }));

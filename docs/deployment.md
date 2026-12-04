@@ -13,13 +13,14 @@ commit `c197ca5199e9ee5661e865596c9c07294dfab51c`.
 | Vercel project, Hobby | `court-mate/phishguardvn-demo` |
 | API public | [phishguardvn-api.onrender.com](https://phishguardvn-api.onrender.com/health) |
 | Render service, Free Singapore | `srv-dc96luojo6nc73bm2r1g` |
-| Source backend | `381bb6a7f98c5c4dcbc54399444e55bce9c79633` |
-| Source Web | `68d174aca4bb2f4c6515a72cbc4fd9a112a4e206` |
+| Source backend | `29ef06e5fa3b2eb84d50b0ba5c923b7687371a96` |
+| Source Web | `7ca604c43b612e166c342cba698523153624d5b1` |
 | Revision dùng cho bản Extension demo | `d5f7a39a1569bcc5f8109a537304bf70b6af98a4` |
-| Deployment IDs | Render `dep-dc96lv8jo6nc73bm2s6g`, Vercel `dpl_G1Zwu56FEP84AZDcETNLdRDM7EZJ` |
+| Deployment IDs | Render `dep-dc9diomtlv9c73espaf0`, Vercel `dpl_9fWggQLjd4EHUrsboS8dEaCFXmRB` |
+| Cặp rollback đã kiểm | Render `dep-dc96lv8jo6nc73bm2s6g`, Vercel `dpl_G1Zwu56FEP84AZDcETNLdRDM7EZJ` |
 
-Web và Extension dùng cùng contract API v1 và bản phát hành Teacher.
-[Biên bản nâng cấp Web](../reports/week8_9_hung_verification.md#nâng-cấp-trải-nghiệm-web-ngày-04122026).
+Web và Extension dùng chung contract Teacher. Web dùng thêm inspection v3
+và directory. [Biên bản phát hành v3](../reports/brand_inspection_v3.md#e-phát-hành).
 
 ## Backend Render
 

@@ -139,6 +139,10 @@ selected. Bằng chứng, hàng đợi và lỗi chi tiết dùng chữ bên c�
 [Carbon Data Table](https://carbondesignsystem.com/components/data-table/usage/) ·
 [NN/g · Ten Usability Heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/).
 
+[Bằng chứng theo từng thương hiệu trên desktop](figures/week8_9/brand-v3-desktop.png) ·
+[Trang kiểm tra trên mobile](figures/week8_9/workspace-v3-mobile.png).
+Gói ảnh bàn giao có cả baseline và production, hai theme và các công cụ v3.
+
 ### Kiểm tác vụ
 
 | Tác vụ | Bằng chứng kiểm | Điều kiện |
@@ -163,11 +167,58 @@ Chromium chạy nền với worker/load unpacked, API Teacher thật tại chỗ
 kịch bản 422, 503, timeout rồi thử lại. Harness quan sát request nhằm xác
 nhận form và ca mẫu chỉ gửi API đã cấu hình.
 
+Staging và production đều đạt 37/37 kiểm hồi quy và 10/10 kiểm workspace.
+Staging dùng các byte lấy từ deployment đã xác minh cùng API Render thật.
+Kiểm Chromium ở 11 chiều rộng từ 320 đến 2.560 px, hai theme, chạm dọc và
+ngang, zoom tab Chrome 200% với mô phỏng achromatopsia. Widget test kiểm
+chữ 200%, reduced motion, tương phản và phản hồi theo trạng thái. Chrome
+158 và Firefox 159 chạy ba tác vụ công khai gồm Teacher bằng phím, v3/X-Ray
+và directory tải theo yêu cầu. Playwright WebKit 27.2 không tạo được tab
+kiểm thử trên máy macOS 14.6.1, kể cả với trang thử độc lập. Môi trường
+không có Microsoft Edge.
+
 Qua review hồi quy, phím `/` được sửa để yêu cầu frame trước khi focus.
 Tên hộp thoại được đưa vào cây accessibility. Các vùng dữ liệu trong
 URL X-Ray và bản xuất riêng tư che hostname cùng path/query/userinfo.
 Biểu tượng bộ lọc dùng Material để tránh gọi font dự phòng. CSP của Vercel
 chỉ cho phép kết nối cùng origin, API demo và blob trong trình duyệt.
+
+| Hiệu năng Web | Baseline | V3 |
+|---|---:|---:|
+| `main.dart.js` sau giải nén | 3.114.870 B | 3.288.246 B |
+| Transfer ban đầu cùng origin, desktop công khai | 3.370.947 B | 3.424.217 B |
+| Trung vị tới nút quét, desktop công khai | 7,42 s | 5,92 s |
+| Trung vị tới nút quét, mobile 390×844 giả lập | 521 ms | 627 ms |
+| OCR sau khi chọn ảnh, byte đã có tại chỗ | 797 ms | 787 ms |
+| p95 khoảng cách khung hình lúc quét | 16,7 ms | 16,7 ms |
+| Luồng chính bận trong 54 khung hình lúc quét | 126 ms | 153 ms |
+| JS heap tại thời điểm đo lúc quét | 27,56 MB | 31,93 MB |
+
+Mỗi phép đo Web có ba lần chạy với profile mới. Desktop public dao động
+1,62–12,81 s ở v3. Quá trình build và chạy các tác vụ khác có thể ảnh hưởng
+độ trễ, nên phép đo này chỉ mô tả các lượt đã quan sát. Mobile, OCR và
+animation dùng các byte đã đối chiếu tại chỗ. Web tải đầu 53.270 B nhiều hơn.
+Phần JavaScript trì hoãn dài 60.588 B. Quy trình OCR, danh mục, quiz và ZIP
+được tải theo thao tác. Chưa có số về pin hoặc RAM tổng trên điện thoại thật.
+
+## E. Phát hành
+
+| Dịch vụ | Revision nguồn | Deployment hiện tại | Rollback |
+|---|---|---|---|
+| Vercel Hobby | `7ca604c43b612e166c342cba698523153624d5b1` | `dpl_9fWggQLjd4EHUrsboS8dEaCFXmRB` | `dpl_G1Zwu56FEP84AZDcETNLdRDM7EZJ` |
+| Render Free Singapore | `29ef06e5fa3b2eb84d50b0ba5c923b7687371a96` | `dep-dc9diomtlv9c73espaf0` | `dep-dc96lv8jo6nc73bm2s6g` |
+
+Đối chiếu 55 tài nguyên lấy từ staging. Promote cùng ID và kiểm `main.dart.js`
+cùng phần JavaScript trì hoãn qua domain public. Render đạt readiness 204,
+Teacher và hai phiên bản inspection phản hồi đúng contract. Web cũ chạy
+27 kiểm tra với Render mới trước khi chuyển domain. Smoke v3 xác nhận CORS,
+redaction, catalog, directory và Similar Cases. Log Render có startup thành
+công và không có OOM trong 80 record đã đọc sau khi kích hoạt triển khai.
+Catalog `brand-catalog-v3`, engine `brand-inspection-v3.0.0`, SHA-256 manifest
+`a5eadd7721543d831a6a8849b173d156b1491652a8aadfee0f17bd9be3043511`.
+[Web public](https://phishguardvn-demo.vercel.app/) ·
+[API readiness](https://phishguardvn-api.onrender.com/ready) ·
+[Cách rollback](../docs/deployment.md#khi-có-lỗi-hoặc-cần-quay-lại).
 
 ## F. Tự audit và bàn giao
 
