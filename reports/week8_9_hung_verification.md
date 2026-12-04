@@ -1,5 +1,104 @@
 # Tuần 8–9 · Bàn giao Web, Chrome và Brand Detector (#38)
 
+## Nâng cấp trải nghiệm Web ngày 04/12/2026
+
+Bản Web trước dùng giao diện navy, ảnh khiên tĩnh và đưa nhiều số kỹ thuật
+vào kết quả mặc định. Bản mới dùng một vùng quét, bảng màu sáng/tối theo
+hệ thống và mascot vector. Kết quả mặc định ưu tiên nhãn cùng bước tiếp
+theo. Giảng viên mở **Chi tiết kỹ thuật**, bắt đầu từ **Thử ca mẫu** hoặc đi
+thẳng tới URL X-Ray, Brand Detector và Similar Cases. Hướng thiết kế, token,
+nguồn tham khảo và lệnh skill có trong [design system](../apps/web/design-system/phishguardvn/MASTER.md).
+
+| Tính năng | Hành vi đã triển khai |
+|---|---|
+| Hiệu ứng quét | Phân biệt kết nối, backend đang khởi động, POST Teacher đang chờ, kết quả và lỗi. |
+| 11 ca mẫu | URL thường, giả brand, subdomain, IDNA, NAPAS, hai nhóm Similar Cases, QR, tin nhắn, ảnh OCR và ảnh đối chiếu. |
+| URL X-Ray | Chạm/phím chọn từng thành phần, làm nổi bật domain đăng ký, ẩn userinfo và giá trị query/fragment. |
+| Sao chép báo cáo | Hostname defang, timestamp, nhãn, model, score, ngưỡng và bằng chứng đã chạy. |
+| Trợ giúp | Giải thích score, ngưỡng, cosine, thương hiệu, URL, OCR và QR bằng tiếng Việt. |
+| Feedback | Thông báo dán, chọn mẫu, dùng URL ảnh, sao chép, xóa và phục hồi. Lỗi thao tác có nội dung tại chỗ. |
+| Theme | Sáng/Tối/Hệ thống. Trình duyệt lưu riêng tùy chọn giao diện. |
+| Kéo thả | Kéo ảnh vào vùng quét, dùng trình giải mã QR/OCR hiện có và xem trước. |
+| Chuyển cảnh | Mở/đóng các phần chi tiết và hộp thoại. Reduced motion bỏ hoạt ảnh và vẫn cập nhật trạng thái. |
+| Lịch sử phiên | Tối đa 10 bản tóm tắt đã che nếu có kết quả. Xem, sao chép, xóa từng ca hoặc toàn bộ. Khi URL gốc còn trong ô nhập, có thể xác nhận chạy lại. |
+| Phím tắt | `/` focus ô URL từ ngoài vùng nhập, Enter phân tích, Escape đóng hộp thoại. |
+| Mascot | Khiên vẽ bằng Flutter, bản nhỏ trong wordmark và bản desktop phản ánh trạng thái. |
+
+### Tự kiểm tác vụ và accessibility
+
+| Vai trò | Kịch bản đã kiểm |
+|---|---|
+| Người dùng phổ thông | Nhập URL rồi Enter. Đọc nhãn bằng chữ và hành động phù hợp. Có luồng chỉnh URL lỗi, retry và quay lại kết quả. |
+| Giảng viên | Mở ca mẫu, chọn mẫu, xác nhận, mở chi tiết. Kiểm tiếp Teacher, Brand Detector, X-Ray, ca tương tự có dữ liệu/rỗng và ảnh có QR/OCR. |
+| Mobile | Xem hai theme, chọn ảnh tại 375 px, chạm xác nhận QR tại 390 px, mở ngưỡng, sao chép, đổi theme và kiểm layout landscape. |
+| Người mới với ML | Nội dung kết quả trình bày ý nghĩa của benign. Trợ giúp giải thích điểm Teacher, ngưỡng và cosine theo từng ngữ cảnh. |
+| Người dùng nâng cao | Slash, Tab, Enter, Escape, lịch sử, sao chép đã che và từng thành phần X-Ray. |
+| Backend đang chờ | Mô phỏng probe đầu trả 503, giữ trạng thái chờ, sau đó để probe và đúng một POST đi tới API thật. |
+
+Kiểm Chromium headless ở 320, 360, 375, 390, 430, 768, 1024, 1280, 1440,
+1920 và 2560 px trong cả hai theme, landscape touch 844×390 và zoom trình
+duyệt thực 200%. Kiểm chữ 200% ở 320 px và giảm chuyển động trong Flutter.
+Tương phản thấp nhất của các cặp chữ chính/phụ đã kiểm là 5,75:1 sáng và
+6,55:1 tối. Viền điều khiển lần lượt 3,78:1 và 4,43:1. Trạng thái cảnh báo
+vẫn có icon và chữ khi Chromium mô phỏng achromatopsia. Các lượt kiểm dùng
+cây accessibility của Chromium và widget tests. Chưa có buổi nghiên cứu
+người dùng, nghe VoiceOver/NVDA hoặc xác minh bàn phím hệ điều hành trên
+thiết bị thật.
+
+### Rubric tự đánh giá
+
+| Tiêu chí | Điểm | Bằng chứng và giới hạn |
+|---|---:|---|
+| Visual Design và Brand Identity | 9/10 | Khiên vector, chữ tiếng Việt, nền theo chủ đề. Khiên trạng thái lớn dành cho desktop. |
+| Information Architecture | 9/10 | Một vùng quét, kết luận trước, bằng chứng mở theo nhu cầu. Danh mục ca mẫu cần cuộn trên điện thoại. |
+| Core User Journey | 9/10 | Nhập rồi Enter, phản hồi có hành động tiếp theo và phục hồi cùng tab. Thời gian cold start phụ thuộc Render Free. |
+| Interaction Design | 9/10 | Mở panel, thả ảnh, phím tắt, focus và phản hồi copy. Chuyển cảnh có phiên bản giảm chuyển động. |
+| Responsive Design | 9/10 | 11 chiều rộng, landscape và zoom thực. Chưa thu bằng chứng trên thiết bị vật lý. |
+| Accessibility | 8/10 | Hai theme, tương phản, nhãn, live region, phím và chữ 200%. Cần kiểm thực tế bằng công nghệ hỗ trợ. |
+| UX Writing và Error Recovery | 9/10 | Trạng thái chờ rõ, benign có khuyến nghị, người dùng sửa và thử lại. Glossary có các cụm kỹ thuật Anh–Việt. |
+| Functional Completeness | 10/10 | 12 tính năng hoạt động, với dữ liệu phân tích từ endpoint và decoder thật. |
+| Performance | 8/10 | Mascot vector, OCR tải theo yêu cầu. Gói JavaScript lớn hơn. Chưa đo pin và CPU trên điện thoại. |
+| Product Polish và Consistency | 9/10 | Vai trò màu, icon, khẩu lệnh và đoạn chữ được rà ở hai theme. Một số điều khiển hệ thống do Chromium và Flutter bản địa hóa. |
+| **Tổng** | **89/100** | Tự audit sản phẩm, chờ nghiệm thu độc lập tại #39. |
+
+### Hiệu năng và bản phát hành
+
+Ba lượt Chromium desktop mới cho mỗi phiên bản, kiểm trực tiếp qua domain
+công khai. Thời điểm tương tác là lúc nút **Kiểm tra URL** xuất hiện trong
+cây accessibility. Các số đo phản ánh cả điều kiện mạng của lượt chạy.
+
+| Chỉ số | Trước | Sau |
+|---|---:|---:|
+| Thời gian tới nút chính, trung vị | 5,43 s | 1,91 s |
+| Tải tài nguyên cùng origin ban đầu | 3,36 MB | 3,37 MB |
+| `main.dart.js` sau giải nén | 3,03 MB | 3,11 MB |
+| OCR có sẵn byte tại chỗ, trung vị | 0,91 s | 0,98 s |
+| Luồng chính bận trong 900 ms đang quét, trung vị | 161 ms | 145 ms |
+| Khoảng khung hình p95 khi quét, trung vị | 16,7 ms | 16,7 ms |
+
+OCR dùng worker và tệp ngôn ngữ có cùng checksum. Lượt công khai đầu của bản
+UX có thời gian OCR dao động từ 2,27 đến
+7,80 giây. Lượt kiểm công khai của
+bản cuối mất 5,31 giây để đọc ảnh thả vào và hiển thị đối chiếu.
+Cả hai bản tải OCR theo nhu cầu. Phép đo khung hình giữ POST trong harness
+để quan sát đủ 54 khung mỗi lượt. Khiên tĩnh được giữ trong lớp riêng để
+đường quét chạy mà chỉ vùng động cần được vẽ lại.
+
+| Kết quả | Bằng chứng |
+|---|---|
+| Flutter 3.47.9 / Dart 3.13.7 | Analyze sạch, 69 test đạt, Web release build thành công. |
+| Python / Teacher | 657 pass, 3 skip đã ghi lý do, 1 ca replay external deselected. Teacher `teacher-stacking-v2` trả ngưỡng `0.6945740700635259`. |
+| Chrome / Docker | 12 Node tests. Bản UI đầu `ea21a07` qua 37 kiểm tra loopback gồm Chrome MV3 và backend restart. Build fullstack nối cùng origin chạy trong hạn 512 MiB và phục vụ được ca mẫu ảnh thật. |
+| Staging bản cuối | 51 tài nguyên runtime khớp byte. 37/37 Chromium từ artifact staged với API public và CORS theo origin production. |
+| Production bản cuối | 37/37 Chromium trên domain public với phiên mới. Zoom trình duyệt 200% và mô phỏng mất nhận biết màu đều kiểm trên production. |
+| Deployment Web | `dpl_G1Zwu56FEP84AZDcETNLdRDM7EZJ`, source `68d174aca4bb2f4c6515a72cbc4fd9a112a4e206`. `main.dart.js` công khai SHA-256 `4111fb99345bb3e26b8a3e9eb96ac812453301afd31b7c330896675a11ff0663`. |
+| Backend / rollback | Render `dep-dc96lv8jo6nc73bm2s6g`. Mốc rollback gần nhất `dpl_GVhfUfRhkMv2nvr9wMPVektGvg2n`. |
+
+[Demo công khai](https://phishguardvn-demo.vercel.app/) ·
+[CI của source Web](https://github.com/phuctran33/PhishGuardVN/actions/runs/47302228632) ·
+[PR #40](https://github.com/phuctran33/PhishGuardVN/pull/40) ·
+[Issue nghiệm thu của Khiêm #39](https://github.com/phuctran33/PhishGuardVN/issues/39).
+
 ## Bản phát hành tích hợp ngày 04/12/2026
 
 PR #41 được ghép vào nhánh tích hợp rồi cập nhật `feat/w8-w9-hung-vietnam` qua

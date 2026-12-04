@@ -14,11 +14,12 @@ commit `c197ca5199e9ee5661e865596c9c07294dfab51c`.
 | API public | [phishguardvn-api.onrender.com](https://phishguardvn-api.onrender.com/health) |
 | Render service, Free Singapore | `srv-dc96luojo6nc73bm2r1g` |
 | Source backend | `381bb6a7f98c5c4dcbc54399444e55bce9c79633` |
-| Source Web và Extension | `d5f7a39a1569bcc5f8109a537304bf70b6af98a4` |
-| Deployment IDs | Render `dep-dc96lv8jo6nc73bm2s6g`, Vercel `dpl_7K25fmd5pN9r9VB9jiHhGqQYNxnX` |
+| Source Web | `68d174aca4bb2f4c6515a72cbc4fd9a112a4e206` |
+| Revision dùng cho bản Extension demo | `d5f7a39a1569bcc5f8109a537304bf70b6af98a4` |
+| Deployment IDs | Render `dep-dc96lv8jo6nc73bm2s6g`, Vercel `dpl_G1Zwu56FEP84AZDcETNLdRDM7EZJ` |
 
-Thay đổi client giữa hai SHA kéo dài thời gian chờ cold start và bổ sung QA.
-Hai bản dùng chung API contract, Teacher và tài nguyên đã đóng gói.
+Web và Extension dùng cùng contract API v1 và bản phát hành Teacher.
+[Biên bản nâng cấp Web](../reports/week8_9_hung_verification.md#nâng-cấp-trải-nghiệm-web-ngày-04122026).
 
 ## Backend Render
 
@@ -58,10 +59,19 @@ vercel --cwd "$stage" deploy --prebuilt --prod --skip-domain \
   --meta "phishguardSourceSha=$(git rev-parse HEAD)"
 ```
 
-Staging chỉ chứa build Web. Kiểm deployment đã `Ready`, route `/`, các file
-JS/WASM, fonts, worker và `ocr/{eng,vie}.traineddata.gz`. Sau đó promote bản
-đúng ID lên domain demo và chạy smoke trên trình duyệt mới không đăng nhập.
-Kiểm `/predict`, `/inspect`, `/similar-cases`, QR, OCR và chiều rộng 320 px.
+Kiểm deployment staged đã `Ready`. Từ thư mục đã liên kết, dùng
+`vercel curl / --deployment "$PGVN_DEPLOYMENT_ID"` và đối chiếu với build
+local. Kiểm route `/`, JS/WASM, fonts, worker, ảnh ca mẫu và
+`ocr/{eng,vie}.traineddata.gz`. Có thể tải về các byte đã xác minh và đặt
+`PGVN_STAGED_FILES` thành thư mục đó khi chạy harness. Chromium phục vụ
+các tệp này dưới hostname production và gọi trực tiếp Render qua CORS
+của origin thật. Preview Vercel vẫn giữ Deployment Protection.
+
+Sau khi đạt kiểm thử staging, promote đúng ID bằng
+`vercel promote "$PGVN_DEPLOYMENT_ID"`. Mở trình duyệt mới không đăng nhập,
+chạy lại harness với domain chính và bỏ `PGVN_STAGED_FILES`. Kiểm
+`/predict`, `/inspect`, `/similar-cases`, QR, OCR, theme, sao chép ẩn dữ liệu
+nhạy cảm và chiều rộng 320 px.
 Giữ source SHA và hai deployment ID trong biên bản. [Build Output API](https://vercel.com/docs/build-output-api/v3) · [Promote](https://vercel.com/docs/deployments/promoting-a-deployment).
 
 Dùng `PGVN_WEB_URL="$PGVN_WEB" PGVN_API_URL="$PGVN_API" node scripts/qa_week8_browser.cjs`
@@ -87,8 +97,10 @@ Trên Vercel dùng `vercel rollback DEPLOYMENT_URL`. Nếu contract đổi, ch�
 backend và Web tương thích. Chạy lại smoke công khai, đối chiếu SHA Teacher
 và mở Web trong cửa sổ ẩn danh. [Rollback Render](https://render.com/docs/rollbacks) · [Rollback Vercel](https://vercel.com/docs/instant-rollback).
 
-Mốc rollback Web đã kiểm là `dpl_Ayt38XehXBFFkAYeeECQc23keLyZ`, tương thích
-với Render `dep-dc96lv8jo6nc73bm2s6g`.
+Mốc rollback gần nhất là `dpl_GVhfUfRhkMv2nvr9wMPVektGvg2n` từ
+`ea21a07561596e912a9d5f8868df8fc8a9d31049`. Bản trước đợt thiết kế là
+`dpl_7K25fmd5pN9r9VB9jiHhGqQYNxnX`. Cả hai đã được kiểm với Render
+`dep-dc96lv8jo6nc73bm2s6g`.
 
 ```sh
 docker build --target fullstack -t phishguardvn-demo .
