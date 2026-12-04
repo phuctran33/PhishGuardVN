@@ -88,3 +88,45 @@ $adb=Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe'; & $adb -s
 ```
 
 Sau đó cài lại APK bình thường đã build bằng `flutter build apk --debug --no-pub`; khi cần, bật lại mạng trên emulator QA.
+
+## Web công khai — bàn giao 04/12, issue #39
+
+Dùng checkout riêng PR #40 tại `3bce3726bc800b840713d543beb6b7824d77e7c4` (mã `apps/web` trùng source `68d174aca4bb2f4c6515a72cbc4fd9a112a4e206`). Cần Python 3.11 có dependency API/Teacher/test, Flutter, Node và Playwright/Chromium. Lệnh dưới giả định checkout đó nằm cạnh repo QA với tên `PhishGuardVN-w9-hung-release-review`, và đang đứng tại root repo QA. Cài Playwright nếu thư mục `tests/week7/node_modules` chưa có:
+
+```powershell
+npm --prefix tests/week7 ci; npx --prefix tests/week7 playwright install chromium
+```
+
+Chạy 14 ca browser QA độc lập trên domain và API công khai; trong đó một ca so với log X-Ray Android ở SHA `267df18`. Dùng URL mẫu, không mở website đích. Log ghi vào TEMP, không ghi đè kết quả đã lưu:
+
+```powershell
+$qaOut=Join-Path $env:TEMP ('pgvn-w9-web-'+[guid]::NewGuid().ToString('N')+'.json'); node tests/week8/production_web_qa.cjs "--output=$qaOut" --handoff-root=../PhishGuardVN-w9-hung-release-review; Write-Host "Log: $qaOut"
+```
+
+Kiểm API demo bằng script của Hưng; Render có thể chưa sẵn sàng ngay, ghi cả các lần timeout nếu xảy ra:
+
+```powershell
+Push-Location ..\PhishGuardVN-w9-hung-release-review; python scripts/smoke_release.py https://phishguardvn-api.onrender.com --origin https://phishguardvn-demo.vercel.app; $qaExit=$LASTEXITCODE; Pop-Location; if ($qaExit -ne 0) { throw 'API smoke không đạt; xem log.' }
+```
+
+Chạy regression source, extension Node và brand benchmark (brand output đặt trong TEMP):
+
+```powershell
+Push-Location ..\PhishGuardVN-w9-hung-release-review; $env:PYTHONPATH=(Resolve-Path src).Path; $env:PYTHONIOENCODING='utf-8'; $env:OMP_NUM_THREADS='1'; $env:MPLBACKEND='Agg'; $qaTemp=Join-Path $env:TEMP ('pgvn-w9-pytest-'+[guid]::NewGuid().ToString('N')); python -m pytest -p no:cacheprovider -q -rs "--basetemp=$qaTemp" --teacher-root=. --teacher-api -k 'not test_real_external_bundle_matches_saved_scores'; $qaExit=$LASTEXITCODE; Pop-Location; if ($qaExit -ne 0) { throw 'Pytest không đạt; xem log.' }
+```
+
+```powershell
+Push-Location ..\PhishGuardVN-w9-hung-release-review; node --test apps/extension/tests/*.test.mjs; $qaExit=$LASTEXITCODE; Pop-Location; if ($qaExit -ne 0) { throw 'Extension tests không đạt.' }
+```
+
+Kiểm extension unpacked qua callback chọn link **mô phỏng** và proxy localhost chuyển tiếp API thật; test tạo profile/copy tạm riêng và không sửa extension gốc. Kết quả không xác nhận menu native hoặc UI cấp quyền HTTPS:
+
+```powershell
+$qaOut=Join-Path $env:TEMP ('pgvn-w9-ext-'+[guid]::NewGuid().ToString('N')+'.json'); node tests/week8/extension_runtime_qa.cjs "--output=$qaOut" --handoff-root=../PhishGuardVN-w9-hung-release-review; Write-Host "Log: $qaOut"
+```
+
+```powershell
+Push-Location ..\PhishGuardVN-w9-hung-release-review; $env:PYTHONPATH=(Resolve-Path src).Path; $brandOut=Join-Path $env:TEMP ('pgvn-brand-'+[guid]::NewGuid().ToString('N')); python scripts/verify_brand_catalog.py; if ($LASTEXITCODE -ne 0) { Pop-Location; throw 'Kiểm catalog không đạt.' }; python scripts/benchmark_brand_catalog.py --out $brandOut --rounds 1; $qaExit=$LASTEXITCODE; Pop-Location; Write-Host "Kết quả: $brandOut"; if ($qaExit -ne 0) { throw 'Brand benchmark không đạt.' }
+```
+
+Flutter Web: chạy `flutter test` và `flutter analyze --no-pub` tại `../PhishGuardVN-w9-hung-release-review/apps/web`. Kết quả, SHA, giới hạn và các ca còn chờ nằm trong `reports/week8_issue39_test_matrix.md`. Bộ Node extension không thay thế kiểm menu native hoặc Android E2E.

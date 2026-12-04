@@ -1,0 +1,16 @@
+{
+  "model": "teacher-stacking-v2",
+  "threshold": 0.6945740700635259,
+  "scores": {
+    "benign": 0.5699907485688647,
+    "phishing": 0.9092677413969025
+  },
+  "catalog": "brand-catalog-v2",
+  "catalog_sha256": "84629d25f71d19a7292a1b9dcf3270ee834c9b8664bd9a3a725209b388fb6265",
+  "similar_case_ids": [
+    "18060575-b35b-513d-8ac3-40b0ee300995",
+    "f93cc3ff-e194-5a1b-a6c5-f5ebe5f0dfd4"
+  ],
+  "ready": true,
+  "cors_checked": true
+}
