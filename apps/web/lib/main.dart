@@ -116,6 +116,7 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
   int _healthRevision = 0;
   Future<bool?>? _healthRequest;
   int _revision = 0;
+  int _urlInteractions = 0;
   String _inputText = '';
   Inspection? _inspection;
   ApiFailure? _inspectionFailure;
@@ -259,6 +260,7 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
             null) {
       return false;
     }
+    _urlInteractions++;
     _selectInput(_InputPane.url);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _urlFocus.requestFocus();
@@ -437,6 +439,7 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
     final url = _validateInput();
     if (url == null) return;
     final revision = _revision;
+    final interaction = _urlInteractions;
     setState(() {
       _inspectionRequestRevision = revision;
       _inspection = null;
@@ -458,7 +461,8 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
     } finally {
       if (mounted && revision == _revision) {
         setState(() => _inspectionRequestRevision = null);
-        if (open) _reveal(_inspectionFeedback, revision);
+        if (open)
+          _reveal(_inspectionFeedback, revision, interaction: interaction);
       }
     }
   }
@@ -468,6 +472,7 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
     final url = _validateInput();
     if (url == null) return;
     final revision = _revision;
+    final interaction = _urlInteractions;
     setState(() {
       _similarRequestRevision = revision;
       _similarCases = null;
@@ -487,7 +492,7 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
     } finally {
       if (mounted && revision == _revision) {
         setState(() => _similarRequestRevision = null);
-        if (open) _reveal(_similarFeedback, revision);
+        if (open) _reveal(_similarFeedback, revision, interaction: interaction);
       }
     }
   }
@@ -527,6 +532,7 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
     final url = _validateInput();
     if (url == null) return;
     final revision = _revision;
+    final interaction = _urlInteractions;
     setState(() {
       _predictionRequestRevision = revision;
       _prediction = null;
@@ -574,7 +580,7 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
           _predictionRequestRevision = null;
           _sending = false;
         });
-        _reveal(_feedback, revision);
+        _reveal(_feedback, revision, interaction: interaction);
       }
     }
   }
@@ -582,13 +588,13 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
   bool _inputFailure(ApiFailure failure) =>
       failure.code == 'INVALID_URL' || failure.code == 'INVALID_REQUEST';
 
-  void _reveal(GlobalKey section, int revision) {
+  void _reveal(GlobalKey section, int revision, {int? interaction}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final target = section.currentContext;
       if (!mounted ||
           revision != _revision ||
           target == null ||
-          _urlFocus.hasFocus ||
+          (interaction != null && _urlInteractions != interaction) ||
           _dialogOpen ||
           _destination != _Destination.scan ||
           _inputPane != _InputPane.url) {
@@ -605,6 +611,7 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
       if (top >= viewport.padding.top && top + box.size.height <= bottom) {
         return;
       }
+      _urlFocus.unfocus();
       Scrollable.ensureVisible(
         target,
         duration: viewport.disableAnimations
@@ -1292,6 +1299,7 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
               keyboardType: TextInputType.url,
               obscureText: _private,
               autocorrect: false,
+              onTap: () => _urlInteractions++,
               enableSuggestions: false,
               autofillHints: const [],
               autovalidateMode: AutovalidateMode.onUserInteractionIfError,
