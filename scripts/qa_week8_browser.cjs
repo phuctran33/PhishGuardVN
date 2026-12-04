@@ -83,6 +83,10 @@ function record(name, detail = {}) {
 }
 
 async function snapshot(page, basename) {
+  if (/result-|web-phishing|web-mobile$|mobile-details/.test(basename)) {
+    // Capture the final geometry after the short panel transition.
+    await page.waitForTimeout(240);
+  }
   const location = path.join(out, basename + '.png');
   await page.screenshot({ path: location });
 }
@@ -155,7 +159,7 @@ async function inViewport(locator, height) {
   let box;
   do {
     box = await locator.boundingBox({ timeout: 700 });
-    if (box && box.y >= 0 && box.y + box.height <= height) return;
+    if (box && box.y >= 0 && box.y + box.height <= height) return box;
     await new Promise(resolve => setTimeout(resolve, 60));
   } while (Date.now() < deadline);
   assert.fail('App did not reveal its result in the viewport: ' + JSON.stringify(box));
@@ -204,6 +208,54 @@ async function touchLandscape(browser) {
     assert.deepEqual(layout, [844, 844]);
     assert.deepEqual(desktopArtRequests, []);
     record('Web landscape touch viewport 844×390 uses the real Teacher');
+  } finally {
+    await context.close();
+  }
+}
+
+async function touchPortrait(browser) {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 }, deviceScaleFactor: 2,
+    isMobile: true, hasTouch: true, reducedMotion: 'reduce',
+  });
+  await restrict(context);
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true, value: { writeText: async text => { window.touchReport = text; } },
+    });
+  });
+  const page = await context.newPage();
+  const requests = [];
+  page.on('request', request => {
+    if (request.method() === 'POST' && request.url() === api + '/predict') requests.push(request.postDataJSON());
+  });
+  async function tap(control) {
+    const locator = typeof control === 'string' ? button(page, control) : control;
+    await scrollToControl(page, locator);
+    await locator.tap();
+  }
+  try {
+    await page.goto(web);
+    await visible(page, 'API sẵn sàng');
+    const chooser = page.waitForEvent('filechooser');
+    await tap('Chọn ảnh QR');
+    await (await chooser).setFiles(path.join(root, 'apps/web/test/fixtures/qr_url.png'));
+    await visible(page, 'URL đọc từ QR — chưa gửi phân tích');
+    assert.deepEqual(requests, []);
+    await tap('Xác nhận và phân tích');
+    await visible(page, /(?:Chưa phát hiện dấu hiệu phishing|Có dấu hiệu phishing)/);
+    assert.equal(requests.length, 1);
+    await tap('Chi tiết kỹ thuật');
+    await visible(page, 'Quy tắc backend: score ≥ ' + release.threshold);
+    await tap('Sao chép báo cáo');
+    await visible(page, 'Đã sao chép báo cáo.');
+    assert.match(await page.evaluate(() => window.touchReport), /example\[\.\]com/);
+    await scrollToTop(page);
+    await tap(page.getByRole('button', { name: /Đổi giao diện/ }).first());
+    await tap(page.getByRole('menuitemcheckbox', { name: 'Tối', exact: true }));
+    assert.equal(await page.evaluate(() => localStorage.getItem('phishguard.theme')), 'dark');
+    await snapshot(page, 'portrait-touch-dark');
+    record('Portrait touch phone picks a QR, confirms, checks the threshold, copies and changes theme');
   } finally {
     await context.close();
   }
@@ -414,8 +466,8 @@ async function uxSmoke(browser) {
     await page.getByRole('dialog').waitFor({ state: 'detached' });
     assert.deepEqual(writes, []);
 
-    let release;
-    const gate = new Promise(resolve => { release = resolve; });
+    let resumePrediction;
+    const gate = new Promise(resolve => { resumePrediction = resolve; });
     await page.route(api + '/predict', async route => {
       if (route.request().method() === 'POST') await gate;
       return route.continue().catch(error => {
@@ -427,15 +479,16 @@ async function uxSmoke(browser) {
       await visible(page, 'Yêu cầu đã gửi tới Teacher');
       await snapshot(page, 'loading');
       await setTheme(page, 'Tối');
-      await visible(page, 'https://example.com');
+      assert.equal(await page.evaluate(() => localStorage.getItem('phishguard.theme')), 'dark');
       await visible(page, 'Yêu cầu đã gửi tới Teacher');
       assert.equal(writes.filter(write => write.path === '/predict').length, 1);
     } finally {
-      release();
+      resumePrediction();
     }
     await visible(page, 'Chưa phát hiện dấu hiệu phishing');
     await page.unroute(api + '/predict');
     assert.equal(writes.filter(write => write.path === '/predict').length, 1);
+    assert.deepEqual(writes[0].value, { url: 'https://example.com' });
     await snapshot(page, 'result-benign-dark');
     await setTheme(page, 'Sáng');
     await snapshot(page, 'result-benign');
@@ -573,8 +626,11 @@ async function uxSmoke(browser) {
       for (const width of [320, 360, 375, 390, 430, 768, 1024, 1280, 1440, 1920, 2560]) {
         const height = width >= 1024 ? 960 : 820;
         await page.setViewportSize({ width, height });
-        await inViewport(button(page, 'Kiểm tra URL'), height);
-        const action = await button(page, 'Kiểm tra URL').boundingBox();
+        await page.waitForFunction(expected => innerWidth === expected, width);
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(
+          () => requestAnimationFrame(resolve),
+        )));
+        const action = await inViewport(button(page, 'Kiểm tra URL'), height);
         assert.ok(action.height >= 44 && action.x >= 0 && action.x + action.width <= width);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
         if (width === 375 || width === 1440) await snapshot(page,
@@ -856,6 +912,7 @@ async function webSmoke(backend) {
     await enterUrl(page, 'https://example.com:bad/path');
     await clickControl(page, 'Kiểm tra URL');
     await visible(page, /URL không hợp lệ/);
+    await snapshot(page, 'web-invalid-url');
     await button(page, 'Chỉnh URL').click();
     assert.equal(await page.locator('input:focus, textarea:focus').first().inputValue({ timeout: 3500 }), 'https://example.com:bad/path');
     record('Web empty and invalid-port errors');
@@ -867,6 +924,7 @@ async function webSmoke(backend) {
     await enterUrl(page, good);
     await clickControl(page, 'Kiểm tra URL');
     await visible(page, 'Phản hồi máy chủ chưa đúng API contract.');
+    await snapshot(page, 'web-response-error');
     await page.unroute(api + '/predict');
     record('Web malformed response (HTTP fault injection)');
 
@@ -895,6 +953,7 @@ async function webSmoke(backend) {
     if (process.env.PGVN_BROWSER_SUITE !== 'legacy') {
       await uxSmoke(browser);
       await startupSmoke(browser);
+      await touchPortrait(browser);
     }
     return backend;
   } finally {
@@ -1050,7 +1109,10 @@ async function main() {
   fs.mkdirSync(out, { recursive: true });
   assert.equal(Boolean(process.env.PGVN_WEB_URL), Boolean(process.env.PGVN_API_URL), 'Provide both deployment URLs');
   const backend = deployed ? null : await startBackend();
-  if (!deployed) server(['-m', 'http.server', '3308', '--bind', '127.0.0.1', '--directory', 'apps/web/build/web']);
+  if (!deployed) {
+    server(['-m', 'http.server', '3308', '--bind', '127.0.0.1', '--directory',
+      process.env.PGVN_WEB_DIR || 'apps/web/build/web']);
+  }
   await poll(web, r => r.ok);
   let live = await webSmoke(backend);
   if (live) live = await extensionSmoke(live);

@@ -63,7 +63,9 @@ cạnh bằng chứng khi đủ rộng và xếp dọc trên mobile. Mỗi đị
 cần thao tác xác nhận trước khi gửi.
 
 Khiên [vẽ bằng Flutter CustomPainter](../../lib/scan_shield.dart), với đường
-quét chạy khi POST thật đang chờ. Kết quả xuất hiện khi response về. Các
+quét chạy khi POST thật đang chờ. Nền minh họa nằm trên lớp tĩnh. Trên desktop,
+đường quét truyền đạt trạng thái chờ. Bố cục hẹp dùng chỉ báo trên nút quét.
+Kết quả xuất hiện khi response về. Các
 transition ngắn dừng khi reduced motion được bật và khi widget bị hủy.
 Nhãn benign đi với lời nhắc xác minh nguồn gửi.
 

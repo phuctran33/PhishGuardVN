@@ -70,31 +70,66 @@ class _ScanShieldState extends State<ScanShield>
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-    child: RepaintBoundary(
-      child: CustomPaint(
-        painter: _ShieldPainter(
-          GuardPalette.of(context),
-          widget.phase,
-          widget.compact,
-          MediaQuery.disableAnimationsOf(context) ? null : _sweep,
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        RepaintBoundary(
+          child: CustomPaint(
+            isComplex: !widget.compact,
+            painter: _ShieldPainter(
+              GuardPalette.of(context),
+              widget.phase,
+              widget.compact,
+            ),
+          ),
         ),
-        child: const SizedBox.expand(),
-      ),
+        if (!widget.compact && widget.phase == ScanPhase.scanning)
+          RepaintBoundary(
+            child: CustomPaint(
+              painter: _ScanSweepPainter(
+                MediaQuery.disableAnimationsOf(context) ? null : _sweep,
+              ),
+            ),
+          ),
+      ],
     ),
   );
 }
 
 class _ShieldPainter extends CustomPainter {
-  _ShieldPainter(this.palette, this.phase, this.compact, this.sweep)
-    : super(repaint: sweep);
+  _ShieldPainter(this.palette, this.phase, this.compact);
 
   final GuardPalette palette;
   final ScanPhase phase;
   final bool compact;
-  final Animation<double>? sweep;
 
   static const lime = Color(0xFFD9ED83);
   static const petrol = Color(0xFF17453F);
+  static const _width = 344.0;
+  static const _height = 204.0;
+  static const _center = Offset(169, 94);
+
+  static final outline = Path()
+    ..moveTo(0, -53)
+    ..cubicTo(18, -44, 36, -37, 49, -36)
+    ..quadraticBezierTo(55, -36, 55, -30)
+    ..lineTo(55, 4)
+    ..cubicTo(55, 31, 33, 51, 4, 64)
+    ..quadraticBezierTo(0, 66, -4, 64)
+    ..cubicTo(-33, 51, -55, 31, -55, 4)
+    ..lineTo(-55, -30)
+    ..quadraticBezierTo(-55, -36, -49, -36)
+    ..cubicTo(-36, -37, -18, -44, 0, -53)
+    ..close();
+
+  static void fitIllustration(Canvas canvas, Size size) {
+    final scale = (size.width / _width).clamp(0.0, size.height / _height);
+    canvas.translate(
+      (size.width - _width * scale) / 2,
+      (size.height - _height * scale) / 2,
+    );
+    canvas.scale(scale);
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -111,54 +146,31 @@ class _ShieldPainter extends CustomPainter {
       );
       canvas.translate(32, 30);
       canvas.scale(.32);
-    } else {
-      const width = 344.0;
-      const height = 204.0;
-      final scale = (size.width / width).clamp(0.0, size.height / height);
-      canvas.translate(
-        (size.width - width * scale) / 2,
-        (size.height - height * scale) / 2,
-      );
-      canvas.scale(scale);
-      _field(canvas, paint);
-      canvas.translate(169, 94);
-    }
-
-    final shield = Path()
-      ..moveTo(0, -53)
-      ..cubicTo(18, -44, 36, -37, 49, -36)
-      ..quadraticBezierTo(55, -36, 55, -30)
-      ..lineTo(55, 4)
-      ..cubicTo(55, 31, 33, 51, 4, 64)
-      ..quadraticBezierTo(0, 66, -4, 64)
-      ..cubicTo(-33, 51, -55, 31, -55, 4)
-      ..lineTo(-55, -30)
-      ..quadraticBezierTo(-55, -36, -49, -36)
-      ..cubicTo(-36, -37, -18, -44, 0, -53)
-      ..close();
-
-    if (compact) {
-      canvas.drawPath(shield, paint..color = const Color(0xFF6BD4B0));
+      canvas.drawPath(outline, paint..color = const Color(0xFF6BD4B0));
       _face(canvas, paint, petrol);
       canvas.restore();
       return;
     }
+
+    fitIllustration(canvas, size);
+    _field(canvas, paint);
+    canvas.translate(_center.dx, _center.dy);
 
     // The shield's offset edge gives the illustration depth without a raster asset.
     canvas.drawOval(
       const Rect.fromLTWH(-62, 67, 124, 16),
       paint..color = palette.ink.withValues(alpha: .10),
     );
-    canvas.drawPath(shield.shift(const Offset(11, 9)), paint..color = petrol);
+    canvas.drawPath(outline.shift(const Offset(11, 9)), paint..color = petrol);
     final shell = switch (phase) {
       ScanPhase.phishing => const Color(0xFFF5B5B8),
       ScanPhase.error => const Color(0xFFF1C991),
       ScanPhase.benign => const Color(0xFF8FDCB5),
       _ => const Color(0xFF81C9B0),
     };
-    canvas.drawPath(shield, paint..color = shell);
+    canvas.drawPath(outline, paint..color = shell);
     canvas.drawPath(
-      shield,
+      outline,
       paint
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2
@@ -166,7 +178,7 @@ class _ShieldPainter extends CustomPainter {
     );
     paint.style = PaintingStyle.fill;
     canvas.save();
-    canvas.clipPath(shield);
+    canvas.clipPath(outline);
     final bevel = Path()
       ..moveTo(-60, -45)
       ..lineTo(-6, -56)
@@ -175,20 +187,6 @@ class _ShieldPainter extends CustomPainter {
       ..lineTo(-60, 13)
       ..close();
     canvas.drawPath(bevel, paint..color = Colors.white.withValues(alpha: .20));
-    if (phase == ScanPhase.scanning) {
-      final y = -46 + (sweep?.value ?? .5) * 102;
-      canvas.drawRect(
-        Rect.fromLTWH(-55, y - 13, 110, 13),
-        paint..color = lime.withValues(alpha: .26),
-      );
-      canvas.drawLine(
-        Offset(-55, y),
-        Offset(55, y),
-        paint
-          ..color = lime
-          ..strokeWidth = 2.5,
-      );
-    }
     canvas.restore();
     _face(canvas, paint, petrol);
     canvas.restore();
@@ -281,6 +279,37 @@ class _ShieldPainter extends CustomPainter {
   bool shouldRepaint(_ShieldPainter oldDelegate) =>
       oldDelegate.palette != palette ||
       oldDelegate.phase != phase ||
-      oldDelegate.compact != compact ||
+      oldDelegate.compact != compact;
+}
+
+// A ticker repaints only the moving scan line. The field and shield stay in
+// their existing layer for the entire request.
+class _ScanSweepPainter extends CustomPainter {
+  _ScanSweepPainter(this.sweep) : super(repaint: sweep);
+
+  final Animation<double>? sweep;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final y = -46 + (sweep?.value ?? .5) * 102;
+    final lime = _ShieldPainter.lime;
+    final paint = Paint()..color = lime.withValues(alpha: .26);
+    canvas.save();
+    _ShieldPainter.fitIllustration(canvas, size);
+    canvas.translate(_ShieldPainter._center.dx, _ShieldPainter._center.dy);
+    canvas.clipPath(_ShieldPainter.outline);
+    canvas.drawRect(Rect.fromLTWH(-55, y - 13, 110, 13), paint);
+    canvas.drawLine(
+      Offset(-55, y),
+      Offset(55, y),
+      paint
+        ..color = lime
+        ..strokeWidth = 2.5,
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_ScanSweepPainter oldDelegate) =>
       oldDelegate.sweep != sweep;
 }

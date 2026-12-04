@@ -1132,7 +1132,10 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
       children: [
         SizedBox.square(
           dimension: 19,
-          child: _sending && !MediaQuery.disableAnimationsOf(context)
+          child:
+              _sending &&
+                  !MediaQuery.disableAnimationsOf(context) &&
+                  MediaQuery.sizeOf(context).width < _desktopBreakpoint
               ? CircularProgressIndicator(color: palette.signal, strokeWidth: 2)
               : Icon(
                   _busy ? Icons.hourglass_empty : Icons.radar_outlined,
