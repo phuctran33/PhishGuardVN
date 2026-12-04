@@ -751,25 +751,40 @@ class ResearchPage extends StatelessWidget {
           children: [
             const SectionTitle('Kiến trúc hệ thống'),
             const SizedBox(height: 13),
-            const Wrap(
-              spacing: 9,
-              runSpacing: 8,
-              children: [
-                Chip(
-                  avatar: Icon(Icons.devices, size: 17),
-                  label: Text('Web và Chrome'),
+            const _ArchitectureFlow(
+              label: 'Web và Chrome gửi URL đã chọn tới FastAPI để phân tích.',
+              steps: [
+                ('Web và Chrome', 'URL người dùng đã chọn', Icons.devices),
+                (
+                  'FastAPI',
+                  'Kiểm tra đầu vào và gọi endpoint',
+                  Icons.swap_horiz,
                 ),
-                Chip(
-                  avatar: Icon(Icons.swap_horiz, size: 17),
-                  label: Text('FastAPI'),
+                (
+                  'Phân tích',
+                  'Teacher, Brand Detector và ca tương tự',
+                  Icons.model_training_outlined,
                 ),
-                Chip(
-                  avatar: Icon(Icons.model_training_outlined, size: 17),
-                  label: Text('Teacher stacking v2'),
+              ],
+            ),
+            const SizedBox(height: 8),
+            const _ArchitectureFlow(
+              label: 'Teacher truyền tri thức cho Student int8, được đóng gói để chạy trên Android.',
+              steps: [
+                (
+                  'Teacher stacking v2',
+                  'Tín hiệu ký tự và đặc trưng E1/E2',
+                  Icons.model_training_outlined,
                 ),
-                Chip(
-                  avatar: Icon(Icons.android_outlined, size: 17),
-                  label: Text('Student int8 trên Android'),
+                (
+                  'Student MLP',
+                  'Knowledge distillation và quantization int8',
+                  Icons.compress,
+                ),
+                (
+                  'Android',
+                  'Gói Student cho hướng chạy offline',
+                  Icons.android_outlined,
                 ),
               ],
             ),
@@ -811,6 +826,58 @@ class ResearchPage extends StatelessWidget {
         ),
       ),
     ],
+  );
+}
+
+class _ArchitectureFlow extends StatelessWidget {
+  const _ArchitectureFlow({required this.label, required this.steps});
+
+  final String label;
+  final List<(String, String, IconData)> steps;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: label,
+    excludeSemantics: true,
+    child: LayoutBuilder(
+      builder: (context, bounds) {
+        final horizontal = bounds.maxWidth >= 650;
+        final palette = GuardPalette.of(context);
+        final nodes = <Widget>[];
+        for (final (index, (title, description, icon)) in steps.indexed) {
+          final node = WorkspaceCard(
+            background: palette.panel,
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(icon, color: palette.primary, size: 20),
+                const SizedBox(height: 4),
+                Text(
+                  title,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                Text(description, style: TextStyle(color: palette.muted)),
+              ],
+            ),
+          );
+          if (index > 0) {
+            nodes.add(
+              Padding(
+                padding: const EdgeInsets.all(5),
+                child: Icon(
+                  horizontal ? Icons.arrow_forward : Icons.arrow_downward,
+                  size: 17,
+                  color: palette.primary,
+                ),
+              ),
+            );
+          }
+          nodes.add(horizontal ? Expanded(child: node) : node);
+        }
+        return horizontal ? Row(children: nodes) : Column(children: nodes);
+      },
+    ),
   );
 }
 

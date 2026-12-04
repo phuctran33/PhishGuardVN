@@ -585,7 +585,13 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
   void _reveal(GlobalKey section, int revision) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final target = section.currentContext;
-      if (!mounted || revision != _revision || target == null) {
+      if (!mounted ||
+          revision != _revision ||
+          target == null ||
+          _urlFocus.hasFocus ||
+          _dialogOpen ||
+          _destination != _Destination.scan ||
+          _inputPane != _InputPane.url) {
         return;
       }
       final box = target.findRenderObject();
@@ -599,7 +605,6 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
       if (top >= viewport.padding.top && top + box.size.height <= bottom) {
         return;
       }
-      _urlFocus.unfocus();
       Scrollable.ensureVisible(
         target,
         duration: viewport.disableAnimations
