@@ -127,3 +127,17 @@ test('cloud startup retries only a URL-free health probe', async () => {
     pause: async () => assert.fail('model is loaded only at process startup'),
   }), { code: 'MODEL_UNAVAILABLE', retryable: true });
 });
+
+test('unreachable cloud timeout allows one minute of startup and stops probing', async () => {
+  let waited = 0;
+  let requests = 0;
+  await assert.rejects(waitForBackend('https://api.example.org', {
+    pause: async delay => { waited += delay; },
+    send: async () => {
+      requests++;
+      throw new TypeError('network unavailable');
+    },
+  }), { code: 'BACKEND_UNREACHABLE', retryable: true });
+  assert.equal(requests, 7);
+  assert.equal(waited, 62000);
+});

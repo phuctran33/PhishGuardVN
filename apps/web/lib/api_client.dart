@@ -93,7 +93,9 @@ class PredictionApi {
   Future<bool> health({void Function()? onStarting}) async {
     if (!usesHttps) return _probeHealth(timeout);
     _lastReady = null;
-    for (final delay in [0, 2, 4, 8, 12, 12]) {
+    // Leave at least a minute between first and last probe even if the
+    // provider serves its startup page immediately.
+    for (final delay in [0, 2, 4, 8, 12, 16, 20]) {
       if (delay > 0) await Future<void>.delayed(Duration(seconds: delay));
       if (_closed) break;
       try {

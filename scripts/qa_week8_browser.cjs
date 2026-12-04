@@ -246,6 +246,8 @@ async function captureSmoke(browser) {
     await visible(page, 'example.com');
     assert.equal(writes.length, 1);
     assert.ok(ocrAssets.has('/ocr/tesseract.min.js'));
+    assert.ok(ocrAssets.has('/ocr/eng.traineddata.gz'));
+    assert.ok(ocrAssets.has('/ocr/vie.traineddata.gz'));
     await snapshot(page, 'capture-image-desktop');
     record('Web reads a dropped image locally and compares real OCR and QR regions', {
       printed_host: 'example.org', qr_host: 'example.com', initial_read_ms: Date.now() - started,
@@ -321,10 +323,14 @@ async function webSmoke(backend) {
   await restrict(context);
   const assetFailures = [];
   page.on('response', response => {
-    if (response.url().startsWith(web + '/') && response.status() >= 400) assetFailures.push(response.url());
+    if (response.url().startsWith(web + '/') && response.status() >= 400) {
+      assetFailures.push({ url: response.url(), status: response.status() });
+    }
   });
   page.on('requestfailed', request => {
-    if (request.url().startsWith(web + '/')) assetFailures.push(request.url());
+    if (request.url().startsWith(web + '/')) {
+      assetFailures.push({ url: request.url(), error: request.failure()?.errorText });
+    }
   });
   try {
     const hero = page.waitForResponse(r => r.url().endsWith('/scan-shield.webp') && r.ok());
@@ -463,6 +469,7 @@ async function webSmoke(backend) {
       const height = width === 768 ? 880 : 720;
       await page.setViewportSize({ width, height });
       await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.waitForLoadState('networkidle');
       await page.reload();
       await visible(page, 'API sẵn sàng');
       const action = await button(page, 'Kiểm tra URL').boundingBox();
@@ -487,10 +494,12 @@ async function webSmoke(backend) {
     }
 
     await page.setViewportSize({ width: 960, height: 960 });
+    await page.waitForLoadState('networkidle');
     await page.reload();
     await visible(page, 'API sẵn sàng');
     await button(page, 'Kiểm tra URL').click();
     await visible(page, 'Vui lòng nhập một URL.');
+    await page.waitForLoadState('networkidle');
     await page.reload();
     await visible(page, 'API sẵn sàng');
     await enterUrl(page, 'https://example.com:bad/path');

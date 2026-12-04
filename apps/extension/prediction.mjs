@@ -77,7 +77,7 @@ export async function waitForBackend(backend, {
 } = {}) {
   const origin = backendOrigin(backend);
   if (!origin.startsWith('https://')) return;
-  for (const delay of [0, 2000, 4000, 8000, 12000, 12000]) {
+  for (const delay of [0, 2000, 4000, 8000, 12000, 16000, 20000]) {
     if (delay) await pause(delay);
     let ready;
     try {
