@@ -1,10 +1,39 @@
 # PhishGuardVN — Flutter Web (#19)
 
-Ứng dụng Web gửi URL tới API v1, không tự tính feature hoặc mở website đích. Backend/contract thuộc PR #22 / issue #15. Ứng dụng Web nằm riêng `apps/web/`, không thay code Android/parity của Hy trong `mobile/`.
+Web gửi URL đã xác nhận tới API phân tích. Backend tính đặc trưng Teacher và
+cấu trúc tên miền tại chỗ. Tài liệu contract và phạm vi dữ liệu nằm trong
+[API contract](../../docs/api_contract.md).
 
 ## Thiết kế
 
-Design system tạo bằng **UI UX Pro Max 2.15.0**, đã đọc và chạy scripts thật: [MASTER.md](design-system/phishguardvn/MASTER.md). Dark navy + cyan/teal, Glassmorphism tiết chế, bố cục Minimalism / Swiss, Material 3; cảnh báo phishing đỏ kèm icon và chữ. Font Roboto bundle local hỗ trợ tiếng Việt. Một card kính mờ, không dashboard hoặc telemetry giả. Input và nút có focus/keyboard semantics; trạng thái wrap ở màn hình hẹp, hỗ trợ tăng cỡ chữ và reduced motion. API contract/inference không phụ thuộc skill.
+Vùng quét một cột, giao diện sáng/tối theo hệ thống, màu theo vai trò và
+mascot khiên vector. Tiêu đề dùng Be Vietnam Pro, nội dung dùng Roboto.
+[Design system](design-system/phishguardvn/MASTER.md).
+
+## Dùng bản demo
+
+1. Vào **Kiểm tra** và chọn **URL**, **Tin nhắn**, **Ảnh & QR**, **Nhiều URL**
+   hoặc **So sánh**. **Thử ca mẫu** điền nội dung hoặc mở công cụ. Kiểm tra
+   lại nội dung trước khi xác nhận gửi URL. Ảnh và tin nhắn được xử lý tại trình duyệt.
+2. **Kiểm tra nhanh** gửi đúng một yêu cầu Teacher cho URL đang nhập.
+   **Phân tích toàn diện** chạy Teacher và Brand Detector / URL X-Ray. Bật
+   **Tra cứu thêm ca tương tự** nếu cần đối chiếu corpus. Các tab hiển thị lại
+   kết quả đã có, kể cả khi một tác vụ bổ sung báo lỗi.
+3. **Nhiều URL** nhận một URL mỗi dòng hoặc trích từ văn bản. Xem các dòng lỗi,
+   xác nhận tối đa 12 URL rồi theo dõi lần lượt từng phản hồi. Có thể dừng hàng
+   đợi, thử lại ca lỗi và tải CSV. **So sánh** đọc cấu trúc hai URL và cho phép
+   yêu cầu Teacher riêng từng bên.
+4. **Xem báo cáo** mở bản xem trước, chọn tóm tắt/chi tiết, sao chép và tải TXT
+   hoặc Markdown. **Lịch sử** giữ tối đa 10 bản tóm tắt trong tab đến lúc tải lại.
+   Menu **Chế độ hiển thị** cho phép che dữ liệu trên màn hình hoặc tăng chữ khi
+   trình chiếu. Privacy Mode chỉ điều chỉnh cách hiển thị. API vẫn nhận URL gốc
+   khi người dùng xác nhận. Chỉ tùy chọn theme được lưu qua phiên.
+5. **Thương hiệu** tìm tên, alias, domain và nguồn; **Khám phá** có bài tập và
+   QR mẫu; **Tiện ích Chrome** có ZIP dùng thử và hướng dẫn Load unpacked.
+   Phím `/` focus ô URL, Enter gửi kiểm tra, Escape đóng hộp thoại.
+
+[Web công khai](https://phishguardvn-demo.vercel.app/) ·
+[Quy trình phát hành và hậu kiểm](../../docs/deployment.md).
 
 ## Chạy từ máy mới
 
@@ -30,7 +59,7 @@ flutter build web --release --no-web-resources-cdn --dart-define=API_BASE_URL=ht
 python -m http.server 3000 --bind 127.0.0.1 --directory build/web
 ```
 
-Frontend không tự hạ cấp HTTPS sang HTTP. Demo trên host khác phải dùng base URL/CORS phù hợp, không cần production deployment. Font Roboto và license được bundle local; không có Google Fonts runtime package, không lưu lịch sử URL hoặc thông tin form vào local storage.
+Frontend không tự hạ cấp HTTPS sang HTTP. Demo trên host khác phải dùng base URL/CORS phù hợp, không cần production deployment. Font và license có sẵn trong repo. Theme là tùy chọn duy nhất của ứng dụng lưu vào local storage.
 
 ## Hành vi và score
 
@@ -100,3 +129,44 @@ Kiểm thử: `flutter analyze`, `flutter test`,
 Ảnh fixture được tạo bằng Python qrcode/Pillow, đi qua decoder thật trong tests;
 HTTP fixtures chỉ dành unit/widget tests. Bằng chứng mới và bàn giao QA #31:
 [week7_web_verification.md](../../reports/week7_web_verification.md).
+
+
+## Tuần 8–9 — danh mục mở rộng và ca tương tự (#38)
+
+- Nhập URL hoặc chọn **Dán URL**, sau đó nhấn **Enter** hoặc **Kiểm tra URL**.
+  Nút **Xóa URL** trả con trỏ về ô nhập và xóa kết quả cũ. Khi trình duyệt
+  chặn quyền đọc bộ nhớ tạm, có thể dán trực tiếp vào ô nhập.
+- **Chọn ảnh QR** hiển thị bản xem trước để xác nhận riêng. **Chỉnh URL**
+  đưa con trỏ về ô nhập khi URL sai. Dùng **Thử lại** khi đã khôi phục kết nối.
+- Nhập `https://napas.com.vn/` rồi chọn **Brand Detector & URL X-Ray** để thấy
+  domain đăng ký, tên NAPAS, phiên bản/số thương hiệu và SHA-256 danh mục.
+  `https://napas.com.vn/vietcombank` cho thấy ca có tên thương hiệu khác ở path.
+  Dải trạng thái báo rõ nếu backend đang dùng reference gốc.
+- **Tìm ca phishing tương tự** gọi `/similar-cases` trên corpus Train đã bàn giao.
+  Thử `https://my.exness.example.org/` để xem ca lịch sử dạng văn bản, kèm nguồn,
+  cosine và đoạn tương tự. Thử `https://qzjxkvw.com/` để xem trạng thái rỗng.
+  Nếu tra cứu lỗi, nút thử lại nằm trong panel và kết quả Teacher/inspection vẫn hiển thị.
+- Khi dùng API HTTPS, Web có thể chờ máy chủ khởi động qua các probe `/health`
+  với tối đa bảy lần thử trong khoảng 100 giây. Mỗi lượt bấm chỉ gửi một POST
+  phân tích sau khi kết nối được.
+
+[Bản ghi chạy thật, ảnh và bàn giao Hy/Khiêm](../../reports/week8_9_hung_verification.md) · [API contract](../../docs/api_contract.md)
+
+## Tin nhắn, ảnh chụp và QR
+
+- Mở **Tin nhắn**, dán nội dung rồi chọn một địa chỉ trong danh sách. Web tô
+  sáng link ngay trong tin nhắn và điền URL
+  đã chọn vào ô quét để kiểm tra lại. Bấm **Kiểm tra URL** để gửi đến Teacher.
+- Mở **Đối chiếu ảnh & QR**, thả ảnh hoặc dùng **Chọn ảnh**. Chữ và một mã QR
+  được đọc tại trình duyệt. Bản xem trước đánh dấu dòng chữ chứa link và vị trí
+  gần đúng của mã QR. Dùng **Sửa URL đọc được** để hiệu chỉnh kết quả nhận chữ.
+  Có thể dùng URL từng nguồn cho luồng quét hiện tại.
+- So sánh hostname sau khi chuẩn hóa hoa/thường và dấu chấm cuối. Khi hai cách
+  viết có Unicode hoặc Punycode khác nhau, Web nhắc đối chiếu cách viết. Trạng
+  thái đối chiếu chỉ mô tả các địa chỉ đọc được từ ảnh và QR.
+
+Ảnh và tin nhắn nằm trong khung nhập trên thiết bị. OCR tiếng Việt và tiếng Anh
+tải từ cùng máy chủ Web khi đọc ảnh. Nếu bộ đọc chữ gặp lỗi, QR vẫn
+dùng được và người dùng có ô nhập tay. Demo với ảnh mẫu
+[`message_image_compare.png`](test/fixtures/message_image_compare.png).
+[Nguồn, phiên bản và hash OCR](web/ocr/README.md)

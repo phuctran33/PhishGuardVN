@@ -1,0 +1,1412 @@
+{
+  "protocol": "internally authored synthetic holdout v1, separate from development and Teacher Official Test",
+  "cases": [
+    {
+      "id": "H001",
+      "group": "reference",
+      "url": "https://vietcombank.com.vn/",
+      "valid": true,
+      "expected": [
+        [
+          "vietcombank",
+          "reference_domain_match"
+        ]
+      ]
+    },
+    {
+      "id": "H002",
+      "group": "reference_subdomain",
+      "url": "https://www.VIETCOMBANK.COM.VN./document",
+      "valid": true,
+      "expected": [
+        [
+          "vietcombank",
+          "reference_domain_match"
+        ]
+      ]
+    },
+    {
+      "id": "H003",
+      "group": "reference",
+      "url": "https://vietinbank.vn/",
+      "valid": true,
+      "expected": [
+        [
+          "vietinbank",
+          "reference_domain_match"
+        ]
+      ]
+    },
+    {
+      "id": "H004",
+      "group": "reference_subdomain",
+      "url": "https://www.VIETINBANK.VN./document",
+      "valid": true,
+      "expected": [
+        [
+          "vietinbank",
+          "reference_domain_match"
+        ]
+      ]
+    },
+    {
+      "id": "H005",
+      "group": "reference",
+      "url": "https://shopee.vn/",
+      "valid": true,
+      "expected": [
+        [
+          "shopee",
+          "reference_domain_match"
+        ]
+      ]
+    },
+    {
+      "id": "H006",
+      "group": "reference_subdomain",
+      "url": "https://www.SHOPEE.VN./document",
+      "valid": true,
+      "expected": [
+        [
+          "shopee",
+          "reference_domain_match"
+        ]
+      ]
+    },
+    {
+      "id": "H007",
+      "group": "reference",
+      "url": "https://lazada.vn/",
+      "valid": true,
+      "expected": [
+        [
+          "lazada",
+          "reference_domain_match"
+        ]
+      ]
+    },
+    {
+      "id": "H008",
+      "group": "reference_subdomain",
+      "url": "https://www.LAZADA.VN./document",
+      "valid": true,
+      "expected": [
+        [
+          "lazada",
+          "reference_domain_match"
+        ]
+      ]
+    },
+    {
+      "id": "H009",
+      "group": "reference",
+      "url": "https://napas.com.vn/",
+      "valid": true,
+      "expected": [
+        [
+          "napas",
+          "reference_domain_match"
+        ]
+      ]
+    },
+    {
+      "id": "H010",
+      "group": "reference_subdomain",
+      "url": "https://www.NAPAS.COM.VN./document",
+      "valid": true,
+      "expected": [
+        [
+          "napas",
+          "reference_domain_match"
+        ]
+      ]
+    },
+    {
+      "id": "H011",
+      "group": "reference",
+      "url": "https://onepay.vn/",
+      "valid": true,
+      "expected": [
+        [
+          "onepay",
+          "reference_domain_match"
+        ]
+      ]
+    },
+    {
+      "id": "H012",
+      "group": "reference_subdomain",
+      "url": "https://www.ONEPAY.VN./document",
+      "valid": true,
+      "expected": [
+        [
+          "onepay",
+          "reference_domain_match"
+        ]
+      ]
+    },
+    {
+      "id": "H013",
+      "group": "reference",
+      "url": "https://payoo.vn/",
+      "valid": true,
+      "expected": [
+        [
+          "payoo",
+          "reference_domain_match"
+        ]
+      ]
+    },
+    {
+      "id": "H014",
+      "group": "reference_subdomain",
+      "url": "https://www.PAYOO.VN./document",
+      "valid": true,
+      "expected": [
+        [
+          "payoo",
+          "reference_domain_match"
+        ]
+      ]
+    },
+    {
+      "id": "H015",
+      "group": "reference",
+      "url": "https://paypal.com/",
+      "valid": true,
+      "expected": [
+        [
+          "paypal",
+          "reference_domain_match"
+        ]
+      ]
+    },
+    {
+      "id": "H016",
+      "group": "reference_subdomain",
+      "url": "https://www.PAYPAL.COM./document",
+      "valid": true,
+      "expected": [
+        [
+          "paypal",
+          "reference_domain_match"
+        ]
+      ]
+    },
+    {
+      "id": "H017",
+      "group": "reference",
+      "url": "https://careerlink.vn/",
+      "valid": true,
+      "expected": [
+        [
+          "careerlink",
+          "reference_domain_match"
+        ]
+      ]
+    },
+    {
+      "id": "H018",
+      "group": "reference_subdomain",
+      "url": "https://www.CAREERLINK.VN./document",
+      "valid": true,
+      "expected": [
+        [
+          "careerlink",
+          "reference_domain_match"
+        ]
+      ]
+    },
+    {
+      "id": "H019",
+      "group": "reference",
+      "url": "https://glints.com/",
+      "valid": true,
+      "expected": [
+        [
+          "glints",
+          "reference_domain_match"
+        ]
+      ]
+    },
+    {
+      "id": "H020",
+      "group": "reference_subdomain",
+      "url": "https://www.GLINTS.COM./document",
+      "valid": true,
+      "expected": [
+        [
+          "glints",
+          "reference_domain_match"
+        ]
+      ]
+    },
+    {
+      "id": "H021",
+      "group": "reference",
+      "url": "https://vietravel.com/",
+      "valid": true,
+      "expected": [
+        [
+          "vietravel",
+          "reference_domain_match"
+        ]
+      ]
+    },
+    {
+      "id": "H022",
+      "group": "reference_subdomain",
+      "url": "https://www.VIETRAVEL.COM./document",
+      "valid": true,
+      "expected": [
+        [
+          "vietravel",
+          "reference_domain_match"
+        ]
+      ]
+    },
+    {
+      "id": "H023",
+      "group": "reference",
+      "url": "https://traveloka.com/",
+      "valid": true,
+      "expected": [
+        [
+          "traveloka",
+          "reference_domain_match"
+        ]
+      ]
+    },
+    {
+      "id": "H024",
+      "group": "reference_subdomain",
+      "url": "https://www.TRAVELOKA.COM./document",
+      "valid": true,
+      "expected": [
+        [
+          "traveloka",
+          "reference_domain_match"
+        ]
+      ]
+    },
+    {
+      "id": "H025",
+      "group": "reference",
+      "url": "https://gmail.com/",
+      "valid": true,
+      "expected": [
+        [
+          "google",
+          "reference_domain_match"
+        ]
+      ]
+    },
+    {
+      "id": "H026",
+      "group": "reference_subdomain",
+      "url": "https://www.GMAIL.COM./document",
+      "valid": true,
+      "expected": [
+        [
+          "google",
+          "reference_domain_match"
+        ]
+      ]
+    },
+    {
+      "id": "H027",
+      "group": "reference",
+      "url": "https://apple.com/",
+      "valid": true,
+      "expected": [
+        [
+          "apple",
+          "reference_domain_match"
+        ]
+      ]
+    },
+    {
+      "id": "H028",
+      "group": "reference_subdomain",
+      "url": "https://www.APPLE.COM./document",
+      "valid": true,
+      "expected": [
+        [
+          "apple",
+          "reference_domain_match"
+        ]
+      ]
+    },
+    {
+      "id": "H029",
+      "group": "hostname",
+      "url": "https://vietcombank.example.com/document",
+      "valid": true,
+      "expected": [
+        [
+          "vietcombank",
+          "hostname_brand_mismatch"
+        ]
+      ]
+    },
+    {
+      "id": "H030",
+      "group": "content",
+      "url": "https://example.com/documents/vietcombank",
+      "valid": true,
+      "expected": [
+        [
+          "vietcombank",
+          "contextual_mention"
+        ]
+      ]
+    },
+    {
+      "id": "H031",
+      "group": "encoded",
+      "url": "https://example.com/docs?topic=%76ietcombank",
+      "valid": true,
+      "expected": [
+        [
+          "vietcombank",
+          "contextual_mention"
+        ]
+      ]
+    },
+    {
+      "id": "H032",
+      "group": "typo",
+      "url": "https://vitecombank.example.com/",
+      "valid": true,
+      "expected": [
+        [
+          "vietcombank",
+          "possible_lookalike"
+        ]
+      ]
+    },
+    {
+      "id": "H033",
+      "group": "hostname",
+      "url": "https://vietinbank.example.net/document",
+      "valid": true,
+      "expected": [
+        [
+          "vietinbank",
+          "hostname_brand_mismatch"
+        ]
+      ]
+    },
+    {
+      "id": "H034",
+      "group": "content",
+      "url": "https://example.net/documents/vietinbank",
+      "valid": true,
+      "expected": [
+        [
+          "vietinbank",
+          "contextual_mention"
+        ]
+      ]
+    },
+    {
+      "id": "H035",
+      "group": "encoded",
+      "url": "https://example.net/docs?topic=%76ietinbank",
+      "valid": true,
+      "expected": [
+        [
+          "vietinbank",
+          "contextual_mention"
+        ]
+      ]
+    },
+    {
+      "id": "H036",
+      "group": "typo",
+      "url": "https://viteinbank.example.net/",
+      "valid": true,
+      "expected": [
+        [
+          "vietinbank",
+          "possible_lookalike"
+        ]
+      ]
+    },
+    {
+      "id": "H037",
+      "group": "hostname",
+      "url": "https://shopee.example.org/document",
+      "valid": true,
+      "expected": [
+        [
+          "shopee",
+          "hostname_brand_mismatch"
+        ]
+      ]
+    },
+    {
+      "id": "H038",
+      "group": "content",
+      "url": "https://example.org/documents/shopee",
+      "valid": true,
+      "expected": [
+        [
+          "shopee",
+          "contextual_mention"
+        ]
+      ]
+    },
+    {
+      "id": "H039",
+      "group": "encoded",
+      "url": "https://example.org/docs?topic=%73hopee",
+      "valid": true,
+      "expected": [
+        [
+          "shopee",
+          "contextual_mention"
+        ]
+      ]
+    },
+    {
+      "id": "H040",
+      "group": "typo",
+      "url": "https://shpoee.example.org/",
+      "valid": true,
+      "expected": [
+        [
+          "shopee",
+          "possible_lookalike"
+        ]
+      ]
+    },
+    {
+      "id": "H041",
+      "group": "hostname",
+      "url": "https://lazada.example.com/document",
+      "valid": true,
+      "expected": [
+        [
+          "lazada",
+          "hostname_brand_mismatch"
+        ]
+      ]
+    },
+    {
+      "id": "H042",
+      "group": "content",
+      "url": "https://example.com/documents/lazada",
+      "valid": true,
+      "expected": [
+        [
+          "lazada",
+          "contextual_mention"
+        ]
+      ]
+    },
+    {
+      "id": "H043",
+      "group": "encoded",
+      "url": "https://example.com/docs?topic=%6Cazada",
+      "valid": true,
+      "expected": [
+        [
+          "lazada",
+          "contextual_mention"
+        ]
+      ]
+    },
+    {
+      "id": "H044",
+      "group": "typo",
+      "url": "https://laazda.example.com/",
+      "valid": true,
+      "expected": [
+        [
+          "lazada",
+          "possible_lookalike"
+        ]
+      ]
+    },
+    {
+      "id": "H045",
+      "group": "hostname",
+      "url": "https://napas.example.net/document",
+      "valid": true,
+      "expected": [
+        [
+          "napas",
+          "hostname_brand_mismatch"
+        ]
+      ]
+    },
+    {
+      "id": "H046",
+      "group": "content",
+      "url": "https://example.net/documents/napas",
+      "valid": true,
+      "expected": [
+        [
+          "napas",
+          "contextual_mention"
+        ]
+      ]
+    },
+    {
+      "id": "H047",
+      "group": "encoded",
+      "url": "https://example.net/docs?topic=%6Eapas",
+      "valid": true,
+      "expected": [
+        [
+          "napas",
+          "contextual_mention"
+        ]
+      ]
+    },
+    {
+      "id": "H048",
+      "group": "hostname",
+      "url": "https://onepay.example.org/document",
+      "valid": true,
+      "expected": [
+        [
+          "onepay",
+          "hostname_brand_mismatch"
+        ]
+      ]
+    },
+    {
+      "id": "H049",
+      "group": "content",
+      "url": "https://example.org/documents/onepay",
+      "valid": true,
+      "expected": [
+        [
+          "onepay",
+          "contextual_mention"
+        ]
+      ]
+    },
+    {
+      "id": "H050",
+      "group": "encoded",
+      "url": "https://example.org/docs?topic=%6Fnepay",
+      "valid": true,
+      "expected": [
+        [
+          "onepay",
+          "contextual_mention"
+        ]
+      ]
+    },
+    {
+      "id": "H051",
+      "group": "typo",
+      "url": "https://onpeay.example.org/",
+      "valid": true,
+      "expected": [
+        [
+          "onepay",
+          "possible_lookalike"
+        ]
+      ]
+    },
+    {
+      "id": "H052",
+      "group": "hostname",
+      "url": "https://payoo.example.com/document",
+      "valid": true,
+      "expected": [
+        [
+          "payoo",
+          "hostname_brand_mismatch"
+        ]
+      ]
+    },
+    {
+      "id": "H053",
+      "group": "content",
+      "url": "https://example.com/documents/payoo",
+      "valid": true,
+      "expected": [
+        [
+          "payoo",
+          "contextual_mention"
+        ]
+      ]
+    },
+    {
+      "id": "H054",
+      "group": "encoded",
+      "url": "https://example.com/docs?topic=%70ayoo",
+      "valid": true,
+      "expected": [
+        [
+          "payoo",
+          "contextual_mention"
+        ]
+      ]
+    },
+    {
+      "id": "H055",
+      "group": "hostname",
+      "url": "https://paypal.example.net/document",
+      "valid": true,
+      "expected": [
+        [
+          "paypal",
+          "hostname_brand_mismatch"
+        ]
+      ]
+    },
+    {
+      "id": "H056",
+      "group": "content",
+      "url": "https://example.net/documents/paypal",
+      "valid": true,
+      "expected": [
+        [
+          "paypal",
+          "contextual_mention"
+        ]
+      ]
+    },
+    {
+      "id": "H057",
+      "group": "encoded",
+      "url": "https://example.net/docs?topic=%70aypal",
+      "valid": true,
+      "expected": [
+        [
+          "paypal",
+          "contextual_mention"
+        ]
+      ]
+    },
+    {
+      "id": "H058",
+      "group": "typo",
+      "url": "https://papyal.example.net/",
+      "valid": true,
+      "expected": [
+        [
+          "paypal",
+          "possible_lookalike"
+        ]
+      ]
+    },
+    {
+      "id": "H059",
+      "group": "hostname",
+      "url": "https://careerlink.example.org/document",
+      "valid": true,
+      "expected": [
+        [
+          "careerlink",
+          "hostname_brand_mismatch"
+        ]
+      ]
+    },
+    {
+      "id": "H060",
+      "group": "content",
+      "url": "https://example.org/documents/careerlink",
+      "valid": true,
+      "expected": [
+        [
+          "careerlink",
+          "contextual_mention"
+        ]
+      ]
+    },
+    {
+      "id": "H061",
+      "group": "encoded",
+      "url": "https://example.org/docs?topic=%63areerlink",
+      "valid": true,
+      "expected": [
+        [
+          "careerlink",
+          "contextual_mention"
+        ]
+      ]
+    },
+    {
+      "id": "H062",
+      "group": "typo",
+      "url": "https://caererlink.example.org/",
+      "valid": true,
+      "expected": [
+        [
+          "careerlink",
+          "possible_lookalike"
+        ]
+      ]
+    },
+    {
+      "id": "H063",
+      "group": "hostname",
+      "url": "https://glints.example.com/document",
+      "valid": true,
+      "expected": [
+        [
+          "glints",
+          "hostname_brand_mismatch"
+        ]
+      ]
+    },
+    {
+      "id": "H064",
+      "group": "content",
+      "url": "https://example.com/documents/glints",
+      "valid": true,
+      "expected": [
+        [
+          "glints",
+          "contextual_mention"
+        ]
+      ]
+    },
+    {
+      "id": "H065",
+      "group": "encoded",
+      "url": "https://example.com/docs?topic=%67lints",
+      "valid": true,
+      "expected": [
+        [
+          "glints",
+          "contextual_mention"
+        ]
+      ]
+    },
+    {
+      "id": "H066",
+      "group": "typo",
+      "url": "https://glnits.example.com/",
+      "valid": true,
+      "expected": [
+        [
+          "glints",
+          "possible_lookalike"
+        ]
+      ]
+    },
+    {
+      "id": "H067",
+      "group": "hostname",
+      "url": "https://vietravel.example.net/document",
+      "valid": true,
+      "expected": [
+        [
+          "vietravel",
+          "hostname_brand_mismatch"
+        ]
+      ]
+    },
+    {
+      "id": "H068",
+      "group": "content",
+      "url": "https://example.net/documents/vietravel",
+      "valid": true,
+      "expected": [
+        [
+          "vietravel",
+          "contextual_mention"
+        ]
+      ]
+    },
+    {
+      "id": "H069",
+      "group": "encoded",
+      "url": "https://example.net/docs?topic=%76ietravel",
+      "valid": true,
+      "expected": [
+        [
+          "vietravel",
+          "contextual_mention"
+        ]
+      ]
+    },
+    {
+      "id": "H070",
+      "group": "typo",
+      "url": "https://viteravel.example.net/",
+      "valid": true,
+      "expected": [
+        [
+          "vietravel",
+          "possible_lookalike"
+        ]
+      ]
+    },
+    {
+      "id": "H071",
+      "group": "hostname",
+      "url": "https://traveloka.example.org/document",
+      "valid": true,
+      "expected": [
+        [
+          "traveloka",
+          "hostname_brand_mismatch"
+        ]
+      ]
+    },
+    {
+      "id": "H072",
+      "group": "content",
+      "url": "https://example.org/documents/traveloka",
+      "valid": true,
+      "expected": [
+        [
+          "traveloka",
+          "contextual_mention"
+        ]
+      ]
+    },
+    {
+      "id": "H073",
+      "group": "encoded",
+      "url": "https://example.org/docs?topic=%74raveloka",
+      "valid": true,
+      "expected": [
+        [
+          "traveloka",
+          "contextual_mention"
+        ]
+      ]
+    },
+    {
+      "id": "H074",
+      "group": "typo",
+      "url": "https://trvaeloka.example.org/",
+      "valid": true,
+      "expected": [
+        [
+          "traveloka",
+          "possible_lookalike"
+        ]
+      ]
+    },
+    {
+      "id": "H075",
+      "group": "hostname",
+      "url": "https://vietcap.example.com/document",
+      "valid": true,
+      "expected": [
+        [
+          "vietcap",
+          "hostname_brand_mismatch"
+        ]
+      ]
+    },
+    {
+      "id": "H076",
+      "group": "content",
+      "url": "https://example.com/documents/vietcap",
+      "valid": true,
+      "expected": [
+        [
+          "vietcap",
+          "contextual_mention"
+        ]
+      ]
+    },
+    {
+      "id": "H077",
+      "group": "encoded",
+      "url": "https://example.com/docs?topic=%76ietcap",
+      "valid": true,
+      "expected": [
+        [
+          "vietcap",
+          "contextual_mention"
+        ]
+      ]
+    },
+    {
+      "id": "H078",
+      "group": "typo",
+      "url": "https://vitecap.example.com/",
+      "valid": true,
+      "expected": [
+        [
+          "vietcap",
+          "possible_lookalike"
+        ]
+      ]
+    },
+    {
+      "id": "H079",
+      "group": "hostname",
+      "url": "https://saigontourist.example.net/document",
+      "valid": true,
+      "expected": [
+        [
+          "saigontourist",
+          "hostname_brand_mismatch"
+        ]
+      ]
+    },
+    {
+      "id": "H080",
+      "group": "content",
+      "url": "https://example.net/documents/saigontourist",
+      "valid": true,
+      "expected": [
+        [
+          "saigontourist",
+          "contextual_mention"
+        ]
+      ]
+    },
+    {
+      "id": "H081",
+      "group": "encoded",
+      "url": "https://example.net/docs?topic=%73aigontourist",
+      "valid": true,
+      "expected": [
+        [
+          "saigontourist",
+          "contextual_mention"
+        ]
+      ]
+    },
+    {
+      "id": "H082",
+      "group": "typo",
+      "url": "https://sagiontourist.example.net/",
+      "valid": true,
+      "expected": [
+        [
+          "saigontourist",
+          "possible_lookalike"
+        ]
+      ]
+    },
+    {
+      "id": "H083",
+      "group": "hostname",
+      "url": "https://vinacapital.example.org/document",
+      "valid": true,
+      "expected": [
+        [
+          "vinacapital",
+          "hostname_brand_mismatch"
+        ]
+      ]
+    },
+    {
+      "id": "H084",
+      "group": "content",
+      "url": "https://example.org/documents/vinacapital",
+      "valid": true,
+      "expected": [
+        [
+          "vinacapital",
+          "contextual_mention"
+        ]
+      ]
+    },
+    {
+      "id": "H085",
+      "group": "encoded",
+      "url": "https://example.org/docs?topic=%76inacapital",
+      "valid": true,
+      "expected": [
+        [
+          "vinacapital",
+          "contextual_mention"
+        ]
+      ]
+    },
+    {
+      "id": "H086",
+      "group": "typo",
+      "url": "https://viancapital.example.org/",
+      "valid": true,
+      "expected": [
+        [
+          "vinacapital",
+          "possible_lookalike"
+        ]
+      ]
+    },
+    {
+      "id": "H087",
+      "group": "hard_negative",
+      "url": "https://example.com/garden/apple-pie",
+      "valid": true,
+      "expected": []
+    },
+    {
+      "id": "H088",
+      "group": "hard_negative",
+      "url": "https://example.com/sports/tiki-taka",
+      "valid": true,
+      "expected": []
+    },
+    {
+      "id": "H089",
+      "group": "hard_negative",
+      "url": "https://example.com/docs/web",
+      "valid": true,
+      "expected": []
+    },
+    {
+      "id": "H090",
+      "group": "hard_negative",
+      "url": "https://example.com/aviation/viet/nam/airlines",
+      "valid": true,
+      "expected": []
+    },
+    {
+      "id": "H091",
+      "group": "hard_negative",
+      "url": "https://example.com/?a=vietcom&b=bank",
+      "valid": true,
+      "expected": []
+    },
+    {
+      "id": "H092",
+      "group": "hard_negative",
+      "url": "https://example.com/?topic=public&key=care",
+      "valid": true,
+      "expected": []
+    },
+    {
+      "id": "H093",
+      "group": "hard_negative",
+      "url": "https://example.com/local/hà-nội",
+      "valid": true,
+      "expected": []
+    },
+    {
+      "id": "H094",
+      "group": "hard_negative",
+      "url": "https://example.com/report/invoice",
+      "valid": true,
+      "expected": []
+    },
+    {
+      "id": "H095",
+      "group": "hard_negative",
+      "url": "https://example.net/garden/apple-pie",
+      "valid": true,
+      "expected": []
+    },
+    {
+      "id": "H096",
+      "group": "hard_negative",
+      "url": "https://example.net/sports/tiki-taka",
+      "valid": true,
+      "expected": []
+    },
+    {
+      "id": "H097",
+      "group": "hard_negative",
+      "url": "https://example.net/docs/web",
+      "valid": true,
+      "expected": []
+    },
+    {
+      "id": "H098",
+      "group": "hard_negative",
+      "url": "https://example.net/aviation/viet/nam/airlines",
+      "valid": true,
+      "expected": []
+    },
+    {
+      "id": "H099",
+      "group": "hard_negative",
+      "url": "https://example.net/?a=vietcom&b=bank",
+      "valid": true,
+      "expected": []
+    },
+    {
+      "id": "H100",
+      "group": "hard_negative",
+      "url": "https://example.net/?topic=public&key=care",
+      "valid": true,
+      "expected": []
+    },
+    {
+      "id": "H101",
+      "group": "hard_negative",
+      "url": "https://example.net/local/hà-nội",
+      "valid": true,
+      "expected": []
+    },
+    {
+      "id": "H102",
+      "group": "hard_negative",
+      "url": "https://example.net/report/invoice",
+      "valid": true,
+      "expected": []
+    },
+    {
+      "id": "H103",
+      "group": "hard_negative",
+      "url": "https://example.org/garden/apple-pie",
+      "valid": true,
+      "expected": []
+    },
+    {
+      "id": "H104",
+      "group": "hard_negative",
+      "url": "https://example.org/sports/tiki-taka",
+      "valid": true,
+      "expected": []
+    },
+    {
+      "id": "H105",
+      "group": "hard_negative",
+      "url": "https://example.org/docs/web",
+      "valid": true,
+      "expected": []
+    },
+    {
+      "id": "H106",
+      "group": "hard_negative",
+      "url": "https://example.org/aviation/viet/nam/airlines",
+      "valid": true,
+      "expected": []
+    },
+    {
+      "id": "H107",
+      "group": "hard_negative",
+      "url": "https://example.org/?a=vietcom&b=bank",
+      "valid": true,
+      "expected": []
+    },
+    {
+      "id": "H108",
+      "group": "hard_negative",
+      "url": "https://example.org/?topic=public&key=care",
+      "valid": true,
+      "expected": []
+    },
+    {
+      "id": "H109",
+      "group": "hard_negative",
+      "url": "https://example.org/local/hà-nội",
+      "valid": true,
+      "expected": []
+    },
+    {
+      "id": "H110",
+      "group": "hard_negative",
+      "url": "https://example.org/report/invoice",
+      "valid": true,
+      "expected": []
+    },
+    {
+      "id": "H111",
+      "group": "context_boundary",
+      "url": "https://support.google.com/youtube/",
+      "valid": true,
+      "expected": [
+        [
+          "google",
+          "reference_domain_match"
+        ],
+        [
+          "google_youtube",
+          "contextual_mention"
+        ]
+      ]
+    },
+    {
+      "id": "H112",
+      "group": "context_boundary",
+      "url": "https://paypal.napas.com.vn/",
+      "valid": true,
+      "expected": [
+        [
+          "napas",
+          "reference_domain_match"
+        ],
+        [
+          "paypal",
+          "hostname_brand_mismatch"
+        ]
+      ]
+    },
+    {
+      "id": "H113",
+      "group": "context_boundary",
+      "url": "https://example.org/partners/b%E1%BA%A3o-minh",
+      "valid": true,
+      "expected": [
+        [
+          "bao_minh",
+          "contextual_mention"
+        ]
+      ]
+    },
+    {
+      "id": "H114",
+      "group": "context_boundary",
+      "url": "https://example.org/airlines/vietnam-airlines-group",
+      "valid": true,
+      "expected": [
+        [
+          "vietnamairlines",
+          "contextual_mention"
+        ]
+      ]
+    },
+    {
+      "id": "H115",
+      "group": "context_boundary",
+      "url": "https://example.org/community/apple-inc",
+      "valid": true,
+      "expected": [
+        [
+          "apple",
+          "contextual_mention"
+        ]
+      ]
+    },
+    {
+      "id": "H116",
+      "group": "context_boundary",
+      "url": "https://apple.example.net/",
+      "valid": true,
+      "expected": [
+        [
+          "apple",
+          "ambiguous_match"
+        ]
+      ]
+    },
+    {
+      "id": "H117",
+      "group": "context_boundary",
+      "url": "https://grab.example.org/",
+      "valid": true,
+      "expected": [
+        [
+          "grab",
+          "ambiguous_match"
+        ]
+      ]
+    },
+    {
+      "id": "H118",
+      "group": "shared_hosting",
+      "url": "https://site-demo.github.io/",
+      "valid": true,
+      "expected": []
+    },
+    {
+      "id": "H119",
+      "group": "shared_hosting",
+      "url": "https://site-demo.blogspot.com/",
+      "valid": true,
+      "expected": []
+    },
+    {
+      "id": "H120",
+      "group": "shared_hosting",
+      "url": "https://site-demo.netlify.app/",
+      "valid": true,
+      "expected": []
+    },
+    {
+      "id": "H121",
+      "group": "shared_hosting",
+      "url": "https://site-demo.vercel.app/",
+      "valid": true,
+      "expected": []
+    },
+    {
+      "id": "H122",
+      "group": "idn_and_ip",
+      "url": "https://bücher.de",
+      "valid": true,
+      "expected": []
+    },
+    {
+      "id": "H123",
+      "group": "idn_and_ip",
+      "url": "https://école.fr/",
+      "valid": true,
+      "expected": []
+    },
+    {
+      "id": "H124",
+      "group": "idn_and_ip",
+      "url": "https://192.0.2.9/",
+      "valid": true,
+      "expected": []
+    },
+    {
+      "id": "H125",
+      "group": "idn_and_ip",
+      "url": "http://[2001:db8::9]:80",
+      "valid": true,
+      "expected": []
+    },
+    {
+      "id": "H126",
+      "group": "unicode_skeleton",
+      "url": "https://nаpas.example.net/",
+      "valid": true,
+      "expected": [
+        [
+          "napas",
+          "possible_lookalike"
+        ]
+      ]
+    },
+    {
+      "id": "H127",
+      "group": "unicode_skeleton",
+      "url": "https://paypaⅼ.example.org/",
+      "valid": true,
+      "expected": [
+        [
+          "paypal",
+          "possible_lookalike"
+        ]
+      ]
+    },
+    {
+      "id": "H128",
+      "group": "invalid",
+      "url": "",
+      "valid": false,
+      "expected": []
+    },
+    {
+      "id": "H129",
+      "group": "invalid",
+      "url": "not a url",
+      "valid": false,
+      "expected": []
+    },
+    {
+      "id": "H130",
+      "group": "invalid",
+      "url": "http://[2001:db8::zz]",
+      "valid": false,
+      "expected": []
+    },
+    {
+      "id": "H131",
+      "group": "invalid",
+      "url": "https://example.com:69999",
+      "valid": false,
+      "expected": []
+    },
+    {
+      "id": "H132",
+      "group": "invalid",
+      "url": "ftp://example.com/",
+      "valid": false,
+      "expected": []
+    }
+  ]
+}
