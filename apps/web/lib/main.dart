@@ -263,6 +263,7 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _urlFocus.requestFocus();
     });
+    WidgetsBinding.instance.ensureVisualUpdate();
     return true;
   }
 
@@ -1642,7 +1643,7 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
                 key: const Key('copy-report'),
                 onPressed: _copyReport,
                 icon: const Icon(Icons.description_outlined, size: 19),
-                label: const Text('Sao chép báo cáo'),
+                label: const Text('Xem báo cáo'),
               ),
               TextButton.icon(
                 key: const Key('tech-details'),

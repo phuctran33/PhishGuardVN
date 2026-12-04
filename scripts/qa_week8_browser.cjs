@@ -255,7 +255,7 @@ async function touchPortrait(browser) {
     assert.equal(requests.length, 1);
     await tap('Chi tiết kỹ thuật');
     await visible(page, 'Quy tắc backend: score ≥ ' + release.threshold);
-    await tap('Sao chép báo cáo');
+    await tap(v3Web ? 'Xem báo cáo' : 'Sao chép báo cáo');
     if (v3Web) await tap('Sao chép văn bản');
     await visible(page, v3Web ? 'Đã sao chép' : 'Đã sao chép báo cáo.');
     assert.match(await page.evaluate(() => window.touchReport), /example\[\.\]com/);
@@ -530,7 +530,7 @@ async function uxSmoke(browser) {
     ]);
     await visible(page, 'Hiểu điểm cosine');
     await page.evaluate(() => { window.qaCopyDenied = true; });
-    await clickControl(page, 'Sao chép báo cáo');
+    await clickControl(page, v3Web ? 'Xem báo cáo' : 'Sao chép báo cáo');
     if (v3Web) await clickControl(page, 'Sao chép văn bản');
     await visible(page, v3Web ? 'Clipboard chưa khả dụng.' : 'Không thể sao chép.');
     assert.equal(await page.evaluate(() => window.qaClipboardText), undefined);

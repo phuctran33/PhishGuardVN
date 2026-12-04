@@ -136,34 +136,40 @@ class WorkspaceDialog extends StatelessWidget {
         borderRadius: BorderRadius.circular(22),
         side: BorderSide(color: palette.line),
       ),
-      child: SizedBox(
-        width: maxWidth,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 8, 12),
-              child: Row(
-                children: [
-                  Icon(icon, color: palette.primary, size: 22),
-                  const SizedBox(width: 10),
-                  Expanded(child: SectionTitle(title)),
-                  IconButton(
-                    tooltip: 'Đóng',
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-                ],
+      child: Semantics(
+        scopesRoute: true,
+        namesRoute: true,
+        explicitChildNodes: true,
+        label: title,
+        child: SizedBox(
+          width: maxWidth,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 8, 12),
+                child: Row(
+                  children: [
+                    Icon(icon, color: palette.primary, size: 22),
+                    const SizedBox(width: 10),
+                    Expanded(child: SectionTitle(title)),
+                    IconButton(
+                      tooltip: 'Đóng',
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const Divider(height: 1),
-            Flexible(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 22),
-                child: body,
+              const Divider(height: 1),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 22),
+                  child: body,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
