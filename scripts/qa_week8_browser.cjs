@@ -20,6 +20,7 @@ const demoBrand = 'https://napas.com.vn/';
 const flagged = 'https://vietcombank-verify.example.net/login/secure?mode=demo';
 const similarDemo = 'https://my.exness.example.org/';
 const release = JSON.parse(fs.readFileSync(path.join(root, 'configs/teacher_lock.json')));
+const stagedHeaders = JSON.parse(fs.readFileSync(path.join(root, 'deploy/vercel-output.json'))).routes[0].headers;
 let temp;
 const results = [];
 const unexpectedNetwork = new Set();
@@ -103,7 +104,7 @@ async function restrict(context) {
       // Only files retrieved byte-for-byte from the protected stage are served
       // at the existing production origin. Render and its CORS stay live.
       assert.ok(fs.existsSync(asset), 'Missing staged asset ' + relative);
-      return route.fulfill({ path: asset,
+      return route.fulfill({ path: asset, headers: stagedHeaders,
         ...(asset.endsWith('.gz') ? { contentType: 'application/gzip' } : {}),
       });
     }

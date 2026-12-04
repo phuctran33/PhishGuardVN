@@ -290,8 +290,17 @@ class _BrandDirectoryState extends State<BrandDirectory> {
     ],
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 14),
-      child: Text(
-        '$label · ${selected.isEmpty ? 'Tất cả' : names[selected] ?? selected} ▾',
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              '$label · ${selected.isEmpty ? 'Tất cả' : names[selected] ?? selected}',
+            ),
+          ),
+          const SizedBox(width: 4),
+          const Icon(Icons.expand_more, size: 16),
+        ],
       ),
     ),
   );
