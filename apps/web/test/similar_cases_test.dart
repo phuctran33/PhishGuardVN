@@ -246,6 +246,16 @@ void main() {
             return lookups == 1 ? response({}, 503) : response(fixture());
         }
       });
+      Future<void> chooseResult(String name) async {
+        final tab = find.descendant(
+          of: find.byKey(const Key('result-tabs')),
+          matching: find.text(name),
+        );
+        await tester.ensureVisible(tab);
+        await tester.tap(tab);
+        await tester.pumpAndSettle();
+      }
+
       await tester.pumpWidget(
         PhishGuardApp(
           api: PredictionApi(baseUrl: 'http://localhost:8000', client: client),
@@ -264,8 +274,10 @@ void main() {
         await tester.pumpAndSettle();
       }
       expect(find.byKey(const Key('prediction-result')), findsOneWidget);
+      await chooseResult('Thương hiệu');
       expect(find.byKey(const Key('inspection-result')), findsOneWidget);
       expect(find.text('test-catalog · 1001 thương hiệu'), findsOneWidget);
+      await chooseResult('Ca tương tự');
 
       final retry = find.byKey(const Key('similar-retry'));
       expect(retry, findsOneWidget);
@@ -273,7 +285,9 @@ void main() {
       await tester.tap(retry);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('prediction-result')), findsOneWidget);
+      await chooseResult('Thương hiệu');
       expect(find.byKey(const Key('inspection-result')), findsOneWidget);
+      await chooseResult('Ca tương tự');
       final text = tester.widget<Text>(
         find.byKey(const ValueKey('historical-fixture-only-001')),
       );

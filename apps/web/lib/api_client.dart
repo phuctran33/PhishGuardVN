@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'inspection_models.dart';
 import 'similar_cases.dart';
 
 class ApiFailure implements Exception {
@@ -68,14 +70,26 @@ class Prediction {
   }
 }
 
+class RequestCancellation {
+  final _signal = Completer<void>();
+  bool get cancelled => _signal.isCompleted;
+  void cancel() {
+    if (!_signal.isCompleted) _signal.complete();
+  }
+}
+
 class PredictionApi {
   PredictionApi({
     required this.baseUrl,
     http.Client? client,
     this.timeout = const Duration(seconds: 10),
+    this.useInspectionV3 = false,
   }) : _client = client ?? http.Client();
   final String baseUrl;
   final Duration timeout;
+  final bool useInspectionV3;
+  final _waiters = Queue<Completer<void>>();
+  int _posts = 0;
   final http.Client _client;
   DateTime? _lastReady;
   bool _closed = false;
@@ -93,9 +107,9 @@ class PredictionApi {
   Future<bool> health({void Function()? onStarting}) async {
     if (!usesHttps) return _probeHealth(timeout);
     _lastReady = null;
-    // Leave at least a minute between first and last probe even if the
-    // provider serves its startup page immediately.
-    for (final delay in [0, 2, 4, 8, 12, 16, 20]) {
+    // The final probe starts after 85 seconds even if the provider responds
+    // immediately with a startup page.
+    for (final delay in [0, 2, 4, 8, 12, 16, 20, 23]) {
       if (delay > 0) await Future<void>.delayed(Duration(seconds: delay));
       if (_closed) break;
       try {
@@ -140,17 +154,11 @@ class PredictionApi {
     return ready;
   }
 
-  Future<Prediction> predict(String url) async {
-    final response = await _request(
-      () => _client.post(
-        _endpoint('/predict'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-        body: jsonEncode({'url': url}),
-      ),
-    );
+  Future<Prediction> predict(
+    String url, {
+    RequestCancellation? cancellation,
+  }) async {
+    final response = await _post('/predict', {'url': url}, cancellation);
     final body = _decode(response);
     if (response.statusCode != 200) {
       final error = body['error'];
@@ -185,17 +193,17 @@ class PredictionApi {
     }
   }
 
-  Future<Inspection> inspect(String url) async {
-    final response = await _request(
-      () => _client.post(
-        _endpoint('/inspect'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-        body: jsonEncode({'url': url}),
-      ),
-    );
+  Future<Inspection> inspect(
+    String url, {
+    RequestCancellation? cancellation,
+  }) async {
+    var response = await _post(useInspectionV3 ? '/inspect/v3' : '/inspect', {
+      'url': url,
+    }, cancellation);
+    if (useInspectionV3 &&
+        (response.statusCode == 404 || response.statusCode == 405)) {
+      response = await _post('/inspect', {'url': url}, cancellation);
+    }
     final body = _decode(response);
     if (response.statusCode != 200) {
       throw ApiFailure(
@@ -206,8 +214,10 @@ class PredictionApi {
       );
     }
     try {
-      return Inspection.fromJson(body);
-    } on FormatException {
+      return body['scope'] == 'rule_based_url_inspection_v3'
+          ? Inspection.fromV3(body)
+          : Inspection.fromJson(body);
+    } on Object {
       throw const ApiFailure(
         'INVALID_RESPONSE',
         'Phản hồi quy tắc chưa đúng API contract.',
@@ -215,17 +225,11 @@ class PredictionApi {
     }
   }
 
-  Future<List<SimilarCase>> similarCases(String url) async {
-    final response = await _request(
-      () => _client.post(
-        _endpoint('/similar-cases'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-        body: jsonEncode({'url': url}),
-      ),
-    );
+  Future<List<SimilarCase>> similarCases(
+    String url, {
+    RequestCancellation? cancellation,
+  }) async {
+    final response = await _post('/similar-cases', {'url': url}, cancellation);
     if (response.statusCode != 200) {
       throw ApiFailure(
         response.statusCode == 422 ? 'INVALID_URL' : 'SIMILAR_UNAVAILABLE',
@@ -241,6 +245,95 @@ class PredictionApi {
         'INVALID_RESPONSE',
         'Phản hồi ca tương tự chưa đúng API contract.',
       );
+    }
+  }
+
+  Future<CatalogPage> brandDirectory({
+    String query = '',
+    String category = '',
+    String scope = '',
+    int page = 1,
+    RequestCancellation? cancellation,
+  }) async {
+    final response = await _post('/brand-directory', {
+      'query': query,
+      'category': category,
+      'vietnam_scope': scope,
+      'page': page,
+    }, cancellation);
+    if (response.statusCode != 200) {
+      throw const ApiFailure(
+        'DIRECTORY_UNAVAILABLE',
+        'Chưa tải được danh mục. Hãy thử lại.',
+      );
+    }
+    try {
+      return CatalogPage.fromJson(_decode(response));
+    } on Object {
+      throw const ApiFailure(
+        'INVALID_RESPONSE',
+        'Phản hồi danh mục chưa đúng định dạng.',
+      );
+    }
+  }
+
+  Future<http.Response> _post(
+    String path,
+    Map<String, Object> body,
+    RequestCancellation? cancellation,
+  ) async {
+    if (_posts < 2) {
+      _posts++;
+    } else {
+      final slot = Completer<void>();
+      _waiters.addLast(slot);
+      await slot.future;
+    }
+    try {
+      const cancelled = ApiFailure('CANCELLED', 'Đã dừng phân tích.');
+      if (_closed || cancellation?.cancelled == true) throw cancelled;
+      final abort = Completer<void>();
+      void stop() {
+        if (!abort.isCompleted) abort.complete();
+      }
+
+      final timer = Timer(timeout, stop);
+      if (cancellation != null) {
+        unawaited(cancellation._signal.future.then((_) => stop()));
+      }
+      try {
+        return await _request(() async {
+          final request =
+              http.AbortableRequest(
+                  'POST',
+                  _endpoint(path),
+                  abortTrigger: abort.future,
+                )
+                ..headers.addAll({
+                  'Content-Type': 'application/json',
+                  'Accept': 'application/json',
+                })
+                ..body = jsonEncode(body);
+          return http.Response.fromStream(await _client.send(request));
+        });
+      } on ApiFailure {
+        if (cancellation?.cancelled == true) throw cancelled;
+        if (abort.isCompleted) {
+          throw const ApiFailure(
+            'TIMEOUT',
+            'Máy chủ phản hồi chậm. Vui lòng thử lại.',
+          );
+        }
+        rethrow;
+      } finally {
+        timer.cancel();
+      }
+    } finally {
+      if (_waiters.isEmpty) {
+        _posts--;
+      } else {
+        _waiters.removeFirst().complete();
+      }
     }
   }
 
@@ -295,6 +388,10 @@ class Inspection {
     required this.catalogStatus,
     required this.officialDetails,
     this.schemeWasAdded = false,
+    this.anatomy,
+    this.engineVersion,
+    this.findings = const [],
+    this.truncated = false,
   });
   final String hostname, subdomain, path, referenceSha;
   final String? domain;
@@ -305,6 +402,52 @@ class Inspection {
   final List<Map<String, dynamic>> officialDetails;
   final Map<String, num> features;
   final List<Map<String, dynamic>> matches;
+  final InspectionAnatomy? anatomy;
+  final String? engineVersion;
+  final List<BrandFinding> findings;
+  final bool truncated;
+
+  factory Inspection.fromV3(Map<String, dynamic> json) {
+    final anatomy = InspectionAnatomy.fromJson(
+      json['anatomy'] as Map<String, dynamic>,
+    );
+    final groups = (json['findings'] as List)
+        .map((item) => BrandFinding.fromJson(item as Map<String, dynamic>))
+        .toList(growable: false);
+    final official = List<String>.from(json['official_brand_ids'] as List);
+    if (groups.length > 16) {
+      throw const FormatException('Unexpected group count');
+    }
+    return Inspection(
+      anatomy.hostname,
+      anatomy.domain,
+      anatomy.subdomain,
+      '',
+      anatomy.isIp,
+      json['catalog_sha256'] as String,
+      official,
+      {'idna_flag': anatomy.unicodeHostname == anatomy.hostname ? 0 : 1},
+      const [],
+      referenceBrands: json['reference_brands'] as int,
+      catalogVersion: json['catalog_version'] as String,
+      catalogStatus: 'expanded',
+      officialDetails: [
+        for (final group in groups.where(
+          (group) => official.contains(group.id),
+        ))
+          {
+            'brand_id': group.id,
+            'brand_name': group.name,
+            'official_domains': group.domains,
+          },
+      ],
+      schemeWasAdded: anatomy.schemeWasAdded,
+      anatomy: anatomy,
+      engineVersion: json['inspection_engine_version'] as String,
+      findings: groups,
+      truncated: json['findings_truncated'] as bool,
+    );
+  }
   factory Inspection.fromJson(Map<String, dynamic> j) {
     if (j['scope'] != 'rule_based_url_inspection' ||
         j['hostname'] is! String ||

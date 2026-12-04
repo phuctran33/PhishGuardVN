@@ -11,6 +11,7 @@ import 'guard_theme.dart';
 import 'image_text_stub.dart'
     if (dart.library.js_interop) 'image_text_web.dart';
 import 'qr_image.dart';
+import 'workspace_widgets.dart';
 
 enum CaptureKind { message, image }
 
@@ -23,11 +24,13 @@ class CaptureDialog extends StatelessWidget {
     required this.imagePicker,
     this.initialMessage,
     this.initialImage,
+    this.private = false,
   });
 
   final CaptureKind kind;
   final Future<Uint8List?> Function() imagePicker;
   final String? initialMessage;
+  final bool private;
   final Future<Uint8List?> Function()? initialImage;
 
   @override
@@ -87,10 +90,19 @@ class CaptureDialog extends StatelessWidget {
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(18),
                 child: fromMessage
-                    ? _MessageCapture(initialMessage: initialMessage)
-                    : _ImageCapture(
+                    ? MessageCapture(
+                        initialMessage: initialMessage,
+                        autofocus: true,
+                        private: private,
+                        onSelect: (selection) =>
+                            Navigator.of(context).pop(selection),
+                      )
+                    : ImageCapture(
                         imagePicker: imagePicker,
                         initialImage: initialImage,
+                        private: private,
+                        onSelect: (selection) =>
+                            Navigator.of(context).pop(selection),
                       ),
               ),
             ),
@@ -159,18 +171,29 @@ class _MessageController extends TextEditingController {
   }
 }
 
-class _MessageCapture extends StatefulWidget {
-  const _MessageCapture({this.initialMessage});
+class MessageCapture extends StatefulWidget {
+  const MessageCapture({
+    super.key,
+    this.initialMessage,
+    this.autofocus = false,
+    this.private = false,
+    required this.onSelect,
+    this.onBatch,
+  });
 
   final String? initialMessage;
+  final bool autofocus, private;
+  final ValueChanged<CaptureSelection> onSelect;
+  final ValueChanged<List<String>>? onBatch;
 
   @override
-  State<_MessageCapture> createState() => _MessageCaptureState();
+  State<MessageCapture> createState() => _MessageCaptureState();
 }
 
-class _MessageCaptureState extends State<_MessageCapture> {
+class _MessageCaptureState extends State<MessageCapture> {
   final _message = _MessageController();
   List<CapturedUrl> _links = [];
+  final _selected = <String>{};
 
   List<CapturedUrl> _uniqueLinks(String value) =>
       {for (final link in captureUrls(value)) link.url: link}.values.toList();
@@ -201,23 +224,31 @@ class _MessageCaptureState extends State<_MessageCapture> {
           'Dán nội dung SMS, Zalo hoặc email. Tin nhắn được đọc trên thiết bị của bạn.',
         ),
         const SizedBox(height: 14),
-        TextField(
-          key: const Key('message-input'),
-          controller: _message,
-          minLines: 4,
-          maxLines: 6,
-          maxLength: messageLimit,
-          autofocus: true,
-          autocorrect: false,
-          enableSuggestions: false,
-          keyboardType: TextInputType.multiline,
-          onChanged: (value) => setState(() => _links = _uniqueLinks(value)),
-          decoration: const InputDecoration(
-            labelText: 'Nội dung tin nhắn',
-            alignLabelWithHint: true,
-            hintText: 'Dán tin nhắn bạn vừa nhận…',
+        if (widget.private)
+          const WorkspaceNotice('Nội dung tin nhắn đang được che.')
+        else
+          TextField(
+            key: const Key('message-input'),
+            controller: _message,
+            minLines: 4,
+            maxLines: 6,
+            maxLength: messageLimit,
+            autofocus: widget.autofocus,
+            autocorrect: false,
+            enableSuggestions: false,
+            keyboardType: TextInputType.multiline,
+            onChanged: (value) => setState(() {
+              _links = _uniqueLinks(value);
+              _selected.removeWhere(
+                (url) => !_links.any((link) => link.url == url),
+              );
+            }),
+            decoration: const InputDecoration(
+              labelText: 'Nội dung tin nhắn',
+              alignLabelWithHint: true,
+              hintText: 'Dán tin nhắn bạn vừa nhận…',
+            ),
           ),
-        ),
         if (!empty)
           Semantics(
             liveRegion: true,
@@ -228,11 +259,11 @@ class _MessageCaptureState extends State<_MessageCapture> {
               style: TextStyle(color: scheme.onSurfaceVariant, height: 1.5),
             ),
           ),
-        for (final link in _links) ...[
+        for (final (i, link) in _links.indexed) ...[
           const SizedBox(height: 8),
           OutlinedButton(
             onPressed: () =>
-                Navigator.of(context).pop((url: link.url, source: 'tin nhắn')),
+                widget.onSelect((url: link.url, source: 'tin nhắn')),
             style: OutlinedButton.styleFrom(
               alignment: Alignment.centerLeft,
               minimumSize: const Size(48, 54),
@@ -251,10 +282,10 @@ class _MessageCaptureState extends State<_MessageCapture> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        link.host,
+                        widget.private ? 'Liên kết ${i + 1}' : link.host,
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
-                      if (link.url != link.host)
+                      if (!widget.private && link.url != link.host)
                         Text(
                           link.url,
                           maxLines: 2,
@@ -272,20 +303,52 @@ class _MessageCaptureState extends State<_MessageCapture> {
               ],
             ),
           ),
+          if (widget.onBatch != null)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: FilterChip(
+                label: Text('Chọn URL ${i + 1} cho danh sách'),
+                selected: _selected.contains(link.url),
+                onSelected: (selected) => setState(() {
+                  if (selected) {
+                    _selected.add(link.url);
+                  } else {
+                    _selected.remove(link.url);
+                  }
+                }),
+              ),
+            ),
         ],
+        if (widget.onBatch != null && _selected.isNotEmpty)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FilledButton(
+              onPressed: () => widget.onBatch!(_selected.toList()),
+              child: Text('Đưa ${_selected.length} URL vào kiểm tra nhiều URL'),
+            ),
+          ),
       ],
     );
   }
 }
 
-class _ImageCapture extends StatefulWidget {
-  const _ImageCapture({required this.imagePicker, this.initialImage});
+class ImageCapture extends StatefulWidget {
+  const ImageCapture({
+    super.key,
+    required this.imagePicker,
+    this.initialImage,
+    required this.onSelect,
+    this.active = true,
+    this.private = false,
+  });
 
   final Future<Uint8List?> Function() imagePicker;
   final Future<Uint8List?> Function()? initialImage;
+  final ValueChanged<CaptureSelection> onSelect;
+  final bool active, private;
 
   @override
-  State<_ImageCapture> createState() => _ImageCaptureState();
+  State<ImageCapture> createState() => _ImageCaptureState();
 }
 
 class _PrintedUrl {
@@ -321,7 +384,7 @@ List<_PrintedUrl> _printedUrls(String json) {
   return links.values.toList();
 }
 
-class _ImageCaptureState extends State<_ImageCapture> {
+class _ImageCaptureState extends State<ImageCapture> {
   final _printed = TextEditingController();
   CaptureImage? _image;
   List<_PrintedUrl> _links = [];
@@ -444,6 +507,7 @@ class _ImageCaptureState extends State<_ImageCapture> {
     final scheme = Theme.of(context).colorScheme;
     final image = _image;
     return DropTarget(
+      enable: widget.active,
       onDragEntered: (_) {
         if (!_choosing) setState(() => _dragging = true);
       },
@@ -489,7 +553,9 @@ class _ImageCaptureState extends State<_ImageCapture> {
             const SizedBox(height: 8),
             LayoutBuilder(
               builder: (context, bounds) {
-                final preview = _preview(scheme, image);
+                final preview = widget.private
+                    ? const WorkspaceNotice('Ảnh xem trước đang được che.')
+                    : _preview(scheme, image);
                 final evidence = _evidence(scheme, image);
                 if (bounds.maxWidth >= 610) {
                   return Row(
@@ -696,7 +762,7 @@ class _ImageCaptureState extends State<_ImageCapture> {
                 const Text(
                   'Chưa đọc được địa chỉ từ ảnh. Bạn có thể nhập lại để đối chiếu.',
                 ),
-              if (_links.length > 1)
+              if (!widget.private && _links.length > 1)
                 Wrap(
                   spacing: 8,
                   runSpacing: 4,
@@ -716,6 +782,7 @@ class _ImageCaptureState extends State<_ImageCapture> {
                   key: const Key('capture-printed-url'),
                   controller: _printed,
                   autofocus: _editingText,
+                  obscureText: widget.private,
                   maxLength: 4096,
                   keyboardType: TextInputType.url,
                   autocorrect: false,
@@ -732,7 +799,7 @@ class _ImageCaptureState extends State<_ImageCapture> {
                 ),
               ] else if (fromText != null)
                 Text(
-                  fromText,
+                  widget.private ? 'Địa chỉ trong chữ đã che' : fromText,
                   style: Theme.of(context).textTheme.titleMedium
                       ?.copyWith(fontWeight: FontWeight.w700),
                 ),
@@ -747,8 +814,7 @@ class _ImageCaptureState extends State<_ImageCapture> {
                   if (fromText != null)
                     TextButton(
                       onPressed: () =>
-                          Navigator.of(context)
-                              .pop((url: typed, source: 'OCR')),
+                          widget.onSelect((url: typed, source: 'OCR')),
                       child: const Text('Dùng URL trong ảnh'),
                     ),
                 ],
@@ -765,14 +831,14 @@ class _ImageCaptureState extends State<_ImageCapture> {
           [
             if (fromQr != null) ...[
               Text(
-                fromQr,
+                widget.private ? 'Địa chỉ QR đã che' : fromQr,
                 style: Theme.of(context).textTheme.titleMedium
                     ?.copyWith(fontWeight: FontWeight.w700),
               ),
               FilledButton.icon(
                 key: const Key('capture-use-qr'),
                 onPressed: () =>
-                    Navigator.of(context).pop((url: image.qr!, source: 'QR')),
+                    widget.onSelect((url: image.qr!, source: 'QR')),
                 icon: const Icon(Icons.arrow_forward_rounded, size: 17),
                 label: const Text('Dùng URL từ QR'),
               ),
@@ -806,14 +872,14 @@ class _ImageCaptureState extends State<_ImageCapture> {
           runSpacing: 4,
           children: [
             Text(
-              'Ảnh · $fromText',
+              widget.private ? 'Ảnh · Đã che' : 'Ảnh · $fromText',
               style: TextStyle(
                 color: scheme.tertiary,
                 fontWeight: FontWeight.w700,
               ),
             ),
             Text(
-              'QR · $fromQr',
+              widget.private ? 'QR · Đã che' : 'QR · $fromQr',
               style: TextStyle(
                 color: scheme.primary,
                 fontWeight: FontWeight.w700,

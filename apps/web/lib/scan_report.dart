@@ -1,6 +1,11 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'api_client.dart';
+import 'browser_files.dart';
 import 'guard_theme.dart';
 import 'similar_cases.dart';
 import 'url_display.dart';
@@ -22,7 +27,7 @@ String scoreValue(Prediction prediction) =>
           : prediction.score.toStringAsFixed(6)
     : prediction.score.toStringAsFixed(4);
 
-String _maskedHost(String? host) {
+String defangHost(String? host) {
   if (host == null ||
       host.isEmpty ||
       !RegExp(
@@ -34,34 +39,47 @@ String _maskedHost(String? host) {
   return host.replaceAll('.', '[.]').replaceAll(':', '[:]');
 }
 
+String defangedHostname(String input) =>
+    defangHost(Uri.tryParse(urlForDisplay(input.trim()))?.host);
+
 class ScanSummary {
   ScanSummary(String input, this.prediction)
-    : hostname = _maskedHost(Uri.tryParse(urlForDisplay(input))?.host),
+    : hostname = defangedHostname(input),
       timestamp = DateTime.now();
 
   final String hostname;
   final DateTime timestamp;
   final Prediction prediction;
 
-  String report({Inspection? inspection, List<SimilarCase>? cases}) {
+  String report({
+    Inspection? inspection,
+    List<SimilarCase>? cases,
+    bool full = true,
+    bool private = false,
+    bool markdown = false,
+  }) {
     final checked = inspection;
     final officialNames = checked?.officialDetails
         .map((brand) => brand['brand_name'])
         .join(', ');
-    return [
+    final lines = [
       'PhishGuard VN • Báo cáo phân tích',
       'Thời điểm (UTC) — ${timestamp.toUtc().toIso8601String()}',
-      'Hostname đã che — $hostname',
+      'Hostname đã che — ${private ? 'Đã ẩn' : hostname}',
       'Teacher — ${verdictTitle(prediction)} (${prediction.label})',
       'Mô hình — ${prediction.model}',
       'Điểm — ${prediction.score} (${prediction.scoreKind})',
       if (prediction.threshold != null) 'Ngưỡng — ${prediction.threshold}',
-      'Quy tắc — ${prediction.decisionRule}',
+      if (full) 'Quy tắc — ${prediction.decisionRule}',
+      if (full) 'Protocol — ${prediction.protocol}',
       if (checked != null) ...[
-        'URL X-Ray — domain đăng ký ${_maskedHost(checked.domain)}'
+        'URL X-Ray — domain đăng ký ${private ? 'đã ẩn' : defangHost(checked.domain)}'
             '${checked.isIp ? ' • địa chỉ IP' : ''}'
             '${checked.features['idna_flag'] == 1 ? ' • có IDNA' : ''}',
-        'Brand Detector (${checked.catalogVersion}) — ${checked.matches.length} tín hiệu theo quy tắc',
+        'Brand Detector (${checked.catalogVersion}) — ${checked.engineVersion == null ? checked.matches.length : checked.findings.length} mục theo quy tắc',
+        if (full)
+          for (final group in checked.findings)
+            '${group.name} — ${group.evidence.map((item) => item.kind.label).toSet().join(', ')}',
         if (checked.officialBrands.isNotEmpty)
           'Khớp danh mục — ${officialNames?.isNotEmpty == true ? officialNames : checked.officialBrands.join(', ')}',
       ],
@@ -72,8 +90,158 @@ class ScanSummary {
       ],
       if (prediction.label == 'phishing') phishingAction,
       benignReminder,
-    ].join('\n');
+    ];
+    if (!markdown) return lines.join('\n');
+    final escaped = lines
+        .skip(1)
+        .map(
+          (line) => '- ${line.replaceAll('[', r'\[').replaceAll(']', r'\]')}',
+        );
+    return ['# ${lines.first}', '', ...escaped, ''].join('\n');
   }
+}
+
+class ReportPreview extends StatefulWidget {
+  const ReportPreview({
+    super.key,
+    required this.summary,
+    this.inspection,
+    this.cases,
+    this.private = false,
+  });
+  final ScanSummary summary;
+  final Inspection? inspection;
+  final List<SimilarCase>? cases;
+  final bool private;
+
+  @override
+  State<ReportPreview> createState() => _ReportPreviewState();
+}
+
+class _ReportPreviewState extends State<ReportPreview> {
+  bool _full = true, _copied = false;
+  String? _feedback;
+  Timer? _reset;
+
+  @override
+  void dispose() {
+    _reset?.cancel();
+    super.dispose();
+  }
+
+  String _report({bool markdown = false}) => widget.summary.report(
+    inspection: widget.inspection,
+    cases: widget.cases,
+    private: widget.private,
+    full: _full,
+    markdown: markdown,
+  );
+
+  Future<void> _copy() async {
+    bool copied;
+    try {
+      await Clipboard.setData(ClipboardData(text: _report()))
+          .timeout(const Duration(seconds: 5));
+      copied = true;
+    } on Object {
+      copied = false;
+    }
+    if (!mounted) return;
+    _reset?.cancel();
+    setState(() {
+      _copied = copied;
+      _feedback = copied
+          ? 'Đã sao chép báo cáo.'
+          : 'Clipboard chưa khả dụng. Hãy chọn văn bản bên dưới để sao chép.';
+    });
+    if (copied) {
+      _reset = Timer(const Duration(seconds: 2), () {
+        if (mounted) {
+          setState(() {
+            _copied = false;
+            _feedback = null;
+          });
+        }
+      });
+    }
+  }
+
+  void _save(bool markdown) {
+    final extension = markdown ? 'md' : 'txt';
+    final type = markdown ? 'text/markdown' : 'text/plain';
+    final ok = saveBrowserFile(
+      'phishguard-report.$extension',
+      '$type;charset=utf-8',
+      Uint8List.fromList(utf8.encode(_report(markdown: markdown))),
+    );
+    setState(
+      () => _feedback = ok
+          ? 'Đã tạo tệp .$extension.'
+          : 'Chưa tải được tệp. Hãy chọn và sao chép văn bản.',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => WorkspaceDialog(
+    title: 'Xem trước báo cáo',
+    icon: Icons.description_outlined,
+    maxWidth: 680,
+    body: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 7,
+          children: [
+            for (final (full, label) in const [
+              (false, 'Tóm tắt'),
+              (true, 'Chi tiết'),
+            ])
+              ChoiceChip(
+                label: Text(label),
+                selected: _full == full,
+                onSelected: (_) => setState(() {
+                  _full = full;
+                  _copied = false;
+                  _feedback = null;
+                }),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        WorkspaceCard(
+          background: GuardPalette.of(context).canvas,
+          child: SelectableText(_report(), key: const Key('report-contents')),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 7,
+          children: [
+            FilledButton.icon(
+              key: const Key('report-copy'),
+              onPressed: _copy,
+              icon: Icon(_copied ? Icons.check : Icons.copy_outlined),
+              label: Text(_copied ? 'Đã sao chép' : 'Sao chép văn bản'),
+            ),
+            OutlinedButton(
+              onPressed: () => _save(false),
+              child: const Text('Tải TXT'),
+            ),
+            OutlinedButton(
+              onPressed: () => _save(true),
+              child: const Text('Tải Markdown'),
+            ),
+          ],
+        ),
+        if (_feedback case final text?)
+          Semantics(
+            liveRegion: true,
+            child: Text(text, key: const Key('report-feedback')),
+          ),
+      ],
+    ),
+  );
 }
 
 class HistoryDialog extends StatefulWidget {

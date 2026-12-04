@@ -13,12 +13,14 @@ const api = process.env.PGVN_API_URL || 'http://127.0.0.1:18380';
 const web = process.env.PGVN_WEB_URL || 'http://127.0.0.1:3308';
 const deployed = Boolean(process.env.PGVN_WEB_URL && process.env.PGVN_API_URL);
 const stagedFiles = process.env.PGVN_STAGED_FILES && path.resolve(process.env.PGVN_STAGED_FILES);
+const v3Web = process.env.PGVN_INSPECTION_V3 === '1';
+const inspectEndpoint = v3Web ? '/inspect/v3' : '/inspect';
 const good = 'https://www.vietcombank.com.vn/';
 const demoBrand = 'https://napas.com.vn/';
 const flagged = 'https://vietcombank-verify.example.net/login/secure?mode=demo';
 const similarDemo = 'https://my.exness.example.org/';
 const release = JSON.parse(fs.readFileSync(path.join(root, 'configs/teacher_lock.json')));
-const temp = fs.mkdtempSync('/tmp/pgvn-w89-browser-');
+let temp;
 const results = [];
 const unexpectedNetwork = new Set();
 const children = new Set();
@@ -183,6 +185,12 @@ async function clickControl(page, name) {
   await control.click();
 }
 
+async function resultTab(page, name) {
+  if (!v3Web) return;
+  const tabs = page.getByRole('tab', { name: new RegExp('^' + name + '(?:,|$)') });
+  await clickControl(page, tabs.last());
+}
+
 async function touchLandscape(browser) {
   const context = await browser.newContext({
     viewport: { width: 844, height: 390 },
@@ -248,7 +256,8 @@ async function touchPortrait(browser) {
     await tap('Chi tiết kỹ thuật');
     await visible(page, 'Quy tắc backend: score ≥ ' + release.threshold);
     await tap('Sao chép báo cáo');
-    await visible(page, 'Đã sao chép báo cáo.');
+    if (v3Web) await tap('Sao chép văn bản');
+    await visible(page, v3Web ? 'Đã sao chép' : 'Đã sao chép báo cáo.');
     assert.match(await page.evaluate(() => window.touchReport), /example\[\.\]com/);
     await scrollToTop(page);
     await tap(page.getByRole('button', { name: /Đổi giao diện/ }).first());
@@ -345,10 +354,11 @@ async function captureSmoke(browser) {
     await clickControl(page, 'Kiểm tra URL');
     await visible(page, expected.body.label === 'phishing' ? 'Có dấu hiệu phishing' : 'Chưa phát hiện dấu hiệu phishing');
     await clickControl(page, 'Brand Detector & URL X-Ray');
+    await resultTab(page, 'URL X-Ray');
     await visible(page, 'Domain đăng ký thực tế: example.com');
     assert.deepEqual(writes.slice(1), [
       { path: '/predict', body: { url: qrUrl } },
-      { path: '/inspect', body: { url: qrUrl } },
+      { path: inspectEndpoint, body: { url: qrUrl } },
     ]);
     record('Web confirmed QR selection reaches Teacher and X-Ray with the original URL');
 
@@ -499,6 +509,7 @@ async function uxSmoke(browser) {
     await clickControl(page, 'Kiểm tra URL');
     await visible(page, /Chưa phát hiện dấu hiệu phishing|Có dấu hiệu phishing/);
     await clickControl(page, 'Brand Detector & URL X-Ray');
+    await resultTab(page, 'URL X-Ray');
     await visible(page, 'Domain đăng ký thực tế: example.com');
     const query = page.getByRole('button', { name: /^Query · Có · đã ẩn/ });
     await clickControl(page, query);
@@ -520,11 +531,12 @@ async function uxSmoke(browser) {
     await visible(page, 'Hiểu điểm cosine');
     await page.evaluate(() => { window.qaCopyDenied = true; });
     await clickControl(page, 'Sao chép báo cáo');
-    await visible(page, 'Không thể sao chép.');
+    if (v3Web) await clickControl(page, 'Sao chép văn bản');
+    await visible(page, v3Web ? 'Clipboard chưa khả dụng.' : 'Không thể sao chép.');
     assert.equal(await page.evaluate(() => window.qaClipboardText), undefined);
     await page.evaluate(() => { window.qaCopyDenied = false; });
-    await clickControl(page, 'Sao chép báo cáo');
-    await visible(page, 'Đã sao chép báo cáo.');
+    await clickControl(page, v3Web ? 'Sao chép văn bản' : 'Sao chép báo cáo');
+    await visible(page, v3Web ? 'Đã sao chép' : 'Đã sao chép báo cáo.');
     const report = await page.evaluate(() => window.qaClipboardText);
     for (const fragment of ['sub[.]example[.]com', 'teacher-stacking-v2',
       String(release.threshold), 'URL X-Ray', 'Brand Detector', 'Similar Cases']) {
@@ -532,6 +544,7 @@ async function uxSmoke(browser) {
     }
     assert.doesNotMatch(report, /demo-(?:user|pass|token|fragment)|private-path|https?:\/\//);
     await snapshot(page, 'copy-report');
+    if (v3Web) await page.keyboard.press('Escape');
     record('Interactive X-Ray masks optional URL fields; clipboard handles errors and copies completed analyses only');
 
     await scrollToTop(page);
@@ -588,6 +601,7 @@ async function uxSmoke(browser) {
     for (const [label, verdict] of [['Subdomain dễ đọc nhầm', 'example.com'], ['Tên miền Unicode', 'xn--bcher-kva.de']]) {
       await sample(page, label);
       await clickControl(page, 'Brand Detector & URL X-Ray');
+      await resultTab(page, 'URL X-Ray');
       await visible(page, 'Domain đăng ký thực tế: ' + verdict);
     }
     await sample(page, 'Có thể tìm ca tương tự');
@@ -781,11 +795,12 @@ async function webSmoke(backend) {
     await visible(page, 'Nhãn mô hình: benign');
     await visible(page, 'Quy tắc backend: score ≥ ' + release.threshold);
     await clickControl(page, 'Brand Detector & URL X-Ray');
-    const inspection = await post('/inspect', demoBrand);
-    assert.equal(inspection.body.catalog_status, 'expanded');
+    const inspection = await post(inspectEndpoint, demoBrand);
+    if (!v3Web) assert.equal(inspection.body.catalog_status, 'expanded');
     assert.deepEqual(inspection.body.official_brand_ids, ['napas']);
     await visible(page, inspection.body.catalog_version + ' · ' + inspection.body.reference_brands + ' thương hiệu');
-    await visible(page, /Khớp domain chính thức · NAPAS/);
+    await visible(page, v3Web ? 'Khớp miền tham chiếu' : /Khớp domain chính thức · NAPAS/);
+    await resultTab(page, 'URL X-Ray');
     await visible(page, /Domain đăng ký thực tế: napas\.com\.vn/);
     await page.mouse.move(1020, 780);
     await page.mouse.wheel(0, 560);
@@ -811,7 +826,9 @@ async function webSmoke(backend) {
     ]);
     await visible(page, 'Tra cứu lịch sử chưa sẵn sàng. Vui lòng thử lại.');
     await visible(page, 'Chưa phát hiện dấu hiệu phishing');
+    await resultTab(page, 'Thương hiệu');
     await visible(page, 'Brand Detector đối chiếu URL theo quy tắc danh mục.');
+    await resultTab(page, 'Ca tương tự');
     await page.unroute(api + '/similar-cases');
     await clickControl(page, 'Thử lại tra cứu');
     await visible(page, 'Chưa tìm thấy ca lịch sử đủ tương tự.');
@@ -1106,6 +1123,7 @@ clicked.addListener = listener => {
 }
 
 async function main() {
+  temp = fs.mkdtempSync('/tmp/pgvn-w89-browser-');
   fs.mkdirSync(out, { recursive: true });
   assert.equal(Boolean(process.env.PGVN_WEB_URL), Boolean(process.env.PGVN_API_URL), 'Provide both deployment URLs');
   const backend = deployed ? null : await startBackend();
@@ -1136,10 +1154,15 @@ async function main() {
   if (live) await stop(live);
 }
 
-main().catch(error => {
-  console.error(error);
-  process.exitCode = 1;
-}).finally(async () => {
-  await Promise.all([...children].map(stop));
-  fs.rmSync(temp, { recursive: true, force: true });
-});
+if (require.main === module) {
+  main().catch(error => {
+    console.error(error);
+    process.exitCode = 1;
+  }).finally(async () => {
+    await Promise.all([...children].map(stop));
+    if (temp) fs.rmSync(temp, { recursive: true, force: true });
+  });
+}
+
+module.exports = { api, web, restrict, unexpectedNetwork, button, enterUrl, visible,
+  clickControl, scrollToTop, setTheme, snapshot, out, root };

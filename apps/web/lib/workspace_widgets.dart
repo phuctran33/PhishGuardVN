@@ -50,15 +50,16 @@ class WorkspaceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = GuardPalette.of(context);
-    return Container(
-      width: double.infinity,
-      padding: padding,
-      decoration: BoxDecoration(
-        color: background ?? palette.surface,
-        border: Border.all(color: border ?? palette.line),
+    return Material(
+      color: background ?? palette.surface,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: border ?? palette.line),
         borderRadius: BorderRadius.circular(20),
       ),
-      child: child,
+      child: SizedBox(
+        width: double.infinity,
+        child: Padding(padding: padding, child: child),
+      ),
     );
   }
 }
@@ -167,4 +168,49 @@ class WorkspaceDialog extends StatelessWidget {
       ),
     );
   }
+}
+
+class WorkspaceTabs extends StatefulWidget {
+  const WorkspaceTabs({
+    super.key,
+    required this.labels,
+    required this.index,
+    required this.onSelect,
+  });
+  final List<String> labels;
+  final int index;
+  final ValueChanged<int> onSelect;
+
+  @override
+  State<WorkspaceTabs> createState() => _WorkspaceTabsState();
+}
+
+class _WorkspaceTabsState extends State<WorkspaceTabs>
+    with SingleTickerProviderStateMixin {
+  late final _controller = TabController(
+    length: widget.labels.length,
+    initialIndex: widget.index,
+    vsync: this,
+  );
+
+  @override
+  void didUpdateWidget(WorkspaceTabs oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index != widget.index) _controller.index = widget.index;
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => TabBar(
+    controller: _controller,
+    isScrollable: true,
+    tabAlignment: TabAlignment.start,
+    onTap: widget.onSelect,
+    tabs: [for (final label in widget.labels) Tab(text: label)],
+  );
 }

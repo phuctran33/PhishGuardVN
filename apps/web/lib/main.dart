@@ -10,15 +10,18 @@ import 'guard_theme.dart';
 import 'qr_image.dart';
 import 'scan_report.dart';
 import 'scan_shield.dart';
+import 'scan_tools.dart';
 import 'similar_cases.dart';
 import 'theme_preference.dart';
 import 'url_xray.dart';
 import 'workspace_help.dart';
+import 'workspace_pages.dart' deferred as pages;
 import 'workspace_widgets.dart';
 
 void main() => runApp(
   PhishGuardApp(
     api: PredictionApi(
+      useInspectionV3: true,
       baseUrl: const String.fromEnvironment(
         'API_BASE_URL',
         defaultValue: 'http://127.0.0.1:8000',
@@ -86,12 +89,21 @@ class UrlCheckPage extends StatefulWidget {
   State<UrlCheckPage> createState() => _UrlCheckPageState();
 }
 
+enum _Destination { scan, directory, learn, chrome, research }
+
+enum _InputPane { url, message, image, batch, compare }
+
+enum _ResultPane { summary, brand, anatomy, similar, model }
+
+enum _ViewSetting { privacy, presentation }
+
 class _UrlCheckPageState extends State<UrlCheckPage> {
   static const _desktopBreakpoint = 880.0;
   final _form = GlobalKey<FormState>();
   final _feedback = GlobalKey();
   final _inspectionFeedback = GlobalKey();
   final _similarFeedback = GlobalKey();
+  final _modelFeedback = GlobalKey();
   final _url = TextEditingController();
   final _urlFocus = FocusNode();
   late final SemanticsHandle _semantics;
@@ -118,9 +130,22 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
   final _history = <ScanSummary>[];
   ScanSummary? _summary;
   bool _sending = false, _dragging = false, _dialogOpen = false;
-  bool _showTechnical = false, _showInspection = true, _showSimilar = true;
-  bool _copied = false;
-  String? _copyMessage, _dropMessage, _intakeMessage;
+  bool _showInspection = true, _showSimilar = true;
+  String? _dropMessage, _intakeMessage;
+  final _scroll = ScrollController();
+  final _destinations = {_Destination.scan};
+  final _inputPanes = {_InputPane.url};
+  Future<void>? _productPages;
+  _Destination _destination = _Destination.scan;
+  _InputPane _inputPane = _InputPane.url;
+  _ResultPane _resultPane = _ResultPane.summary;
+  bool _private = false, _presentation = false;
+  bool _comprehensive = false, _includeCases = false, _runningAll = false;
+  bool _batchBusy = false;
+  String? _batchSeed;
+  (String, String)? _compareSeed;
+  int _batchSeedVersion = 0, _compareSeedVersion = 0;
+  var _analysis = RequestCancellation();
 
   bool get _busy => _predictionRequestRevision != null;
   bool get _inspecting => _inspectionRequestRevision != null;
@@ -141,6 +166,8 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
     _url.removeListener(_inputChanged);
     _url.dispose();
     _urlFocus.dispose();
+    _scroll.dispose();
+    _analysis.cancel();
     widget.api.close();
     super.dispose();
   }
@@ -151,14 +178,15 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
     if (_url.text == _inputText) return;
     _inputText = _url.text;
     _revision++;
+    _analysis.cancel();
+    _analysis = RequestCancellation();
     setState(() {
       _prediction = null;
       _summary = null;
       _failure = null;
       _sending = false;
-      _showTechnical = false;
-      _copied = false;
-      _copyMessage = null;
+      _resultPane = _ResultPane.summary;
+      _runningAll = false;
       _predictionRequestRevision = null;
       _inspection = null;
       _inspectionFailure = null;
@@ -231,7 +259,10 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
             null) {
       return false;
     }
-    _urlFocus.requestFocus();
+    _selectInput(_InputPane.url);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _urlFocus.requestFocus();
+    });
     return true;
   }
 
@@ -300,6 +331,7 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
         kind: kind,
         imagePicker: widget.imagePicker ?? chooseQrImage,
         initialMessage: initialMessage,
+        private: _private,
         initialImage: initialImage,
       ),
     );
@@ -308,6 +340,7 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
   }
 
   void _receiveUrl(String url, String message) {
+    _selectInput(_InputPane.url);
     _setUrl(url);
     setState(() {
       _qrCandidate = null;
@@ -332,7 +365,17 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
       case ExampleKind.message:
         await _capture(CaptureKind.message, initialMessage: example.value);
       case ExampleKind.qr:
+        _selectInput(_InputPane.url);
         await _pickQr(() => _exampleImage(example.value));
+      case ExampleKind.batch:
+        _seedBatch(example.value.split('\n'));
+      case ExampleKind.compare:
+        final values = example.value.split('\n');
+        setState(() {
+          _compareSeed = (values.first, values.last);
+          _compareSeedVersion++;
+        });
+        _selectInput(_InputPane.compare);
       case ExampleKind.image:
         await _capture(
           CaptureKind.image,
@@ -388,7 +431,7 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
     );
   }
 
-  Future<void> _inspect() async {
+  Future<void> _inspect({bool open = true}) async {
     if (_inspecting) return;
     final url = _validateInput();
     if (url == null) return;
@@ -398,9 +441,12 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
       _inspection = null;
       _inspectionFailure = null;
       _showInspection = true;
+      if (open && _resultPane != _ResultPane.anatomy) {
+        _resultPane = _ResultPane.brand;
+      }
     });
     try {
-      final result = await widget.api.inspect(url);
+      final result = await widget.api.inspect(url, cancellation: _analysis);
       if (mounted && revision == _revision) {
         setState(() => _inspection = result);
       }
@@ -411,12 +457,12 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
     } finally {
       if (mounted && revision == _revision) {
         setState(() => _inspectionRequestRevision = null);
-        _reveal(_inspectionFeedback, revision);
+        if (open) _reveal(_inspectionFeedback, revision);
       }
     }
   }
 
-  Future<void> _findSimilar() async {
+  Future<void> _findSimilar({bool open = true}) async {
     if (_similarRequestRevision != null) return;
     final url = _validateInput();
     if (url == null) return;
@@ -426,9 +472,10 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
       _similarCases = null;
       _similarFailure = null;
       _showSimilar = true;
+      if (open) _resultPane = _ResultPane.similar;
     });
     try {
-      final cases = await widget.api.similarCases(url);
+      final cases = await widget.api.similarCases(url, cancellation: _analysis);
       if (mounted && revision == _revision) {
         setState(() => _similarCases = cases);
       }
@@ -439,7 +486,7 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
     } finally {
       if (mounted && revision == _revision) {
         setState(() => _similarRequestRevision = null);
-        _reveal(_similarFeedback, revision);
+        if (open) _reveal(_similarFeedback, revision);
       }
     }
   }
@@ -485,9 +532,7 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
       _summary = null;
       _failure = null;
       _sending = false;
-      _showTechnical = false;
-      _copyMessage = null;
-      _copied = false;
+      _resultPane = _ResultPane.summary;
     });
     try {
       if (widget.api.needsStartupCheck) {
@@ -501,7 +546,7 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
         }
       }
       setState(() => _sending = true);
-      final result = await widget.api.predict(url);
+      final result = await widget.api.predict(url, cancellation: _analysis);
       if (mounted && revision == _revision) {
         final recovered = _healthChecked && _ready == null;
         _healthRevision++;
@@ -569,6 +614,10 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
       _modal<void>((_) => HelpDialog(topic: topic));
 
   Future<void> _openHistory() async {
+    if (_private) {
+      _notify('Lịch sử đang được che trong chế độ riêng tư.');
+      return;
+    }
     final revision = _revision;
     final repeatable = _summary;
     final repeat = await _modal<bool>(
@@ -601,18 +650,97 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
   Future<void> _copyReport() async {
     final summary = _summary;
     if (summary == null) return;
-    final copied = await _copy(
-      summary.report(inspection: _inspection, cases: _similarCases),
+    await _modal<void>(
+      (_) => ReportPreview(
+        summary: summary,
+        inspection: _inspection,
+        cases: _similarCases,
+        private: _private,
+      ),
     );
-    if (!mounted || _summary != summary) return;
-    final message = copied
-        ? 'Đã sao chép báo cáo.'
-        : 'Không thể sao chép. Kiểm tra quyền truy cập bộ nhớ tạm rồi thử lại.';
+  }
+
+  void _selectDestination(_Destination value) {
+    if (_destination == value) return;
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
-      _copied = copied;
-      _copyMessage = copied ? null : message;
+      _destination = value;
+      _destinations.add(value);
+      if (value != _Destination.scan) _productPages ??= pages.loadLibrary();
     });
-    _notify(message);
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  void _selectInput(_InputPane pane) {
+    _selectDestination(_Destination.scan);
+    if (_inputPane == pane) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _inputPane = pane;
+      _inputPanes.add(pane);
+    });
+  }
+
+  void _seedBatch(List<String> urls) {
+    if (_batchBusy) {
+      _notify(
+        'Danh sách đang chạy. Hãy chờ hoàn tất hoặc dừng các URL còn lại.',
+      );
+      return;
+    }
+    setState(() {
+      _batchSeed = urls.join('\n');
+      _batchSeedVersion++;
+    });
+    _selectInput(_InputPane.batch);
+    _notify('Đã đưa các URL vào danh sách chờ xác nhận.');
+  }
+
+  void _useCapture(CaptureSelection choice) =>
+      _receiveUrl(choice.url, 'Đã dùng URL từ ${choice.source}.');
+
+  Future<void> _startScan() async {
+    if (_busy || _runningAll) return;
+    if (!_comprehensive) {
+      await _submit();
+      return;
+    }
+    if (_validateInput() == null) return;
+    final revision = _revision;
+    final request = _analysis;
+    final includeCases = _includeCases;
+    setState(() => _runningAll = true);
+    Future<void> supplements() async {
+      if (widget.api.needsStartupCheck && await _health() == null) return;
+      if (request.cancelled || !mounted) return;
+      if (_inspection == null) await _inspect(open: false);
+      if (!request.cancelled &&
+          mounted &&
+          includeCases &&
+          _similarCases == null) {
+        await _findSimilar(open: false);
+      }
+    }
+
+    try {
+      await Future.wait([_submit(), supplements()]);
+    } finally {
+      if (mounted && revision == _revision) setState(() => _runningAll = false);
+    }
+  }
+
+  void _stopScan() {
+    _analysis.cancel();
+    _analysis = RequestCancellation();
+    _revision++;
+    setState(() {
+      _runningAll = false;
+      _sending = false;
+      _predictionRequestRevision = null;
+      _inspectionRequestRevision = null;
+      _similarRequestRevision = null;
+    });
+    _notify('Đã dừng các tác vụ đang chờ.');
   }
 
   ScanPhase get _phase {
@@ -634,6 +762,7 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
+          controller: _scroll,
           child: FocusTraversalGroup(
             child: Column(
               children: [
@@ -645,26 +774,71 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
                       builder: (context, bounds) {
                         final desktop = bounds.maxWidth >= _desktopBreakpoint;
                         final gutter = bounds.maxWidth >= 600 ? 32.0 : 14.0;
-                        return Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            gutter,
-                            desktop ? 36 : 22,
-                            gutter,
-                            24,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              _intro(desktop, palette),
-                              SizedBox(height: desktop ? 25 : 20),
-                              _scanForm(palette),
-                              _predictionFeedback(palette),
-                              const SizedBox(height: 14),
-                              _tools(palette),
-                              const SizedBox(height: 22),
-                              _privacy(palette),
+                        final content = Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: WorkspaceTabs(
+                                    key: const Key('product-navigation'),
+                                    labels: const [
+                                      'Kiểm tra',
+                                      'Thương hiệu',
+                                      'Khám phá',
+                                      'Tiện ích Chrome',
+                                      'Về dự án',
+                                    ],
+                                    index: _destination.index,
+                                    onSelect: (index) => _selectDestination(
+                                      _Destination.values[index],
+                                    ),
+                                  ),
+                                ),
+                                _viewMenu(),
+                              ],
+                            ),
+                            const SizedBox(height: 19),
+                            if (_private || _presentation) ...[
+                              WorkspaceNotice(
+                                _private
+                                    ? 'Chế độ riêng tư đang che dữ liệu trên màn hình. URL vẫn được gửi tới API khi bạn xác nhận.'
+                                    : 'Chế độ trình chiếu đang dùng chữ lớn và bố cục gọn.',
+                              ),
+                              const SizedBox(height: 13),
                             ],
-                          ),
+                            for (final page in _destinations)
+                              Offstage(
+                                key: ValueKey(page),
+                                offstage: page != _destination,
+                                child: ExcludeFocus(
+                                  excluding: page != _destination,
+                                  child: TickerMode(
+                                    enabled: page == _destination,
+                                    child: _destinationView(
+                                      page,
+                                      desktop,
+                                      palette,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        );
+                        return Padding(
+                          padding: EdgeInsets.fromLTRB(gutter, 2, gutter, 24),
+                          child: _presentation
+                              ? MediaQuery(
+                                  data: MediaQuery.of(context).copyWith(
+                                    textScaler: TextScaler.linear(
+                                      MediaQuery.textScalerOf(context)
+                                              .scale(1) *
+                                          1.17,
+                                    ),
+                                  ),
+                                  child: content,
+                                )
+                              : content,
                         );
                       },
                     ),
@@ -675,6 +849,160 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _viewMenu() => PopupMenuButton<_ViewSetting>(
+    tooltip: 'Chế độ hiển thị',
+    icon: Icon(_private ? Icons.visibility_off_outlined : Icons.tune_rounded),
+    onSelected: (setting) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      setState(() {
+        switch (setting) {
+          case _ViewSetting.privacy:
+            _private = !_private;
+          case _ViewSetting.presentation:
+            _presentation = !_presentation;
+        }
+      });
+    },
+    itemBuilder: (_) => [
+      CheckedPopupMenuItem(
+        value: _ViewSetting.privacy,
+        checked: _private,
+        child: const Text('Chế độ riêng tư'),
+      ),
+      CheckedPopupMenuItem(
+        value: _ViewSetting.presentation,
+        checked: _presentation,
+        child: const Text('Chế độ trình chiếu'),
+      ),
+    ],
+  );
+
+  Widget _destinationView(
+    _Destination page,
+    bool desktop,
+    GuardPalette palette,
+  ) {
+    if (page == _Destination.scan) return _scanWorkspace(desktop, palette);
+    return FutureBuilder<void>(
+      future: _productPages,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return WorkspaceCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const WorkspaceNotice(
+                  'Chưa tải được trang. Kiểm tra kết nối và thử lại.',
+                ),
+                TextButton(
+                  onPressed: () =>
+                      setState(() => _productPages = pages.loadLibrary()),
+                  child: const Text('Tải lại trang này'),
+                ),
+              ],
+            ),
+          );
+        }
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const WorkspaceNotice('Đang tải trang…');
+        }
+        return _productPage(page);
+      },
+    );
+  }
+
+  Widget _productPage(_Destination page) => switch (page) {
+    _Destination.directory => pages.BrandDirectory(
+      api: widget.api,
+      onNotice: _notify,
+      onInspect: (url) => _receiveUrl(url, 'Đã điền domain tham chiếu.'),
+    ),
+    _Destination.learn => pages.LearningHub(
+      onNotice: _notify,
+      openDemo: _examples,
+      useImage: (bytes) {
+        _selectDestination(_Destination.scan);
+        _capture(CaptureKind.image, initialImage: () async => bytes);
+      },
+    ),
+    _Destination.chrome => pages.ChromeGuide(onNotice: _notify),
+    _Destination.research => pages.ResearchPage(),
+    _Destination.scan => const SizedBox.shrink(),
+  };
+
+  Widget _scanWorkspace(bool desktop, GuardPalette palette) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _intro(desktop && !_presentation, palette),
+      const SizedBox(height: 15),
+      WorkspaceTabs(
+        key: const Key('input-tabs'),
+        labels: const ['URL', 'Tin nhắn', 'Ảnh & QR', 'Nhiều URL', 'So sánh'],
+        index: _inputPane.index,
+        onSelect: (value) => _selectInput(_InputPane.values[value]),
+      ),
+      const SizedBox(height: 10),
+      for (final pane in _inputPanes)
+        Offstage(
+          key: ValueKey(pane),
+          offstage: pane != _inputPane,
+          child: ExcludeFocus(
+            excluding: pane != _inputPane,
+            child: TickerMode(
+              enabled: pane == _inputPane,
+              child: _inputView(pane, palette),
+            ),
+          ),
+        ),
+      if (_inputPane == _InputPane.url) ...[
+        _predictionFeedback(palette),
+        const SizedBox(height: 14),
+        _tools(palette),
+        const SizedBox(height: 22),
+        _privacy(palette),
+      ],
+    ],
+  );
+
+  Widget _inputView(_InputPane pane, GuardPalette palette) {
+    if (pane == _InputPane.url) return _scanForm(palette);
+    return WorkspaceCard(
+      child: switch (pane) {
+        _InputPane.message => MessageCapture(
+          onSelect: _useCapture,
+          private: _private,
+          onBatch: _seedBatch,
+        ),
+        _InputPane.image => ImageCapture(
+          imagePicker: widget.imagePicker ?? chooseQrImage,
+          active:
+              _destination == _Destination.scan &&
+              _inputPane == _InputPane.image &&
+              !_dialogOpen,
+          private: _private,
+          onSelect: _useCapture,
+        ),
+        _InputPane.batch => BatchTool(
+          api: widget.api,
+          ready: _health,
+          private: _private,
+          onNotice: _notify,
+          onRunning: (value) => _batchBusy = value,
+          seed: _batchSeed,
+          seedVersion: _batchSeedVersion,
+        ),
+        _InputPane.compare => CompareTool(
+          api: widget.api,
+          ready: _health,
+          private: _private,
+          seed: _compareSeed,
+          seedVersion: _compareSeedVersion,
+        ),
+        _InputPane.url => const SizedBox.shrink(),
+      },
     );
   }
 
@@ -924,7 +1252,10 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
   }
 
   Widget _scanForm(GuardPalette palette) => DropTarget(
-    enable: !_dialogOpen,
+    enable:
+        !_dialogOpen &&
+        _destination == _Destination.scan &&
+        _inputPane == _InputPane.url,
     onDragEntered: (_) => setState(() => _dragging = true),
     onDragExited: (_) {
       if (_dragging) setState(() => _dragging = false);
@@ -953,6 +1284,7 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
               controller: _url,
               focusNode: _urlFocus,
               keyboardType: TextInputType.url,
+              obscureText: _private,
               autocorrect: false,
               enableSuggestions: false,
               autofillHints: const [],
@@ -985,7 +1317,7 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
                 if (text.runes.length > 4096) return 'URL tối đa 4096 ký tự.';
                 return null;
               },
-              onFieldSubmitted: (_) => _submit(),
+              onFieldSubmitted: (_) => _startScan(),
             ),
           ),
           const SizedBox(height: 10),
@@ -1024,10 +1356,11 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
               );
             },
           ),
+          _scanModeControls(),
           if (_phase == ScanPhase.waking) ...[
             const SizedBox(height: 8),
             Text(
-              'Máy chủ có thể cần khoảng một phút. Bạn vẫn có thể chuẩn bị dữ liệu trong lúc chờ.',
+              'Máy chủ có thể cần hơn một phút. Bạn vẫn có thể chuẩn bị dữ liệu trong lúc chờ.',
               style: TextStyle(color: palette.muted),
             ),
           ],
@@ -1105,6 +1438,50 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
     ),
   );
 
+  Widget _scanModeControls() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const SizedBox(height: 7),
+      Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        children: [
+          ChoiceChip(
+            label: const Text('Kiểm tra nhanh'),
+            selected: !_comprehensive,
+            onSelected: _runningAll || _busy
+                ? null
+                : (_) => setState(() => _comprehensive = false),
+          ),
+          ChoiceChip(
+            label: const Text('Phân tích toàn diện'),
+            selected: _comprehensive,
+            onSelected: _runningAll || _busy
+                ? null
+                : (_) => setState(() => _comprehensive = true),
+          ),
+          if (_runningAll || _busy)
+            TextButton.icon(
+              onPressed: _stopScan,
+              icon: const Icon(Icons.stop_rounded),
+              label: const Text('Dừng'),
+            ),
+        ],
+      ),
+      if (_comprehensive)
+        CheckboxListTile(
+          key: const Key('include-cases'),
+          contentPadding: EdgeInsets.zero,
+          value: _includeCases,
+          onChanged: _runningAll
+              ? null
+              : (value) => setState(() => _includeCases = value ?? false),
+          title: const Text('Tra cứu thêm ca tương tự'),
+          controlAffinity: ListTileControlAffinity.leading,
+        ),
+    ],
+  );
+
   Widget _inlineMessage(String message, Color color, {Key? key}) => Padding(
     padding: const EdgeInsets.only(top: 7),
     child: Semantics(
@@ -1119,7 +1496,7 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
 
   Widget _scanButton(GuardPalette palette) => FilledButton(
     key: const Key('check-button'),
-    onPressed: _busy ? null : _submit,
+    onPressed: _busy || _runningAll ? null : _startScan,
     style: FilledButton.styleFrom(
       minimumSize: const Size(48, 52),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -1175,7 +1552,7 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
             style: TextStyle(color: palette.info, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 5),
-          Text(url),
+          Text(_private ? 'Địa chỉ đã che' : url),
           Wrap(
             children: [
               TextButton(
@@ -1186,7 +1563,7 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
                         _setUrl(url);
                         setState(() => _qrCandidate = null);
                         _notify('Đã dùng URL từ QR.');
-                        _submit();
+                        _startScan();
                       },
                 child: const Text('Xác nhận và phân tích'),
               ),
@@ -1264,34 +1641,34 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
               OutlinedButton.icon(
                 key: const Key('copy-report'),
                 onPressed: _copyReport,
-                icon: Icon(
-                  _copied ? Icons.check_rounded : Icons.copy_rounded,
-                  size: 19,
-                ),
-                label: Text(
-                  _copied ? 'Đã sao chép báo cáo' : 'Sao chép báo cáo',
-                ),
+                icon: const Icon(Icons.description_outlined, size: 19),
+                label: const Text('Sao chép báo cáo'),
               ),
               TextButton.icon(
                 key: const Key('tech-details'),
-                onPressed: () =>
-                    setState(() => _showTechnical = !_showTechnical),
-                icon: Icon(
-                  _showTechnical ? Icons.expand_less : Icons.expand_more,
-                  size: 19,
+                onPressed: () => _selectResult(
+                  _resultPane == _ResultPane.model
+                      ? _ResultPane.summary
+                      : _ResultPane.model,
                 ),
+                icon: const Icon(Icons.model_training_outlined, size: 19),
                 label: Text(
-                  _showTechnical ? 'Ẩn chi tiết kỹ thuật' : 'Chi tiết kỹ thuật',
+                  _resultPane == _ResultPane.model
+                      ? 'Ẩn chi tiết kỹ thuật'
+                      : 'Chi tiết kỹ thuật',
                 ),
+              ),
+              TextButton(
+                onPressed: () {
+                  _url.clear();
+                  _editUrl();
+                },
+                child: const Text('Kiểm tra URL khác'),
               ),
             ],
           ),
-          if (_copyMessage case final message?)
-            _inlineMessage(message, palette.danger),
-          if (_showTechnical) ...[
-            const Divider(height: 23),
-            _technical(prediction, palette),
-          ],
+          if (_summary case final summary? when !_private)
+            Text('Đã phân tích · ${summary.hostname}'),
         ],
       ),
     );
@@ -1322,6 +1699,7 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
       else
         const Text('Decision margin · không phải xác suất'),
       if (p.threshold != null) Text('Quy tắc backend: score ≥ ${p.threshold}'),
+      Text('Quy trình · ${p.protocol}'),
       const SizedBox(height: 8),
       Wrap(
         spacing: 9,
@@ -1388,6 +1766,27 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
     ),
   );
 
+  void _selectResult(_ResultPane value) {
+    setState(() {
+      _resultPane = value;
+      if (value == _ResultPane.brand || value == _ResultPane.anatomy) {
+        _showInspection = true;
+      }
+      if (value == _ResultPane.similar) _showSimilar = true;
+    });
+    if (value == _ResultPane.model) _reveal(_modelFeedback, _revision);
+  }
+
+  bool get _hasAnalysis =>
+      _prediction != null ||
+      _inspection != null ||
+      _inspectionFailure != null ||
+      _similarCases != null ||
+      _similarFailure != null ||
+      _inspecting ||
+      _similarRequestRevision != null ||
+      _runningAll;
+
   Widget _tools(GuardPalette palette) => WorkspaceCard(
     padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 600 ? 14 : 22),
     child: Column(
@@ -1400,6 +1799,38 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
           style: TextStyle(color: palette.muted),
         ),
         const SizedBox(height: 11),
+        if (_hasAnalysis) ...[
+          WorkspaceTabs(
+            key: const Key('result-tabs'),
+            labels: const [
+              'Tổng quan',
+              'Thương hiệu',
+              'URL X-Ray',
+              'Ca tương tự',
+              'Chi tiết ML',
+            ],
+            index: _resultPane.index,
+            onSelect: (index) => _selectResult(_ResultPane.values[index]),
+          ),
+          const SizedBox(height: 9),
+          if (_resultPane == _ResultPane.summary)
+            Text(
+              'Thương hiệu và cấu trúc · ${_inspecting
+                  ? 'Đang phân tích'
+                  : _inspection != null
+                  ? 'Có kết quả'
+                  : _inspectionFailure != null
+                  ? 'Có lỗi, có thể thử lại'
+                  : 'Chưa chạy'}'
+              '\nCa tương tự · ${_similarRequestRevision != null
+                  ? 'Đang tra cứu'
+                  : _similarCases != null
+                  ? '${_similarCases!.length} ca'
+                  : _similarFailure != null
+                  ? 'Có lỗi, có thể thử lại'
+                  : 'Chưa chạy'}',
+            ),
+        ],
         Wrap(
           spacing: 10,
           runSpacing: 7,
@@ -1426,25 +1857,40 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
             ),
           ],
         ),
-        if (_inspection != null || _inspectionFailure != null)
+        if ((_resultPane == _ResultPane.brand ||
+                _resultPane == _ResultPane.anatomy) &&
+            (_inspection != null || _inspectionFailure != null || _inspecting))
           Padding(
             key: _inspectionFeedback,
             padding: const EdgeInsets.only(top: 14),
             child: _panel(
-              key: const Key('inspection-result'),
+              key: _inspection == null ? null : const Key('inspection-result'),
               title: 'Cấu trúc URL và thương hiệu',
               isOpen: _showInspection,
               toggle: () => setState(() => _showInspection = !_showInspection),
               failure: _inspectionFailure,
               retry: _inspect,
+              loading: _inspecting,
               body: _inspection == null
                   ? null
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        UrlXray(inspection: _inspection!, input: _inputText),
-                        const Divider(height: 32),
-                        BrandFindings(inspection: _inspection!),
+                        if (_resultPane == _ResultPane.anatomy ||
+                            _inspection!.engineVersion == null)
+                          UrlXray(
+                            inspection: _inspection!,
+                            input: _inputText,
+                            private: _private,
+                          ),
+                        if (_inspection!.engineVersion == null)
+                          const Divider(height: 32),
+                        if (_resultPane == _ResultPane.brand ||
+                            _inspection!.engineVersion == null)
+                          BrandFindings(
+                            inspection: _inspection!,
+                            private: _private,
+                          ),
                         _detailHelp(
                           HelpTopic.links,
                           'Hiểu URL X-Ray và thương hiệu',
@@ -1453,9 +1899,10 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
                     ),
             ),
           ),
-        if (_similarRequestRevision != null ||
-            _similarCases != null ||
-            _similarFailure != null)
+        if (_resultPane == _ResultPane.similar &&
+            (_similarRequestRevision != null ||
+                _similarCases != null ||
+                _similarFailure != null))
           Padding(
             key: _similarFeedback,
             padding: const EdgeInsets.only(top: 14),
@@ -1473,12 +1920,23 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
                   : _similarView(_similarCases!, palette),
             ),
           ),
+        if (_resultPane == _ResultPane.model)
+          Padding(
+            key: _modelFeedback,
+            padding: const EdgeInsets.only(top: 14),
+            child: switch (_prediction) {
+              final prediction? => _technical(prediction, palette),
+              null => const WorkspaceNotice(
+                'Hãy kiểm tra URL để xem điểm và ngưỡng.',
+              ),
+            },
+          ),
       ],
     ),
   );
 
   Widget _panel({
-    required Key key,
+    required Key? key,
     required String title,
     required bool isOpen,
     required VoidCallback toggle,
@@ -1515,7 +1973,11 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
                       if (loading)
                         Semantics(
                           liveRegion: true,
-                          child: const Text('Đang tra cứu ca lịch sử…'),
+                          child: Text(
+                            retryKey == null
+                                ? 'Đang đọc cấu trúc và thương hiệu…'
+                                : 'Đang tra cứu ca lịch sử…',
+                          ),
                         )
                       else if (failure != null) ...[
                         _inlineMessage(failure.message, palette.danger),
@@ -1565,24 +2027,25 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
         ),
         for (final item in cases) ...[
           const Divider(height: 22),
-          Text.rich(
-            TextSpan(
-              children: [
-                for (final segment in item.segments)
-                  TextSpan(
-                    text: segment.text,
-                    style: segment.highlighted
-                        ? TextStyle(
-                            color: palette.signal,
-                            backgroundColor: palette.signalSurface,
-                            fontWeight: FontWeight.w700,
-                          )
-                        : null,
-                  ),
-              ],
+          if (!_private)
+            Text.rich(
+              TextSpan(
+                children: [
+                  for (final segment in item.segments)
+                    TextSpan(
+                      text: segment.text,
+                      style: segment.highlighted
+                          ? TextStyle(
+                              color: palette.signal,
+                              backgroundColor: palette.signalSurface,
+                              fontWeight: FontWeight.w700,
+                            )
+                          : null,
+                    ),
+                ],
+              ),
+              key: ValueKey('historical-${item.id}'),
             ),
-            key: ValueKey('historical-${item.id}'),
-          ),
           const SizedBox(height: 5),
           Text(
             'Nguồn: ${item.source} · Cosine: ${item.similarity}',

@@ -80,7 +80,7 @@ class HelpDialog extends StatelessWidget {
   }
 }
 
-enum ExampleKind { url, message, qr, image }
+enum ExampleKind { url, message, qr, image, batch, compare }
 
 class ScanExample {
   const ScanExample(
@@ -159,6 +159,21 @@ const _captureExamples = [
   ),
 ];
 
+const _toolExamples = [
+  ScanExample(
+    'Đối chiếu hai URL',
+    'Xem subdomain và domain đăng ký bên cạnh nhau.',
+    'https://portal.example.com/account\nhttps://portal.example.org/help',
+    ExampleKind.compare,
+  ),
+  ScanExample(
+    'Kiểm tra ba URL',
+    'Xem danh sách, bản trùng và tiến độ từng liên kết.',
+    'https://example.com/\nhttps://example.net/guide\nhttps://example.org/\nhttps://example.com/',
+    ExampleKind.batch,
+  ),
+];
+
 class ExamplesDialog extends StatelessWidget {
   const ExamplesDialog({super.key});
 
@@ -180,6 +195,9 @@ class ExamplesDialog extends StatelessWidget {
         const SectionTitle('Ảnh và tin nhắn mẫu', level: 3),
         const SizedBox(height: 6),
         for (final example in _captureExamples) _example(context, example),
+        const SizedBox(height: 20),
+        const SectionTitle('Công cụ nâng cao', level: 3),
+        for (final example in _toolExamples) _example(context, example),
       ],
     ),
   );
@@ -190,6 +208,8 @@ class ExamplesDialog extends StatelessWidget {
       ExampleKind.message => Icons.chat_bubble_outline,
       ExampleKind.qr => Icons.qr_code_rounded,
       ExampleKind.image => Icons.image_outlined,
+      ExampleKind.batch => Icons.playlist_add_check_rounded,
+      ExampleKind.compare => Icons.compare_arrows_rounded,
     };
     return Padding(
       padding: const EdgeInsets.only(top: 7),
