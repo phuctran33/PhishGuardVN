@@ -305,6 +305,11 @@ Flutter Web (#19): [cài/chạy và smoke test](apps/web/README.md). Chạy Web 
 trỏ `API_BASE_URL` tới backend port 8000 và cấu hình CORS theo hướng dẫn.
 Web gọi Teacher stacking thật qua API, không tự tính lại features hoặc mở URL đích.
 
+Web hỗ trợ đọc QR, OCR tiếng Việt và Anh, tách URL từ tin nhắn, Brand Detector,
+URL X-Ray và tra cứu ca lịch sử theo hostname. [Chrome Extension](apps/extension/README.md)
+gửi link đã chọn đến cùng API. Xem [chạy local và Swagger](docs/backend.md),
+[deploy và rollback](docs/deployment.md) và [báo cáo kiểm chứng](reports/week8_9_hung_verification.md).
+
 ### Week 7 — Web inspection / reporting
 
 [Issue #30](https://github.com/phuctran33/PhishGuardVN/issues/30) tiếp tục Web tuần 6:

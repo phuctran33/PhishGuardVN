@@ -147,6 +147,39 @@ void main() {
     expect(find.text('API sẵn sàng'), findsOneWidget);
     expect(find.text('API chờ model'), findsNothing);
   });
+
+  testWidgets('cloud startup shares one probe and sends the current URL once', (
+    tester,
+  ) async {
+    final health = Completer<http.Response>();
+    final requests = <http.Request>[];
+    final api = PredictionApi(
+      baseUrl: 'https://api.example.org',
+      client: MockClient((request) async {
+        requests.add(request);
+        return request.method == 'GET'
+            ? await health.future
+            : jsonResponse(predictionFixture());
+      }),
+    );
+    await tester.pumpWidget(PhishGuardApp(api: api));
+    final input = find.byKey(const Key('url-input'));
+    final submit = find.byKey(const Key('check-button'));
+    await tester.enterText(input, 'example.org');
+    await tester.tap(submit);
+    await tester.pump();
+    await tester.enterText(input, 'example.com');
+    await tester.pump();
+    await tester.tap(submit);
+    await tester.pump();
+    expect(requests.map((request) => request.method), ['GET']);
+    health.complete(jsonResponse({'model_ready': true}));
+    await tester.pumpAndSettle();
+    expect(requests.map((request) => request.method), ['GET', 'POST']);
+    expect(requests.last.body, '{"url":"example.com"}');
+    expect(find.text('Nhãn mô hình: benign'), findsOneWidget);
+  });
+
   testWidgets(
     'missing scheme is sent unchanged and label/model/score are displayed',
     (tester) async {

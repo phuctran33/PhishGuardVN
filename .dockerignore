@@ -1,6 +1,7 @@
 # Only files needed to build and run the demo enter the Docker context.
 *
 !Dockerfile
+!MANIFEST.in
 !pyproject.toml
 !requirements-teacher.txt
 !src/
@@ -23,3 +24,4 @@
 !apps/web/web/
 !apps/web/web/**
 **/__pycache__
+**/*.egg-info

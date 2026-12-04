@@ -27,8 +27,8 @@ Thứ tự pip ở trên giữ đúng versions Teacher; không nâng hàng loạ
 
 `configs/teacher_lock.json` là release pointer, chỉ đọc. Loader `load_teacher(repo_root)` xác minh candidate lock hash, bundle SHA, Python/library versions, source/preprocessing/E2/reference và release status. Không deserialize file do caller chọn. API warm-up thật một lần/startup; sau đó tái sử dụng object, không train/tune, upload hoặc hot-reload. Đổi config cần restart.
 
-- `/health` luôn 200 khi process sống; phải kiểm `model_ready` cho readiness.
-- Ready: model là released `model_version`, feature_set là preprocessing version, protocol là lock operating_point_scope, artifact_sha256 là bundle trong lock.
+- `/health` luôn 200 khi tiến trình sống. Kiểm `model_ready`, `model` và `artifact_sha256` để xác nhận Teacher khớp release lock.
+- `/ready` trả 204 khi Teacher, catalog mở rộng và chỉ mục Similar Cases cùng sẵn sàng, hoặc 503 khi thiếu tài nguyên. Endpoint đọc trạng thái startup và không chạy inference.
 - Thiếu release lock/bundle: degraded / artifact_missing. Hash/runtime/metadata/reference/warm-up sai: degraded / artifact_incompatible; POST URL hợp lệ trả 503. Không trả path/traceback/exception hoặc fallback E1/v1.
 - `MODEL_BUNDLE`/`MODEL_NAME` không được dùng chung mode teacher. Optional `MODEL_SHA256` là pin bổ sung của đúng release lock; không hardcode candidate cũ.
 - Mặc định format vẫn `v2` để giữ tương thích cũ; không cấu hình artifact thì not_configured/503. Không nhận Teacher thành công chỉ vì `/health` HTTP 200.
@@ -41,14 +41,13 @@ Chạy từ thư mục gốc. Docker build Flutter Web với API base tương đ
 Teacher đã phát hành cùng runtime CPython 3.11. API và Web dùng chung một origin.
 
 ```sh
-docker build -t phishguardvn-demo .
+docker build --target fullstack -t phishguardvn-demo .
 docker run --rm -p 127.0.0.1:8000:10000 phishguardvn-demo
 ```
 
-Mở `http://127.0.0.1:8000/` để kiểm tra Web. `/ready` trả 204 sau khi Teacher
-load và warm-up thành công, hoặc 503 khi Teacher chưa sẵn sàng. Đối chiếu
-`artifact_sha256` từ `/health` với release lock. Khi đưa lên hosting dùng
-Container preset và trỏ HTTP tới cổng `10000` hoặc giá trị biến `PORT` của hosting.
+Mở `http://127.0.0.1:8000/`. Image `fullstack` kiểm tra các file Web lúc khởi động.
+Target mặc định `backend` chạy API riêng, đọc `$PORT` và allowlist từ `PHISHGUARD_CORS_ORIGINS`.
+[Deploy, kiểm tra và rollback](deployment.md).
 
 ## E1/E2 cũ — cấu hình tường minh, không fallback
 

@@ -1,4 +1,4 @@
-/// Proposed #36 display contract. Offsets index Unicode code points in the
+/// Offsets index Unicode code points in the
 /// final redacted display string, with an inclusive start and exclusive end.
 class SimilarCase {
   const SimilarCase._(

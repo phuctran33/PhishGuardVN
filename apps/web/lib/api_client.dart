@@ -77,11 +77,55 @@ class PredictionApi {
   final String baseUrl;
   final Duration timeout;
   final http.Client _client;
+  DateTime? _lastReady;
+  bool _closed = false;
+
+  bool get usesHttps => Uri.tryParse(baseUrl)?.scheme == 'https';
+  bool get needsStartupCheck =>
+      usesHttps &&
+      (_lastReady == null ||
+          DateTime.now().difference(_lastReady!) >=
+              const Duration(minutes: 10));
+
   Uri _endpoint(String path) =>
       Uri.parse('${baseUrl.replaceAll(RegExp(r'/+$'), '')}$path');
 
-  Future<bool> health() async {
-    final response = await _request(() => _client.get(_endpoint('/health')));
+  Future<bool> health({void Function()? onStarting}) async {
+    if (!usesHttps) return _probeHealth(timeout);
+    _lastReady = null;
+    for (final delay in [0, 2, 4, 8, 12, 12]) {
+      if (delay > 0) await Future<void>.delayed(Duration(seconds: delay));
+      if (_closed) break;
+      try {
+        return await _probeHealth(const Duration(seconds: 5));
+      } on ApiFailure {
+        if (delay == 0) onStarting?.call();
+      }
+    }
+    throw const ApiFailure(
+      'BACKEND_UNREACHABLE',
+      'Chưa kết nối được máy chủ. Nếu dịch vụ vừa khởi động, hãy thử lại.',
+    );
+  }
+
+  Future<bool> _probeHealth(Duration limit) async {
+    final abort = Completer<void>();
+    final timer = Timer(limit, abort.complete);
+    final http.Response response;
+    try {
+      response = await _request(() async {
+        final reply = await _client.send(
+          http.AbortableRequest(
+            'GET',
+            _endpoint('/health'),
+            abortTrigger: abort.future,
+          ),
+        );
+        return http.Response.fromStream(reply);
+      });
+    } finally {
+      timer.cancel();
+    }
     final body = _decode(response);
     if (response.statusCode != 200 || body['model_ready'] is! bool) {
       throw const ApiFailure(
@@ -89,7 +133,9 @@ class PredictionApi {
         'Phản hồi máy chủ chưa đúng API contract.',
       );
     }
-    return body['model_ready'] as bool;
+    final ready = body['model_ready'] as bool;
+    _lastReady = ready ? DateTime.now() : null;
+    return ready;
   }
 
   Future<Prediction> predict(String url) async {
@@ -126,7 +172,9 @@ class PredictionApi {
       throw ApiFailure(code, message);
     }
     try {
-      return Prediction.fromJson(body);
+      final prediction = Prediction.fromJson(body);
+      _lastReady = DateTime.now();
+      return prediction;
     } on FormatException {
       throw const ApiFailure(
         'INVALID_RESPONSE',
@@ -223,7 +271,10 @@ class PredictionApi {
     }
   }
 
-  void close() => _client.close();
+  void close() {
+    _closed = true;
+    _client.close();
+  }
 }
 
 class Inspection {

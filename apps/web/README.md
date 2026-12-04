@@ -113,12 +113,12 @@ HTTP fixtures chỉ dành unit/widget tests. Bằng chứng mới và bàn giao 
   domain đăng ký, tên NAPAS, phiên bản/số thương hiệu và SHA-256 danh mục.
   `https://napas.com.vn/vietcombank` cho thấy ca có tên thương hiệu khác ở path.
   Dải trạng thái báo rõ nếu backend đang dùng reference gốc.
-- **Tìm ca phishing tương tự** gọi endpoint riêng khi người dùng chọn. Nếu endpoint
-  chưa có, giao diện báo chưa sẵn sàng và có nút thử lại ngay trên panel.
-  Teacher prediction và kết quả inspection không phụ thuộc tra cứu lịch sử.
-  Contract và fixture #36 đang ở trạng thái đề xuất.
-- Các ca lịch sử khi có response hợp lệ hiển thị dưới dạng chữ, tối đa 5,
-  kèm nguồn ghi nhận, cosine và phần giống. Fixture có nhãn dành cho kiểm thử.
+- **Tìm ca phishing tương tự** gọi `/similar-cases` trên corpus Train đã bàn giao.
+  Thử `https://my.exness.example.org/` để xem ca lịch sử dạng văn bản, kèm nguồn,
+  cosine và đoạn tương tự. Thử `https://qzjxkvw.com/` để xem trạng thái rỗng.
+  Nếu tra cứu lỗi, nút thử lại nằm trong panel và kết quả Teacher/inspection vẫn hiển thị.
+- Khi dùng API HTTPS, Web có thể chờ máy chủ khởi động qua các probe `/health`
+  trong khoảng một phút. Mỗi lượt bấm chỉ gửi một POST phân tích sau khi kết nối được.
 
 [Bản ghi chạy thật, ảnh và bàn giao Hy/Khiêm](../../reports/week8_9_hung_verification.md) · [API contract](../../docs/api_contract.md)
 

@@ -1,0 +1,79 @@
+# Deploy bản demo PhishGuardVN
+
+Web Flutter tĩnh trên Vercel gọi trực tiếp FastAPI qua HTTPS. Render chạy
+image `backend` với Teacher, Brand Detector và Similar Cases. Cùng API đó
+phục vụ Chrome Extension. Image `fullstack` phục vụ Web và API cùng origin
+khi cần demo tại chỗ. Cài [Flutter 3.47.9](https://docs.flutter.dev/install/archive),
+CPython 3.11, Docker và CLI của hai nhà cung cấp. SDK Flutter phải trỏ đến
+commit `c197ca5199e9ee5661e865596c9c07294dfab51c`.
+
+## Backend Render
+
+1. Chạy workflow **Release checks** trên SHA phát hành. Kiểm tra image tại chỗ bằng `docker build --target backend -t phishguardvn-api .`.
+2. Chọn Docker Web Service, repo `phuctran33/PhishGuardVN`, nhánh chứa SHA đã kiểm, Dockerfile và context ở repo root. Dùng lệnh mặc định của image. Đặt health check `/ready` và tắt auto-deploy cho nhánh demo. Chọn Singapore nếu triển khai gần Việt Nam.
+3. Đặt `PHISHGUARD_CORS_ORIGINS` thành danh sách origin cần cho Web, cách nhau bằng dấu phẩy. Dùng nguyên origin HTTPS production của Vercel. Khi test local có thể thêm `http://127.0.0.1:3000` hoặc `http://localhost:3000`. Hai hostname này là hai origin riêng.
+4. Deploy chính xác revision đã kiểm. Image đã đặt `PHISHGUARD_BUNDLE_FORMAT=teacher`, `PHISHGUARD_TEACHER_ROOT=/app` và dùng `$PORT` do Render cấp. Health check phải trả 204. Dùng lệnh bên dưới với hai biến trỏ tới các origin thật, rồi kiểm SHA và trạng thái **Live** trên dashboard.
+
+```sh
+python3 scripts/smoke_release.py "$PGVN_API" --origin "$PGVN_WEB"
+```
+
+Gói Free là lựa chọn cho demo trong quota hiện có. Service có thể ngủ sau 15
+phút rảnh và lần gọi tiếp theo có thể mất khoảng một phút. Kiểm quota giờ,
+build và lưu lượng của workspace trước khi deploy. Mở `/ready` trước buổi demo
+và kiểm tra một lượt phân tích từ Web. [Giới hạn Render Free](https://render.com/docs/free).
+
+## Web Vercel
+
+Build từ cùng SHA với backend. Đặt `PGVN_API` thành origin HTTPS đã xác minh
+và đặt `PGVN_VERCEL_PROJECT`, `PGVN_VERCEL_SCOPE` cho project demo đã xác nhận.
+`API_BASE_URL` được ghi lúc build. Khi đổi API, build lại Web và cập nhật CORS.
+
+```sh
+(
+  cd apps/web
+  flutter pub get --enforce-lockfile
+  flutter build web --release --no-pub --no-web-resources-cdn --pwa-strategy=none \
+    --dart-define="API_BASE_URL=$PGVN_API"
+)
+stage=$(mktemp -d)
+vercel --cwd "$stage" link --project "$PGVN_VERCEL_PROJECT" --scope "$PGVN_VERCEL_SCOPE" --yes
+mkdir -p "$stage/.vercel/output/static"
+cp -R apps/web/build/web/. "$stage/.vercel/output/static/"
+cp deploy/vercel-output.json "$stage/.vercel/output/config.json"
+vercel --cwd "$stage" deploy --prebuilt --prod --skip-domain \
+  --meta "phishguardSourceSha=$(git rev-parse HEAD)"
+```
+
+Staging chỉ chứa build Web. Kiểm deployment đã `Ready`, route `/`, các file
+JS/WASM, fonts, worker và `ocr/{eng,vie}.traineddata.gz`. Sau đó promote bản
+đúng ID lên domain demo và chạy smoke trên trình duyệt mới không đăng nhập.
+Kiểm `/predict`, `/inspect`, `/similar-cases`, QR, OCR và chiều rộng 320 px.
+Giữ source SHA và hai deployment ID trong biên bản. [Build Output API](https://vercel.com/docs/build-output-api/v3) · [Promote](https://vercel.com/docs/deployments/promoting-a-deployment).
+
+## Khi có lỗi hoặc cần quay lại
+
+| Dấu hiệu | Việc kiểm tra |
+|---|---|
+| Render chưa `Live` | Xem Events và build/runtime logs. Kiểm `$PORT`, exit/OOM, CPU/RAM và đúng revision. |
+| `/health` degraded | Đối chiếu CPython 3.11, `requirements-teacher.txt`, hai lock và SHA bundle. |
+| `/health` OK nhưng `/ready` 503 | Kiểm catalog, manifest và corpus trong wheel/image. Thử `/inspect` và `/similar-cases` để xác định phần lỗi. |
+| Web báo chưa kết nối | Xác nhận `API_BASE_URL`, TLS và `OPTIONS` từ đúng origin. Kiểm header CORS trên phản hồi lỗi. |
+| Web bản cũ hoặc OCR hỏng | Kiểm deployment alias, cache của bootstrap, MIME WASM và cùng origin của worker/tệp ngôn ngữ. Thử trình duyệt ẩn danh. |
+| Preview yêu cầu đăng nhập | Xác minh bản staged bằng quyền của project. Chỉ công bố domain demo công khai đã kiểm tra. |
+| Chrome báo lỗi quyền | Mở Extension options, lưu lại origin HTTPS và đồng ý quyền cho hostname đó. |
+
+Nếu release mới lỗi, chọn **Rollback** trong lịch sử Render hoặc deploy lại
+commit ổn định với `render deploys create SERVICE_ID --commit STABLE_SHA`.
+Trên Vercel dùng `vercel rollback DEPLOYMENT_URL`. Nếu contract đổi, chọn cặp
+backend và Web tương thích. Chạy lại smoke công khai, đối chiếu SHA Teacher
+và mở Web trong cửa sổ ẩn danh. [Rollback Render](https://render.com/docs/rollbacks) · [Rollback Vercel](https://vercel.com/docs/instant-rollback).
+
+```sh
+docker build --target fullstack -t phishguardvn-demo .
+docker run --rm -p 127.0.0.1:8000:10000 phishguardvn-demo
+python3 scripts/smoke_release.py http://127.0.0.1:8000
+```
+
+Mở `http://127.0.0.1:8000/` để chạy fallback. Có thể cài trước Extension
+theo [hướng dẫn](../apps/extension/README.md) và chọn cùng địa chỉ loopback.

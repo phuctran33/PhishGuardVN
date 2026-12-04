@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 import pytest
 
-from phishguard_vn.api import create_app
+from phishguard_vn.api import MAX_BODY_BYTES, create_app
 from phishguard_vn.similar_cases import CORPUS_PATH, SCHEMA_VERSION, SimilarCasesIndex, HistoricalCase
 
 
@@ -109,11 +109,26 @@ def test_catalogue_failure_is_independent_from_inspection(tmp_path, exists):
     if exists:
         path.write_text("invalid document", encoding="utf-8")
     with TestClient(create_app(similar_cases_path=path)) as client:
+        assert client.get("/ready").status_code == 503
         response = client.post("/similar-cases", json={"url": "example.org"})
         assert response.status_code == 503
         assert response.json()["error"]["reason"] == "catalogue_unavailable"
         assert str(path) not in response.text
         assert client.post("/inspect", json={"url": "example.org"}).status_code == 200
+
+
+def test_oversized_json_error_keeps_cors_and_drops_private_data():
+    origin = "https://web.example.org"
+    headers = {"Origin": origin, "Content-Type": "application/json"}
+    chunks = iter([b'{"url":"', b'x' * MAX_BODY_BYTES, b'example-private"}'])
+    with TestClient(create_app(cors_origins=[origin + "/"])) as client:
+        response = client.post("/similar-cases", headers=headers, content=chunks)
+        assert response.status_code == 413
+        assert response.json()["error"]["code"] == "REQUEST_TOO_LARGE"
+        assert response.headers["access-control-allow-origin"] == origin
+        assert response.headers["cache-control"] == "no-store"
+        assert "example-private" not in response.text
+        assert client.post("/similar-cases", json={"url": "example.org"}).status_code == 200
 
 
 def test_normalized_idna_and_ipv6_display():

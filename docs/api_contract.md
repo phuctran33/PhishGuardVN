@@ -30,15 +30,21 @@ Luôn trả **200** khi tiến trình API hoạt động, kể cả chưa có mo
 
 Model được load **một lần trong lifespan startup**, không load theo từng request. `/docs` là Swagger, `/openapi.json` là schema máy đọc được. Đổi artifact/config cần restart API.
 
+## GET /ready
+
+HTTP 204 khi Teacher phát hành, catalog Brand Detector mở rộng và chỉ mục Similar Cases đã sẵn sàng. HTTP 503 khi một trong các tài nguyên này chưa sẵn sàng. Cả hai phản hồi có body rỗng và `Cache-Control: no-store`. Trạng thái được xác định từ startup. Các endpoint nghiệp vụ vẫn có thể phục vụ khi tài nguyên riêng của chúng sẵn sàng.
+
 ## POST /predict
 
-Header `Content-Type: application/json`. Body bắt buộc là object gồm **duy nhất** trường `url`:
+Header `Content-Type: application/json`. Body gồm **duy nhất** trường `url` như ví dụ sau.
 
 ```json
 {"url": "https://example.com"}
 ```
 
 `url` bắt buộc là string, 1–4096 Unicode code points trước trim; không chấp nhận null/number/bool/list, trường khác hoặc chuỗi chỉ whitespace. Bỏ whitespace hai đầu; không chấp nhận whitespace/control character bên trong. Chỉ cho HTTP(S), URL thiếu scheme và scheme-relative theo parser hiện có. API không lower-case path/query, không tự sửa hostname hoặc port.
+
+Ba endpoint POST giới hạn body ở 64 KiB, kể cả request chia chunk. Body vượt giới hạn trả HTTP 413 `REQUEST_TOO_LARGE`. Kết quả và lỗi POST dùng `Cache-Control: no-store`.
 
 - `example.com/path` và `//example.com/path`: được parser thêm scheme để phân tích, không truy cập mạng.
 - Unicode hostname, IPv4, IPv6 có ngoặc vuông: chấp nhận nếu parser trả is_valid.
@@ -214,11 +220,9 @@ curl -s http://127.0.0.1:8000/inspect -H 'Content-Type: application/json' \
 Ví dụ trên trả NAPAS theo domain tham chiếu, đồng thời có tín hiệu từ chuỗi
 Vietcombank ở path. [Danh mục và fixture QA](../reports/week8_9_hung_verification.md)
 
-## POST /similar-cases — hợp đồng đề xuất cho #36
+## POST /similar-cases
 
-Backend `main` hiện chưa cung cấp endpoint này. Web đã có adapter cho schema
-đề xuất dưới đây và hiển thị trạng thái tra cứu chưa sẵn sàng khi gặp 404/503.
-Schema cần đối chiếu với đầu ra chính thức của Phúc trước khi nghiệm thu.
+Endpoint từ PR #41 tra cứu TF-IDF theo hostname trên corpus phishing Gold/Silver Train. Chỉ mục được nạp một lần cùng tiến trình. HTTP 503 `SIMILAR_CASES_UNAVAILABLE` nếu không nạp được corpus. HTTP 422 dùng lỗi validation chung.
 
 - Request JSON `{"url":"…"}`. Người dùng chọn **Tìm ca phishing tương tự** để gửi.
 - Response 200 gồm `status: "ok"` và `cases` từ 1 đến 5. Khi không có ca phù hợp,
@@ -226,15 +230,15 @@ Schema cần đối chiếu với đầu ra chính thức của Phúc trước k
 - Mỗi ca có `case_id`, `display_url`, `source`, `cosine_similarity` trong [0, 1]
   và `highlights`. Range `{start,end}` tính theo Unicode code point trên đúng
   chuỗi hiển thị sau khi che dữ liệu. `start` bao gồm, `end` không bao gồm. Range
-  sắp tăng, không chồng nhau. Có thể trả highlight rỗng.
+  sắp tăng, không chồng nhau. API chỉ trả ca có ít nhất một đoạn giống đủ dài.
 - `display_url` dùng `hxxp://` hoặc `hxxps://`, dấu chấm hostname thành `[.]`
-  (host IDNA dạng ASCII). Có thể giữ IPv6 trong ngoặc vuông. Bỏ userinfo và
-  fragment. Query nếu giữ phải che toàn bộ giá trị bằng `[redacted]`. UI render
-  plain text, giữ đúng cosine, label nguồn và highlight trên dữ liệu đã che.
+  (host IDNA dạng ASCII). IPv6 nằm trong ngoặc vuông. Schema hiện tại chỉ trả
+  scheme và hostname. Web hiển thị chuỗi dưới dạng văn bản, kèm cosine, nguồn
+  và các đoạn được tô sáng.
 - Trùng chuỗi hiển thị giữ ca đầu theo thứ tự API. Trùng ID khác URL hoặc sai
   schema báo lỗi. Kết quả Teacher/Brand Detector giữ nguyên khi tra cứu lỗi.
   Web bỏ response cũ khi nội dung URL đổi và có nút retry.
 - Cosine similarity đo độ gần chuỗi trong corpus lịch sử. Nguồn ghi nhận do
   endpoint cung cấp. Corpus và benchmark tra cứu thuộc #36.
 
-[Issue #36](https://github.com/phuctran33/PhishGuardVN/issues/36) · [Fixture kiểm thử](../apps/web/test/fixtures/similar_cases.json)
+[Bàn giao corpus và benchmark](../reports/week8_similar_cases.md) · [Fixture schema](../tests/fixtures/similar_cases_v1_example.json)

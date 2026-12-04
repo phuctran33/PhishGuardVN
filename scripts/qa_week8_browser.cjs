@@ -9,11 +9,13 @@ const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '..');
 const out = process.env.PGVN_EVIDENCE_DIR || path.join(root, 'reports/figures/week8_9');
 const python = process.env.PGVN_PYTHON || 'python3.11';
-const api = 'http://127.0.0.1:18380';
-const web = 'http://127.0.0.1:3308';
+const api = process.env.PGVN_API_URL || 'http://127.0.0.1:18380';
+const web = process.env.PGVN_WEB_URL || 'http://127.0.0.1:3308';
+const deployed = Boolean(process.env.PGVN_WEB_URL && process.env.PGVN_API_URL);
 const good = 'https://www.vietcombank.com.vn/';
 const demoBrand = 'https://napas.com.vn/';
 const flagged = 'https://vietcombank-verify.example.net/login/secure?mode=demo';
+const similarDemo = 'https://my.exness.example.org/';
 const release = JSON.parse(fs.readFileSync(path.join(root, 'configs/teacher_lock.json')));
 const temp = fs.mkdtempSync('/tmp/pgvn-w89-browser-');
 const results = [];
@@ -317,9 +319,22 @@ async function webSmoke(backend) {
   const page = await context.newPage();
   page.on('pageerror', error => errors.push(error.name));
   await restrict(context);
+  const assetFailures = [];
+  page.on('response', response => {
+    if (response.url().startsWith(web + '/') && response.status() >= 400) assetFailures.push(response.url());
+  });
+  page.on('requestfailed', request => {
+    if (request.url().startsWith(web + '/')) assetFailures.push(request.url());
+  });
   try {
     const hero = page.waitForResponse(r => r.url().endsWith('/scan-shield.webp') && r.ok());
     await page.goto(web);
+    await button(page, 'Kiểm tra URL').waitFor();
+    record('Initial Web interaction available', await page.evaluate(() => ({
+      interactive_ms: Math.round(performance.now()),
+      transferred_bytes: [...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')]
+        .reduce((total, entry) => total + entry.transferSize, 0),
+    })));
     await visible(page, 'API sẵn sàng');
     await hero;
     await snapshot(page, 'web-input');
@@ -369,12 +384,45 @@ async function webSmoke(backend) {
     record('Web real released Teacher + expanded Brand Detector and X-Ray');
 
     await button(page, 'Tìm ca phishing tương tự').click();
-    await visible(page, 'Tra cứu lịch sử chưa sẵn sàng. Vui lòng thử lại.');
-    await button(page, 'Thử lại tra cứu').click();
+    await visible(page, 'Chưa tìm thấy ca lịch sử đủ tương tự.');
+    assert.deepEqual(await post('/similar-cases', demoBrand), { status: 200, body: { status: 'empty', cases: [] } });
+    record('Web real Similar Cases empty response displays no cases');
+
+    await page.route(api + '/similar-cases', async route => {
+      if (route.request().method() !== 'POST') return route.continue();
+      return route.fulfill({ status: 503, headers: { 'Access-Control-Allow-Origin': web },
+        json: { error: { code: 'SIMILAR_CASES_UNAVAILABLE', reason: 'catalogue_unavailable' } } });
+    });
+    const search = button(page, 'Tìm ca phishing tương tự');
+    await scrollToControl(page, search);
+    await Promise.all([
+      page.waitForResponse(r => r.url() === api + '/similar-cases' && r.status() === 503),
+      search.click(),
+    ]);
     await visible(page, 'Tra cứu lịch sử chưa sẵn sàng. Vui lòng thử lại.');
     await visible(page, 'Nhãn mô hình: benign');
     await visible(page, 'BRAND DETECTOR · QUY TẮC');
-    record('Web #36 missing endpoint, retry preserves Teacher and inspection', { upstream: 'HTTP 404' });
+    await page.unroute(api + '/similar-cases');
+    await button(page, 'Thử lại tra cứu').click();
+    await visible(page, 'Chưa tìm thấy ca lịch sử đủ tương tự.');
+    record('Web Similar Cases 503 preserves Teacher and inspection; retry reaches real API', { fault_injection: true });
+
+    await enterUrl(page, similarDemo);
+    const similar = await post('/similar-cases', similarDemo);
+    assert.equal(similar.status, 200);
+    assert.equal(similar.body.status, 'ok');
+    assert.ok(similar.body.cases.length > 0 && similar.body.cases.length <= 5);
+    await button(page, 'Tìm ca phishing tương tự').click();
+    for (const row of similar.body.cases) {
+      await visible(page, row.display_url);
+      await visible(page, 'Nguồn: ' + row.source);
+      assert.equal(await page.getByRole('link', { name: row.display_url }).count(), 0);
+      assert.ok(row.highlights.every(range => range.start < range.end && range.end <= [...row.display_url].length));
+    }
+    await snapshot(page, 'web-similar');
+    record('Web real Similar Cases renders defanged text and sources', {
+      case_ids: similar.body.cases.map(row => row.case_id),
+    });
 
     await enterUrl(page, flagged);
     await visible(page, 'BRAND DETECTOR · QUY TẮC', false);
@@ -462,23 +510,26 @@ async function webSmoke(backend) {
     await page.unroute(api + '/predict');
     record('Web malformed response (HTTP fault injection)');
 
-    await stop(backend);
-    await button(page, 'Thử lại').click();
-    await visible(page, 'Không kết nối được máy chủ. Kiểm tra kết nối rồi thử lại.');
-    await snapshot(page, 'web-offline');
-    backend = await startBackend(false);
-    await button(page, 'Thử lại').click();
-    await visible(page, 'Máy chủ chưa sẵn sàng để phân tích. Vui lòng thử lại sau.');
-    await button(page, 'Brand Detector & URL X-Ray').click();
-    await visible(page, 'BRAND DETECTOR · QUY TẮC');
-    record('Web degraded Teacher 503 with inspection available');
-    await stop(backend);
-    backend = await startBackend();
+    if (backend) {
+      await stop(backend);
+      await button(page, 'Thử lại').click();
+      await visible(page, 'Không kết nối được máy chủ. Kiểm tra kết nối rồi thử lại.');
+      await snapshot(page, 'web-offline');
+      backend = await startBackend(false);
+      await button(page, 'Thử lại').click();
+      await visible(page, 'Máy chủ chưa sẵn sàng để phân tích. Vui lòng thử lại sau.');
+      await button(page, 'Brand Detector & URL X-Ray').click();
+      await visible(page, 'BRAND DETECTOR · QUY TẮC');
+      record('Web degraded Teacher 503 with inspection available');
+      await stop(backend);
+      backend = await startBackend();
+    }
     await button(page, 'Thử lại').click();
     await visible(page, 'Nhãn mô hình: benign');
-    record('Web real shutdown, restart and retry in the same tab');
+    record(backend ? 'Web real shutdown, restart and retry in the same tab' : 'Public Web recovers after retry');
     assert.deepEqual(errors, []);
-    record('Web release without JavaScript errors');
+    assert.deepEqual(assetFailures, []);
+    record('Web release without JavaScript errors or failed static resources');
     await touchLandscape(browser);
     await captureSmoke(browser);
     return backend;
@@ -633,27 +684,29 @@ clicked.addListener = listener => {
 
 async function main() {
   fs.mkdirSync(out, { recursive: true });
-  const backend = await startBackend();
-  server(['-m', 'http.server', '3308', '--bind', '127.0.0.1', '--directory', 'apps/web/build/web']);
+  assert.equal(Boolean(process.env.PGVN_WEB_URL), Boolean(process.env.PGVN_API_URL), 'Provide both deployment URLs');
+  const backend = deployed ? null : await startBackend();
+  if (!deployed) server(['-m', 'http.server', '3308', '--bind', '127.0.0.1', '--directory', 'apps/web/build/web']);
   await poll(web, r => r.ok);
   let live = await webSmoke(backend);
-  live = await extensionSmoke(live);
+  if (live) live = await extensionSmoke(live);
   assert.equal(unexpectedNetwork.size, 0, [...unexpectedNetwork].join(', '));
   record('No browser requests to inspected links or external origins');
   const version = execFileSync(chromium.executablePath(), ['--version'], { encoding: 'utf8' }).trim();
   const report = {
     revision: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
     browser: version,
-    execution: 'headless Chromium; extension input provided to production handler by test-only worker',
+    execution: deployed ? 'Headless Chromium with public Web and API' :
+      'Headless Chromium; extension input provided to production handler by test-only worker',
     platform: process.platform + ' ' + process.arch,
     model: release.model_version,
     artifact_sha256: release.bundle.sha256,
     threshold: release.threshold,
     checks: results,
-    live_similar_results: false,
+    live_similar_results: true,
   };
   fs.writeFileSync(path.join(out, 'browser_smoke.json'), JSON.stringify(report, null, 2) + '\n');
-  await stop(live);
+  if (live) await stop(live);
 }
 
 main().catch(error => {

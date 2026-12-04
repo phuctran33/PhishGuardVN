@@ -1,19 +1,14 @@
 """Serve the compiled Web demo and released Teacher on one origin."""
 from pathlib import Path
 
-from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 
-from phishguard_vn.api import create_app
+from phishguard_vn.api import app
 
-ROOT = Path(__file__).resolve().parents[1]
-app = create_app(bundle_format="teacher", teacher_root=ROOT)
-
-
-@app.get("/ready", include_in_schema=False)
-def readiness() -> Response:
-    return Response(status_code=204 if app.state.teacher is not None else 503)
+WEB = Path(__file__).resolve().parents[1] / "apps/web/build/web"
+if not all((WEB / name).is_file() for name in ("index.html", "flutter_bootstrap.js", "main.dart.js")):
+    raise RuntimeError("The compiled Flutter Web demo is incomplete")
 
 
 class DemoStaticFiles(StaticFiles):
@@ -24,4 +19,4 @@ class DemoStaticFiles(StaticFiles):
         return await super().get_response(path, scope)
 
 
-app.mount("/", DemoStaticFiles(directory=ROOT / "apps/web/build/web", html=True), name="web")
+app.mount("/", DemoStaticFiles(directory=WEB, html=True), name="web")

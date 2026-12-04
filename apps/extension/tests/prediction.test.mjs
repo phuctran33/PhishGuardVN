@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { backendOrigin, DEFAULT_BACKEND, hostPermission, parsePrediction, predict, selectedHostname } from '../prediction.mjs';
+import { backendOrigin, DEFAULT_BACKEND, hostPermission, parsePrediction, predict, selectedHostname, waitForBackend } from '../prediction.mjs';
 
 const testResponse = {
   label: 'phishing',
@@ -100,4 +100,30 @@ test('timeout aborts the configured backend request and supports retry', async (
     predict('https://example.com', DEFAULT_BACKEND, { timeoutMs: 5, send }),
     { code: 'TIMEOUT', retryable: true },
   );
+});
+
+test('cloud startup retries only a URL-free health probe', async () => {
+  const delays = [];
+  let requests = 0;
+  let starting = 0;
+  await waitForBackend('https://api.example.org', {
+    onStarting: () => starting++,
+    pause: async delay => { delays.push(delay); },
+    send: async (url, options) => {
+      assert.equal(url, 'https://api.example.org/health');
+      assert.equal(options.body, undefined);
+      assert.equal(options.credentials, 'omit');
+      ++requests;
+      return requests < 3
+        ? new Response('<html>startup</html>', { status: 503 })
+        : Response.json({ model_ready: true });
+    },
+  });
+  assert.equal(requests, 3);
+  assert.equal(starting, 1);
+  assert.deepEqual(delays, [2000, 4000]);
+  await assert.rejects(waitForBackend('https://api.example.org', {
+    send: async () => Response.json({ model_ready: false }),
+    pause: async () => assert.fail('model is loaded only at process startup'),
+  }), { code: 'MODEL_UNAVAILABLE', retryable: true });
 });

@@ -1,4 +1,4 @@
-import { backendOrigin, CheckError, DEFAULT_BACKEND, predict, selectedHostname } from './prediction.mjs';
+import { backendOrigin, CheckError, DEFAULT_BACKEND, predict, selectedHostname, waitForBackend } from './prediction.mjs';
 
 const get = (id) => document.getElementById(id);
 const card = get('card');
@@ -24,6 +24,10 @@ async function check() {
     const { backend } = await chrome.storage.local.get({ backend: DEFAULT_BACKEND });
     get('endpoint').textContent = 'Backend: ' + backendOrigin(backend);
     get('endpoint').hidden = false;
+    await waitForBackend(backend, {
+      onStarting: () => show('Đang chờ máy chủ khởi động…', 'loading'),
+    });
+    show('Đang kiểm tra…', 'loading');
     const prediction = await predict(selected, backend);
     const flagged = prediction.label === 'phishing';
     show(

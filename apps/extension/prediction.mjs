@@ -70,6 +70,38 @@ export function parsePrediction(body) {
   };
 }
 
+export async function waitForBackend(backend, {
+  onStarting,
+  send = fetch,
+  pause = (ms) => new Promise(resolve => setTimeout(resolve, ms)),
+} = {}) {
+  const origin = backendOrigin(backend);
+  if (!origin.startsWith('https://')) return;
+  for (const delay of [0, 2000, 4000, 8000, 12000, 12000]) {
+    if (delay) await pause(delay);
+    let ready;
+    try {
+      const response = await send(origin + '/health', {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(5000),
+        credentials: 'omit',
+        cache: 'no-store',
+        redirect: 'error',
+        referrerPolicy: 'no-referrer',
+      });
+      if (response.ok) ready = (await response.json())?.model_ready;
+    } catch {
+      // Render can return an HTML startup page or drop the initial connection.
+    }
+    if (ready === true) return;
+    if (ready === false) {
+      throw new CheckError('MODEL_UNAVAILABLE', 'Teacher chưa sẵn sàng. Hãy thử lại sau.', true);
+    }
+    if (delay === 0) onStarting?.();
+  }
+  throw new CheckError('BACKEND_UNREACHABLE', 'Chưa kết nối được backend. Kiểm tra cấu hình hoặc thử lại.', true);
+}
+
 export async function predict(raw, backend, { timeoutMs = 8000, send = fetch } = {}) {
   selectedHostname(raw);
   const endpoint = backendOrigin(backend) + '/predict';

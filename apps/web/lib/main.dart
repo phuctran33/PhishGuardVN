@@ -123,7 +123,9 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
   int? _predictionRequestRevision;
   bool? _ready;
   bool _healthChecked = false;
+  bool _warmingUp = false;
   int _healthRevision = 0;
+  Future<bool?>? _healthRequest;
   int _revision = 0;
   String _inputText = '';
   Inspection? _inspection;
@@ -352,11 +354,21 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
     }
   }
 
-  Future<void> _health() async {
+  Future<bool?> _health() => _healthRequest ??= _checkHealth().whenComplete(() {
+    _healthRequest = null;
+  });
+
+  Future<bool?> _checkHealth() async {
     final revision = ++_healthRevision;
     bool? ready;
     try {
-      ready = await widget.api.health();
+      ready = await widget.api.health(
+        onStarting: () {
+          if (mounted && revision == _healthRevision) {
+            setState(() => _warmingUp = true);
+          }
+        },
+      );
     } on ApiFailure {
       ready = null;
     }
@@ -364,8 +376,10 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
       setState(() {
         _ready = ready;
         _healthChecked = true;
+        _warmingUp = false;
       });
     }
+    return ready;
   }
 
   Future<void> _submit() async {
@@ -379,6 +393,16 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
       _failure = null;
     });
     try {
+      if (widget.api.needsStartupCheck) {
+        final ready = await _health();
+        if (!mounted || revision != _revision) return;
+        if (ready == null) {
+          throw const ApiFailure(
+            'BACKEND_UNREACHABLE',
+            'Chưa kết nối được máy chủ. Vui lòng thử lại.',
+          );
+        }
+      }
       final result = await widget.api.predict(url);
       if (mounted && revision == _revision) {
         _healthRevision++;
@@ -386,12 +410,13 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
           _prediction = result;
           _ready = true;
           _healthChecked = true;
+          _warmingUp = false;
         });
       }
     } on ApiFailure catch (e) {
       if (mounted && revision == _revision) {
         setState(() => _failure = e);
-        if (!_inputFailure(e)) _health();
+        if (!_inputFailure(e) && e.code != 'BACKEND_UNREACHABLE') _health();
       }
     } finally {
       if (mounted && revision == _revision) {
@@ -514,14 +539,16 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
   );
 
   Widget _header() {
-    final status = !_healthChecked
+    final status = _warmingUp
+        ? 'Đang chờ máy chủ khởi động'
+        : !_healthChecked
         ? 'Đang kết nối'
         : _ready == true
         ? 'API sẵn sàng'
         : _ready == false
         ? 'API chờ model'
         : 'Chưa kết nối';
-    final statusColor = !_healthChecked
+    final statusColor = _warmingUp || !_healthChecked
         ? muted
         : (_ready == true ? teal : warning);
     return DecoratedBox(

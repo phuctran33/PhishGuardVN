@@ -1,4 +1,4 @@
-name: Python tests
+name: Release checks
 on:
   push:
   pull_request:
@@ -50,3 +50,57 @@ jobs:
           name: qa-reports-${{ matrix.os }}
           path: test-results/*.xml
           if-no-files-found: warn
+  web-extension:
+    name: Flutter Web and Chrome Extension
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install the pinned Flutter SDK
+        run: |
+          git clone --depth 1 --branch 3.47.9 --filter=blob:none https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = c197ca5199e9ee5661e865596c9c07294dfab51c
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Analyze, test and build Web
+        working-directory: apps/web
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter analyze --no-pub
+          flutter test --no-pub
+          flutter build web --release --no-pub --no-web-resources-cdn --pwa-strategy=none --dart-define=API_BASE_URL=
+      - name: Run Extension tests
+        run: node --test apps/extension/tests/*.test.mjs
+  backend-container:
+    name: Backend image and API contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build the backend image
+        run: docker build --target backend --tag phishguardvn:ci .
+      - name: Smoke test the 512 MiB container
+        run: |
+          container=$(docker run --rm --detach --memory 512m --publish 127.0.0.1:18000:10000 \
+            --env PHISHGUARD_CORS_ORIGINS=https://web.example.org phishguardvn:ci)
+          trap 'docker stop "$container" >/dev/null 2>&1 || true' EXIT
+          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:18000/ready
+          python3 scripts/smoke_release.py http://127.0.0.1:18000 --origin https://web.example.org
+      - name: Verify the installed resources offline
+        run: |
+          docker run --rm --network none --entrypoint python phishguardvn:ci -c '
+          import hashlib
+          import json
+          from phishguard_vn.inspection_catalog import active_catalog
+          from phishguard_vn.similar_cases import CORPUS_PATH, SimilarCasesIndex
+          from phishguard_vn.teacher import load_teacher
+          assert active_catalog() is not None
+          manifest = json.loads(CORPUS_PATH.read_bytes())["manifest"]
+          assert manifest["input_split"] == "train"
+          assert manifest["cases"] == len(SimilarCasesIndex.load(CORPUS_PATH).cases)
+          print("Corpus SHA-256", hashlib.sha256(CORPUS_PATH.read_bytes()).hexdigest())
+          assert load_teacher("/app").predict_one("https://example.com")["model_version"] == "teacher-stacking-v2"
+          '
