@@ -1,3 +1,4 @@
+import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
@@ -5,22 +6,15 @@ import 'package:flutter/services.dart';
 
 import 'api_client.dart';
 import 'capture_dialog.dart';
+import 'guard_theme.dart';
 import 'qr_image.dart';
+import 'scan_report.dart';
+import 'scan_shield.dart';
 import 'similar_cases.dart';
-
-// Semantic tokens: design-system/phishguardvn/MASTER.md.
-const navy = Color(0xFF081321);
-const surface = Color(0xFF132536);
-const glassTop = Color(0xFF192E40);
-const ink = Color(0xFFEDF5FC);
-const teal = Color(0xFF65DECF);
-const muted = Color(0xFFADC0D0);
-const line = Color(0xFF385266);
-const controlBorder = Color(0xFF668598);
-const danger = Color(0xFFFF9BA3);
-const dangerSurface = Color(0xFF34232F);
-const benignSurface = Color(0xFF133534);
-const warning = Color(0xFFEBC283);
+import 'theme_preference.dart';
+import 'url_xray.dart';
+import 'workspace_help.dart';
+import 'workspace_widgets.dart';
 
 void main() => runApp(
   PhishGuardApp(
@@ -33,84 +27,67 @@ void main() => runApp(
   ),
 );
 
-class PhishGuardApp extends StatelessWidget {
+class PhishGuardApp extends StatefulWidget {
   const PhishGuardApp({super.key, required this.api, this.imagePicker});
+
   final PredictionApi api;
   final Future<Uint8List?> Function()? imagePicker;
-  static final _buttonFocus = WidgetStateProperty.resolveWith<BorderSide?>(
-    (states) => states.contains(WidgetState.focused)
-        ? const BorderSide(color: ink, width: 2)
-        : null,
+
+  @override
+  State<PhishGuardApp> createState() => _PhishGuardAppState();
+}
+
+class _PhishGuardAppState extends State<PhishGuardApp> {
+  late ThemeMode _mode = ThemeMode.values.firstWhere(
+    (mode) => mode.name == readThemePreference(),
+    orElse: () => ThemeMode.system,
   );
+  late final _light = GuardPalette.light.buildTheme();
+  late final _dark = GuardPalette.dark.buildTheme();
 
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'PhishGuard VN — Kiểm tra URL',
     debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      useMaterial3: true,
-      fontFamily: 'GuardRoboto',
-      brightness: Brightness.dark,
-      colorScheme: const ColorScheme.dark(
-        primary: teal,
-        onPrimary: navy,
-        surface: surface,
-        onSurface: ink,
-        onSurfaceVariant: muted,
-        error: danger,
-        onError: navy,
-        outline: line,
-      ),
-      scaffoldBackgroundColor: navy,
-      filledButtonTheme: FilledButtonThemeData(
-        style: ButtonStyle(side: _buttonFocus),
-      ),
-      textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          minimumSize: const Size(48, 48),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
-        ).copyWith(side: _buttonFocus),
-      ),
-      iconButtonTheme: IconButtonThemeData(
-        style: ButtonStyle(side: _buttonFocus),
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: navy,
-        labelStyle: const TextStyle(color: muted),
-        hintStyle: const TextStyle(color: muted),
-        errorMaxLines: 3,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: controlBorder),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: controlBorder),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: teal, width: 2),
-        ),
-        contentPadding: const EdgeInsets.all(18),
-      ),
+    theme: _light,
+    darkTheme: _dark,
+    themeMode: _mode,
+    themeAnimationDuration:
+        MediaQuery.maybeOf(context)?.disableAnimations == true
+        ? Duration.zero
+        : const Duration(milliseconds: 180),
+    home: UrlCheckPage(
+      api: widget.api,
+      imagePicker: widget.imagePicker,
+      themeMode: _mode,
+      onThemeChanged: (mode) {
+        setState(() => _mode = mode);
+        writeThemePreference(mode.name);
+      },
     ),
-    home: UrlCheckPage(api: api, imagePicker: imagePicker),
   );
 }
 
 class UrlCheckPage extends StatefulWidget {
-  const UrlCheckPage({super.key, required this.api, this.imagePicker});
+  const UrlCheckPage({
+    super.key,
+    required this.api,
+    required this.themeMode,
+    required this.onThemeChanged,
+    this.imagePicker,
+  });
+
   final PredictionApi api;
+  final ThemeMode themeMode;
+  final ValueChanged<ThemeMode> onThemeChanged;
   final Future<Uint8List?> Function()? imagePicker;
+
   @override
   State<UrlCheckPage> createState() => _UrlCheckPageState();
 }
 
 class _UrlCheckPageState extends State<UrlCheckPage> {
-  static const _desktopBreakpoint = 960.0;
+  static const _desktopBreakpoint = 880.0;
   final _form = GlobalKey<FormState>();
   final _feedback = GlobalKey();
   final _inspectionFeedback = GlobalKey();
@@ -138,6 +115,12 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
   String? _qrCandidate, _qrFailure;
   bool _pasting = false;
   String? _pasteMessage;
+  final _history = <ScanSummary>[];
+  ScanSummary? _summary;
+  bool _sending = false, _dragging = false, _dialogOpen = false;
+  bool _showTechnical = false, _showInspection = true, _showSimilar = true;
+  bool _copied = false;
+  String? _copyMessage, _dropMessage, _intakeMessage;
 
   bool get _busy => _predictionRequestRevision != null;
   bool get _inspecting => _inspectionRequestRevision != null;
@@ -147,12 +130,14 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
     super.initState();
     _semantics = SemanticsBinding.instance.ensureSemantics();
     _url.addListener(_inputChanged);
+    HardwareKeyboard.instance.addHandler(_shortcut);
     _health();
   }
 
   @override
   void dispose() {
     _semantics.dispose();
+    HardwareKeyboard.instance.removeHandler(_shortcut);
     _url.removeListener(_inputChanged);
     _url.dispose();
     _urlFocus.dispose();
@@ -166,23 +151,14 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
     if (_url.text == _inputText) return;
     _inputText = _url.text;
     _revision++;
-    if (_prediction == null &&
-        _failure == null &&
-        !_busy &&
-        _inspection == null &&
-        _inspectionFailure == null &&
-        !_inspecting &&
-        _similarCases == null &&
-        _similarFailure == null &&
-        _similarRequestRevision == null &&
-        _qrCandidate == null &&
-        _qrFailure == null &&
-        _pasteMessage == null) {
-      return;
-    }
     setState(() {
       _prediction = null;
+      _summary = null;
       _failure = null;
+      _sending = false;
+      _showTechnical = false;
+      _copied = false;
+      _copyMessage = null;
       _predictionRequestRevision = null;
       _inspection = null;
       _inspectionFailure = null;
@@ -193,6 +169,8 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
       _qrCandidate = null;
       _qrFailure = null;
       _pasteMessage = null;
+      _dropMessage = null;
+      _intakeMessage = null;
     });
   }
 
@@ -227,10 +205,52 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
     if (revision != _revision) return;
     if (message != null) {
       setState(() => _pasteMessage = message);
+      _notify(message);
       return;
     }
     _setUrl(value!.trim());
     _urlFocus.requestFocus();
+    _notify('Đã dán URL.');
+  }
+
+  bool _shortcut(KeyEvent event) {
+    if (event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.slash ||
+        _dialogOpen ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return false;
+    }
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isControlPressed ||
+        keyboard.isMetaPressed ||
+        keyboard.isAltPressed ||
+        keyboard.isShiftPressed ||
+        _urlFocus.hasFocus ||
+        FocusManager.instance.primaryFocus?.context
+                ?.findAncestorWidgetOfExactType<EditableText>() !=
+            null) {
+      return false;
+    }
+    _urlFocus.requestFocus();
+    return true;
+  }
+
+  void _notify(String message) {
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.removeCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+        width: MediaQuery.sizeOf(context).width >= 640 ? 465 : null,
+        duration: const Duration(seconds: 3),
+        showCloseIcon: true,
+      ),
+      snackBarAnimationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
+    );
   }
 
   String? _validateInput() {
@@ -256,22 +276,73 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
-  Future<void> _capture(CaptureKind kind) async {
-    final revision = _revision;
-    final url = await showDialog<String>(
-      context: context,
-      builder: (_) => CaptureDialog(
-        kind: kind,
-        imagePicker: widget.imagePicker ?? chooseQrImage,
-      ),
-    );
-    if (!mounted || url == null || revision != _revision) return;
-    _setUrl(url);
-    _editUrl();
+  Future<T?> _modal<T>(WidgetBuilder builder) async {
+    if (_dialogOpen) return null;
+    setState(() {
+      _dialogOpen = true;
+      _dragging = false;
+    });
+    try {
+      return await showWorkspaceDialog<T>(context: context, builder: builder);
+    } finally {
+      if (mounted) setState(() => _dialogOpen = false);
+    }
   }
 
-  Future<void> _pickQr() async {
-    if (_qrBusy || _busy) return;
+  Future<void> _capture(
+    CaptureKind kind, {
+    String? initialMessage,
+    Future<Uint8List?> Function()? initialImage,
+  }) async {
+    final revision = _revision;
+    final selection = await _modal<CaptureSelection>(
+      (_) => CaptureDialog(
+        kind: kind,
+        imagePicker: widget.imagePicker ?? chooseQrImage,
+        initialMessage: initialMessage,
+        initialImage: initialImage,
+      ),
+    );
+    if (!mounted || selection == null || revision != _revision) return;
+    _receiveUrl(selection.url, 'Đã dùng URL từ ${selection.source}.');
+  }
+
+  void _receiveUrl(String url, String message) {
+    _setUrl(url);
+    setState(() {
+      _qrCandidate = null;
+      _intakeMessage = '$message Chọn Kiểm tra URL để phân tích.';
+    });
+    _editUrl();
+    _notify(message);
+  }
+
+  Future<Uint8List> _exampleImage(String asset) async {
+    final data = await rootBundle.load(asset);
+    return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+  }
+
+  Future<void> _examples() async {
+    final example = await _modal<ScanExample>((_) => const ExamplesDialog());
+    if (!mounted || example == null) return;
+    _notify('Đã chọn ca mẫu.');
+    switch (example.kind) {
+      case ExampleKind.url:
+        _receiveUrl(example.value, 'Đã điền URL mẫu.');
+      case ExampleKind.message:
+        await _capture(CaptureKind.message, initialMessage: example.value);
+      case ExampleKind.qr:
+        await _pickQr(() => _exampleImage(example.value));
+      case ExampleKind.image:
+        await _capture(
+          CaptureKind.image,
+          initialImage: () => _exampleImage(example.value),
+        );
+    }
+  }
+
+  Future<void> _pickQr([Future<Uint8List?> Function()? picker]) async {
+    if (_qrBusy) return;
     final revision = _revision;
     setState(() {
       _qrBusy = true;
@@ -279,11 +350,12 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
       _qrCandidate = null;
     });
     try {
-      final bytes = await (widget.imagePicker ?? chooseQrImage)();
+      final bytes = await (picker ?? widget.imagePicker ?? chooseQrImage)();
       if (bytes == null) return;
       final candidate = await compute(decodeQrImage, bytes);
       if (mounted && revision == _revision) {
         setState(() => _qrCandidate = candidate);
+        _notify('Đã đọc ảnh QR. Hãy kiểm tra URL trích xuất.');
       }
     } on QrFailure catch (e) {
       if (mounted && revision == _revision) {
@@ -300,6 +372,22 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
     }
   }
 
+  void _drop(DropDoneDetails details) {
+    setState(() => _dragging = false);
+    if (_dialogOpen) return;
+    if (details.files.length != 1) {
+      const message = 'Hãy thả một ảnh PNG, JPEG hoặc WebP mỗi lần.';
+      setState(() => _dropMessage = message);
+      _notify(message);
+      return;
+    }
+    setState(() => _dropMessage = null);
+    _capture(
+      CaptureKind.image,
+      initialImage: () => readImageFile(details.files.single),
+    );
+  }
+
   Future<void> _inspect() async {
     if (_inspecting) return;
     final url = _validateInput();
@@ -309,6 +397,7 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
       _inspectionRequestRevision = revision;
       _inspection = null;
       _inspectionFailure = null;
+      _showInspection = true;
     });
     try {
       final result = await widget.api.inspect(url);
@@ -336,6 +425,7 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
       _similarRequestRevision = revision;
       _similarCases = null;
       _similarFailure = null;
+      _showSimilar = true;
     });
     try {
       final cases = await widget.api.similarCases(url);
@@ -373,11 +463,13 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
       ready = null;
     }
     if (mounted && revision == _healthRevision) {
+      final recovered = ready == true && _healthChecked && _ready == null;
       setState(() {
         _ready = ready;
         _healthChecked = true;
         _warmingUp = false;
       });
+      if (recovered) _notify('Đã khôi phục kết nối.');
     }
     return ready;
   }
@@ -390,7 +482,12 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
     setState(() {
       _predictionRequestRevision = revision;
       _prediction = null;
+      _summary = null;
       _failure = null;
+      _sending = false;
+      _showTechnical = false;
+      _copyMessage = null;
+      _copied = false;
     });
     try {
       if (widget.api.needsStartupCheck) {
@@ -403,15 +500,22 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
           );
         }
       }
+      setState(() => _sending = true);
       final result = await widget.api.predict(url);
       if (mounted && revision == _revision) {
+        final recovered = _healthChecked && _ready == null;
         _healthRevision++;
         setState(() {
           _prediction = result;
+          final record = ScanSummary(url, result);
+          _summary = record;
+          _history.insert(0, record);
+          if (_history.length > 10) _history.removeLast();
           _ready = true;
           _healthChecked = true;
           _warmingUp = false;
         });
+        if (recovered) _notify('Đã khôi phục kết nối.');
       }
     } on ApiFailure catch (e) {
       if (mounted && revision == _revision) {
@@ -420,7 +524,10 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
       }
     } finally {
       if (mounted && revision == _revision) {
-        setState(() => _predictionRequestRevision = null);
+        setState(() {
+          _predictionRequestRevision = null;
+          _sending = false;
+        });
         _reveal(_feedback, revision);
       }
     }
@@ -438,7 +545,6 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
       final box = target.findRenderObject();
       if (box is! RenderBox || !box.hasSize) return;
       final viewport = MediaQuery.of(context);
-      if (viewport.size.width >= _desktopBreakpoint) return;
       final top = box.localToGlobal(Offset.zero).dy;
       final bottom =
           viewport.size.height -
@@ -459,77 +565,182 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
     });
   }
 
+  void _help([HelpTopic? topic]) =>
+      _modal<void>((_) => HelpDialog(topic: topic));
+
+  Future<void> _openHistory() async {
+    final revision = _revision;
+    final repeatable = _summary;
+    final repeat = await _modal<bool>(
+      (_) => HistoryDialog(
+        records: _history,
+        onRemove: _history.remove,
+        onClear: _history.clear,
+        onCopy: _copy,
+        repeatable: repeatable,
+      ),
+    );
+    if (mounted &&
+        repeat == true &&
+        revision == _revision &&
+        identical(_summary, repeatable)) {
+      await _submit();
+    }
+  }
+
+  Future<bool> _copy(String value) async {
+    try {
+      await Clipboard.setData(ClipboardData(text: value))
+          .timeout(const Duration(seconds: 5));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _copyReport() async {
+    final summary = _summary;
+    if (summary == null) return;
+    final copied = await _copy(
+      summary.report(inspection: _inspection, cases: _similarCases),
+    );
+    if (!mounted || _summary != summary) return;
+    final message = copied
+        ? 'Đã sao chép báo cáo.'
+        : 'Không thể sao chép. Kiểm tra quyền truy cập bộ nhớ tạm rồi thử lại.';
+    setState(() {
+      _copied = copied;
+      _copyMessage = copied ? null : message;
+    });
+    _notify(message);
+  }
+
+  ScanPhase get _phase {
+    if (_sending) return ScanPhase.scanning;
+    if (_warmingUp && (_busy || _failure == null)) return ScanPhase.waking;
+    if (_busy || !_healthChecked) return ScanPhase.connecting;
+    if (_prediction case final prediction?) {
+      return prediction.label == 'phishing'
+          ? ScanPhase.phishing
+          : ScanPhase.benign;
+    }
+    if (_failure != null || _ready == null) return ScanPhase.error;
+    return _ready == true ? ScanPhase.ready : ScanPhase.idle;
+  }
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SizedBox.expand(
-      child: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: RadialGradient(
-            center: Alignment(-.76, -.2),
-            radius: 1.0,
-            colors: [Color(0xFF132E40), navy],
-          ),
-        ),
-        child: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, viewport) {
-              final desktop = viewport.maxWidth >= _desktopBreakpoint;
-              final gutter = desktop
-                  ? 40.0
-                  : (viewport.maxWidth >= 600 ? 28.0 : 16.0);
-              return SingleChildScrollView(
-                child: Center(
+  Widget build(BuildContext context) {
+    final palette = GuardPalette.of(context);
+    return Scaffold(
+      body: SafeArea(
+        child: SingleChildScrollView(
+          child: FocusTraversalGroup(
+            child: Column(
+              children: [
+                _header(palette),
+                Center(
                   child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: desktop ? 1220 : 730,
-                      minHeight: viewport.maxHeight,
-                    ),
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: gutter),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Column(
+                    constraints: const BoxConstraints(maxWidth: 1136),
+                    child: LayoutBuilder(
+                      builder: (context, bounds) {
+                        final desktop = bounds.maxWidth >= _desktopBreakpoint;
+                        final gutter = bounds.maxWidth >= 600 ? 32.0 : 14.0;
+                        return Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            gutter,
+                            desktop ? 36 : 22,
+                            gutter,
+                            24,
+                          ),
+                          child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              _header(),
-                              Padding(
-                                padding: EdgeInsets.only(
-                                  top: desktop ? 72 : 24,
-                                  bottom: desktop ? 48 : 28,
-                                ),
-                                child: desktop
-                                    ? Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Expanded(flex: 9, child: _hero(true)),
-                                          const SizedBox(width: 54),
-                                          Expanded(
-                                            flex: 11,
-                                            child: _workspace(),
-                                          ),
-                                        ],
-                                      )
-                                    : Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
-                                        children: [
-                                          _hero(false),
-                                          const SizedBox(height: 24),
-                                          _workspace(),
-                                        ],
-                                      ),
-                              ),
+                              _intro(desktop, palette),
+                              SizedBox(height: desktop ? 25 : 20),
+                              _scanForm(palette),
+                              _predictionFeedback(palette),
+                              const SizedBox(height: 14),
+                              _tools(palette),
+                              const SizedBox(height: 22),
+                              _privacy(palette),
                             ],
                           ),
-                          _footer(),
-                        ],
-                      ),
+                        );
+                      },
                     ),
                   ),
                 ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _header(GuardPalette palette) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: palette.surface,
+      border: Border(bottom: BorderSide(color: palette.line)),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1072),
+          child: LayoutBuilder(
+            builder: (context, bounds) {
+              final labeled =
+                  bounds.maxWidth >= 650 &&
+                  MediaQuery.textScalerOf(context).scale(14) < 21;
+              return Row(
+                children: [
+                  const SizedBox.square(
+                    dimension: 34,
+                    child: ScanShield(compact: true),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'PhishGuard VN',
+                      style: TextStyle(
+                        fontFamily: 'BeVietnamPro',
+                        fontWeight: FontWeight.w700,
+                        color: palette.ink,
+                        fontSize: 16,
+                        letterSpacing: -.35,
+                      ),
+                    ),
+                  ),
+                  _themePicker(labeled),
+                  if (labeled) ...[
+                    TextButton.icon(
+                      key: const Key('open-history'),
+                      onPressed: _openHistory,
+                      icon: const Icon(Icons.history_rounded, size: 19),
+                      label: const Text('Lịch sử'),
+                    ),
+                    TextButton.icon(
+                      key: const Key('open-help'),
+                      onPressed: _help,
+                      icon: const Icon(Icons.help_outline, size: 19),
+                      label: const Text('Trợ giúp'),
+                    ),
+                  ] else ...[
+                    IconButton(
+                      key: const Key('open-history'),
+                      tooltip: 'Lịch sử',
+                      onPressed: _openHistory,
+                      icon: const Icon(Icons.history_rounded),
+                    ),
+                    IconButton(
+                      key: const Key('open-help'),
+                      tooltip: 'Trợ giúp',
+                      onPressed: _help,
+                      icon: const Icon(Icons.help_outline),
+                    ),
+                  ],
+                ],
               );
             },
           ),
@@ -538,454 +749,440 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
     ),
   );
 
-  Widget _header() {
-    final status = _warmingUp
-        ? 'Đang chờ máy chủ khởi động'
-        : !_healthChecked
-        ? 'Đang kết nối'
-        : _ready == true
-        ? 'API sẵn sàng'
-        : _ready == false
-        ? 'API chờ model'
-        : 'Chưa kết nối';
-    final statusColor = _warmingUp || !_healthChecked
-        ? muted
-        : (_ready == true ? teal : warning);
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: line)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 17),
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 14,
-          runSpacing: 10,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: teal,
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: const Icon(
-                    Icons.shield_outlined,
-                    color: navy,
-                    size: 22,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                const Flexible(
-                  child: Text.rich(
-                    TextSpan(
-                      text: 'PhishGuard',
-                      children: [
-                        TextSpan(
-                          text: 'VN',
-                          style: TextStyle(color: teal),
-                        ),
-                      ],
-                    ),
-                    style: TextStyle(
-                      fontSize: 19,
-                      fontWeight: FontWeight.w700,
-                      color: ink,
-                      letterSpacing: -.45,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            Semantics(
-              liveRegion: true,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: navy.withValues(alpha: .65),
-                  border: Border.all(color: line),
-                  borderRadius: BorderRadius.circular(24),
-                ),
+  Widget _themePicker(bool labeled) {
+    final icon = switch (widget.themeMode) {
+      ThemeMode.system => Icons.brightness_auto_outlined,
+      ThemeMode.light => Icons.light_mode_outlined,
+      ThemeMode.dark => Icons.dark_mode_outlined,
+    };
+    return PopupMenuButton<ThemeMode>(
+      key: const Key('theme-menu'),
+      tooltip: 'Đổi giao diện',
+      constraints: const BoxConstraints(minWidth: 175, maxWidth: 240),
+      padding: const EdgeInsets.all(12),
+      onSelected: widget.onThemeChanged,
+      itemBuilder: (_) => [
+        for (final (mode, label) in const [
+          (ThemeMode.system, 'Theo hệ thống'),
+          (ThemeMode.light, 'Sáng'),
+          (ThemeMode.dark, 'Tối'),
+        ])
+          CheckedPopupMenuItem(
+            value: mode,
+            checked: widget.themeMode == mode,
+            child: Text(label),
+          ),
+      ],
+      icon: labeled ? null : Icon(icon, size: 21),
+      child: labeled
+          ? SizedBox(
+              height: 48,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.circle, size: 7, color: statusColor),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        status,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: statusColor,
-                        ),
-                      ),
-                    ),
+                    Icon(icon, size: 19),
+                    const SizedBox(width: 7),
+                    const Text('Giao diện'),
+                    const Icon(Icons.expand_more, size: 17),
                   ],
                 ),
               ),
+            )
+          : null,
+    );
+  }
+
+  Widget _intro(bool desktop, GuardPalette palette) {
+    final copy = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Semantics(
+          headingLevel: 1,
+          child: Text.rich(
+            TextSpan(
+              text: desktop ? 'Kiểm tra liên kết\n' : 'Kiểm tra liên kết ',
+              children: [
+                TextSpan(
+                  text: 'trước khi mở.',
+                  style: TextStyle(color: palette.primary),
+                ),
+              ],
             ),
-          ],
+            style: TextStyle(
+              fontFamily: 'BeVietnamPro',
+              color: palette.ink,
+              fontSize: desktop ? 51 : 30,
+              height: 1.17,
+              fontWeight: FontWeight.w700,
+              letterSpacing: desktop ? -1.8 : -.9,
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          'Dán một URL để nhận diện dấu hiệu lừa đảo và xem tên miền đích.',
+          style: TextStyle(
+            color: palette.muted,
+            fontSize: desktop ? 17 : 15,
+            height: 1.5,
+          ),
+        ),
+      ],
+    );
+    if (!desktop) return copy;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(child: copy),
+        const SizedBox(width: 24),
+        SizedBox(
+          width: 344,
+          height: 204,
+          child: ScanShield(key: const Key('desktop-mascot'), phase: _phase),
+        ),
+      ],
+    );
+  }
+
+  Widget _status(GuardPalette palette) {
+    final (icon, text, color, surface) = switch (_phase) {
+      ScanPhase.ready || ScanPhase.benign || ScanPhase.phishing => (
+        Icons.cloud_done_outlined,
+        'API sẵn sàng',
+        palette.signal,
+        palette.signalSurface,
+      ),
+      ScanPhase.connecting => (
+        Icons.cloud_outlined,
+        'Đang kết nối máy chủ…',
+        palette.info,
+        palette.infoSurface,
+      ),
+      ScanPhase.waking => (
+        Icons.hourglass_empty,
+        'Đang chờ máy chủ khởi động',
+        palette.info,
+        palette.infoSurface,
+      ),
+      ScanPhase.scanning => (
+        Icons.radar_outlined,
+        'Yêu cầu đã gửi tới Teacher',
+        palette.info,
+        palette.infoSurface,
+      ),
+      ScanPhase.error when _ready == true => (
+        Icons.cloud_done_outlined,
+        'API sẵn sàng',
+        palette.signal,
+        palette.signalSurface,
+      ),
+      ScanPhase.error => (
+        Icons.cloud_off_outlined,
+        'Chưa kết nối được API',
+        palette.warning,
+        palette.warningSurface,
+      ),
+      ScanPhase.idle => (
+        Icons.cloud_outlined,
+        'API chờ model',
+        palette.warning,
+        palette.warningSurface,
+      ),
+    };
+    return Semantics(
+      liveRegion: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: surface,
+          borderRadius: BorderRadius.circular(9),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 16, color: color),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  text,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _hero(bool desktop) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Semantics(
-        header: true,
-        headingLevel: 1,
-        child: Text.rich(
-          const TextSpan(
-            text: 'Kiểm tra link\n',
+  Widget _scanForm(GuardPalette palette) => DropTarget(
+    enable: !_dialogOpen,
+    onDragEntered: (_) => setState(() => _dragging = true),
+    onDragExited: (_) {
+      if (_dragging) setState(() => _dragging = false);
+    },
+    onDragDone: _drop,
+    child: WorkspaceCard(
+      key: const Key('main-drop-target'),
+      padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 600 ? 14 : 24),
+      background: _dragging ? palette.signalSurface : palette.surface,
+      border: _dragging ? palette.primary : palette.line,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 8,
+            children: [const SectionTitle('Quét đường dẫn'), _status(palette)],
+          ),
+          SizedBox(height: MediaQuery.sizeOf(context).width < 600 ? 15 : 18),
+          Form(
+            key: _form,
+            child: TextFormField(
+              key: const Key('url-input'),
+              controller: _url,
+              focusNode: _urlFocus,
+              keyboardType: TextInputType.url,
+              autocorrect: false,
+              enableSuggestions: false,
+              autofillHints: const [],
+              autovalidateMode: AutovalidateMode.onUserInteractionIfError,
+              textInputAction: TextInputAction.go,
+              decoration: InputDecoration(
+                labelText: 'URL cần kiểm tra',
+                hintText: 'https://example.com',
+                floatingLabelBehavior: FloatingLabelBehavior.always,
+                suffixIcon: ValueListenableBuilder(
+                  valueListenable: _url,
+                  builder: (context, value, _) => value.text.isEmpty
+                      ? const SizedBox.shrink()
+                      : IconButton(
+                          key: const Key('clear-url'),
+                          tooltip: 'Xóa URL',
+                          onPressed: () {
+                            _url.clear();
+                            _urlFocus.requestFocus();
+                          },
+                          icon: const Icon(Icons.close_rounded, size: 20),
+                        ),
+                ),
+              ),
+              style: const TextStyle(fontSize: 16),
+              validator: (text) {
+                if (text == null || text.trim().isEmpty) {
+                  return 'Vui lòng nhập một URL.';
+                }
+                if (text.runes.length > 4096) return 'URL tối đa 4096 ký tự.';
+                return null;
+              },
+              onFieldSubmitted: (_) => _submit(),
+            ),
+          ),
+          const SizedBox(height: 10),
+          LayoutBuilder(
+            builder: (_, bounds) {
+              final scan = _scanButton(palette);
+              final paste = OutlinedButton.icon(
+                key: const Key('paste-url'),
+                onPressed: _pasting ? null : _paste,
+                icon: const Icon(Icons.content_paste_rounded, size: 18),
+                label: Text(
+                  _pasting ? 'Đang dán…' : 'Dán URL',
+                  textAlign: TextAlign.center,
+                ),
+              );
+              if (bounds.maxWidth >= 510 &&
+                  MediaQuery.textScalerOf(context).scale(15) < 23) {
+                return Row(
+                  children: [
+                    SizedBox(width: 242, child: scan),
+                    const SizedBox(width: 10),
+                    paste,
+                  ],
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  scan,
+                  const SizedBox(height: 3),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: paste,
+                  ),
+                ],
+              );
+            },
+          ),
+          if (_phase == ScanPhase.waking) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Máy chủ có thể cần khoảng một phút. Bạn vẫn có thể chuẩn bị dữ liệu trong lúc chờ.',
+              style: TextStyle(color: palette.muted),
+            ),
+          ],
+          if (_pasteMessage != null)
+            _inlineMessage(_pasteMessage!, palette.warning),
+          if (_intakeMessage != null)
+            _inlineMessage(_intakeMessage!, palette.signal),
+          if (_qrFailure != null) ...[
+            _inlineMessage(
+              _qrFailure!,
+              palette.danger,
+              key: const Key('qr-error'),
+            ),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: _pickQr,
+                child: const Text('Chọn ảnh khác'),
+              ),
+            ),
+          ],
+          if (_qrCandidate case final url?) ...[
+            const SizedBox(height: 10),
+            _qrPreview(url, palette),
+          ],
+          const Divider(height: 23),
+          Wrap(
+            spacing: 2,
+            runSpacing: 2,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              TextSpan(
-                text: 'trước khi mở.',
-                style: TextStyle(color: teal),
+              TextButton.icon(
+                key: const Key('open-examples'),
+                onPressed: _examples,
+                icon: const Icon(Icons.science_outlined, size: 19),
+                label: const Text('Thử ca mẫu'),
+              ),
+              TextButton.icon(
+                key: const Key('qr-upload'),
+                onPressed: _qrBusy ? null : _pickQr,
+                icon: const Icon(Icons.qr_code_rounded, size: 19),
+                label: Text(_qrBusy ? 'Đang đọc ảnh QR…' : 'Chọn ảnh QR'),
+              ),
+              TextButton.icon(
+                key: const Key('capture-message'),
+                onPressed: () => _capture(CaptureKind.message),
+                icon: const Icon(Icons.chat_bubble_outline, size: 17),
+                label: const Text('Tin nhắn'),
+              ),
+              TextButton.icon(
+                key: const Key('capture-image'),
+                onPressed: () => _capture(CaptureKind.image),
+                icon: const Icon(Icons.document_scanner_outlined, size: 18),
+                label: const Text('Đối chiếu ảnh & QR'),
               ),
             ],
           ),
-          style: TextStyle(
-            color: ink,
-            fontSize: desktop ? 58 : 36,
-            height: 1.08,
-            letterSpacing: desktop ? -2.2 : -1.1,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
-      const SizedBox(height: 16),
-      ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 410),
-        child: const Text(
-          'Nhận diện dấu hiệu lừa đảo từ đường dẫn và mã QR.',
-          style: TextStyle(color: muted, fontSize: 17, height: 1.5),
-        ),
-      ),
-      if (desktop) ...[
-        const SizedBox(height: 10),
-        AspectRatio(
-          aspectRatio: 1.64,
-          child: Image.asset(
-            'assets/images/scan-shield.webp',
-            fit: BoxFit.contain,
-            excludeFromSemantics: true,
-          ),
-        ),
-        const Wrap(
-          spacing: 18,
-          runSpacing: 10,
-          children: [
-            _TrustNote(
-              icon: Icons.link_off_rounded,
-              label: 'Không mở trang đích',
+          if (_dragging)
+            _inlineMessage(
+              'Thả ảnh ở đây để đọc chữ hoặc mã QR.',
+              palette.primary,
+            )
+          else if (_dropMessage case final message?)
+            _inlineMessage(message, palette.danger)
+          else if (MediaQuery.sizeOf(context).width >= 600)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 12),
+              child: Text(
+                'Có thể kéo thả ảnh vào vùng quét.',
+                style: TextStyle(fontSize: 13, color: palette.muted),
+              ),
             ),
-            _TrustNote(
-              icon: Icons.qr_code_rounded,
-              label: 'Đọc QR tại thiết bị',
-            ),
-          ],
-        ),
-      ],
-    ],
-  );
-
-  Widget _footer() => const DecoratedBox(
-    decoration: BoxDecoration(
-      border: Border(top: BorderSide(color: line)),
-    ),
-    child: Padding(
-      padding: EdgeInsets.symmetric(vertical: 20),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        spacing: 16,
-        runSpacing: 8,
-        children: [
-          Text(
-            'PhishGuardVN · Đồ án học máy',
-            style: TextStyle(fontSize: 13, color: muted),
-          ),
-          Text(
-            'Không lưu lịch sử kiểm tra',
-            style: TextStyle(fontSize: 13, color: muted),
-          ),
         ],
       ),
     ),
   );
 
-  Widget _workspace() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Semantics(container: true, explicitChildNodes: true, child: _scanForm()),
-      if (_prediction != null || _failure != null) ...[
-        const SizedBox(height: 16),
-        KeyedSubtree(
-          key: _feedback,
-          child: _prediction != null
-              ? _result(_prediction!)
-              : _error(_failure!),
-        ),
-      ],
-      const SizedBox(height: 20),
-      _inspectionTools(),
-    ],
-  );
-
-  Widget _scanForm() => Container(
-    padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 600 ? 18 : 28),
-    decoration: BoxDecoration(
-      gradient: const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [glassTop, surface],
+  Widget _inlineMessage(String message, Color color, {Key? key}) => Padding(
+    padding: const EdgeInsets.only(top: 7),
+    child: Semantics(
+      liveRegion: true,
+      child: Text(
+        message,
+        key: key,
+        style: TextStyle(color: color),
       ),
-      border: Border.all(color: line),
-      borderRadius: BorderRadius.circular(22),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x4502070D),
-          blurRadius: 34,
-          offset: Offset(0, 16),
-        ),
-      ],
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: benignSurface,
-                border: Border.all(color: teal.withValues(alpha: .26)),
-                borderRadius: BorderRadius.circular(11),
-              ),
-              child: const Icon(Icons.link_rounded, color: teal, size: 22),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Semantics(
-                header: true,
-                child: const Text(
-                  'Quét đường dẫn',
-                  style: TextStyle(
-                    color: ink,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 23,
-                    height: 1.25,
-                    letterSpacing: -.4,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 24),
-        Form(
-          key: _form,
-          child: TextFormField(
-            key: const Key('url-input'),
-            controller: _url,
-            focusNode: _urlFocus,
-            keyboardType: TextInputType.url,
-            autocorrect: false,
-            enableSuggestions: false,
-            autovalidateMode: AutovalidateMode.onUserInteractionIfError,
-            textInputAction: TextInputAction.go,
-            decoration: InputDecoration(
-              labelText: 'URL cần kiểm tra',
-              hintText: 'https://example.com',
-              floatingLabelBehavior: FloatingLabelBehavior.always,
-              suffixIcon: ValueListenableBuilder(
-                valueListenable: _url,
-                builder: (context, value, child) => value.text.isEmpty
-                    ? const SizedBox.shrink()
-                    : IconButton(
-                        key: const Key('clear-url'),
-                        tooltip: 'Xóa URL',
-                        onPressed: () {
-                          _url.clear();
-                          _urlFocus.requestFocus();
-                        },
-                        icon: const Icon(Icons.close_rounded, size: 20),
-                      ),
-              ),
-            ),
-            style: const TextStyle(fontSize: 16),
-            validator: (text) {
-              if (text == null || text.trim().isEmpty) {
-                return 'Vui lòng nhập một URL.';
-              }
-              if (text.runes.length > 4096) return 'URL tối đa 4096 ký tự.';
-              return null;
-            },
-            onFieldSubmitted: (_) => _submit(),
-          ),
-        ),
-        const SizedBox(height: 10),
-        const Text(
-          'Bạn có thể nhập tên miền mà không cần https://.',
-          style: TextStyle(color: muted, fontSize: 13, height: 1.45),
-        ),
-        const SizedBox(height: 16),
-        _scanButton(),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          children: [
-            TextButton.icon(
-              key: const Key('paste-url'),
-              onPressed: _pasting ? null : _paste,
-              icon: const Icon(Icons.content_paste_rounded, size: 17),
-              label: Text(_pasting ? 'Đang dán…' : 'Dán URL'),
-            ),
-            Tooltip(
-              message:
-                  'PNG, JPEG hoặc WebP · 8 MB, 4 triệu pixel · một mã QR/ảnh',
-              excludeFromSemantics: true,
-              child: TextButton.icon(
-                key: const Key('qr-upload'),
-                onPressed: _qrBusy || _busy ? null : _pickQr,
-                icon: const Icon(Icons.qr_code_rounded, size: 19),
-                label: Text(_qrBusy ? 'Đang đọc ảnh QR…' : 'Chọn ảnh QR'),
-              ),
-            ),
-            TextButton.icon(
-              key: const Key('capture-message'),
-              onPressed: () => _capture(CaptureKind.message),
-              icon: const Icon(Icons.chat_bubble_outline_rounded, size: 17),
-              label: const Text('Tin nhắn'),
-            ),
-            TextButton.icon(
-              key: const Key('capture-image'),
-              onPressed: () => _capture(CaptureKind.image),
-              icon: const Icon(Icons.document_scanner_outlined, size: 18),
-              label: const Text('Đối chiếu ảnh & QR'),
-            ),
-          ],
-        ),
-        if (_pasteMessage != null)
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              _pasteMessage!,
-              style: const TextStyle(color: warning, fontSize: 13),
-            ),
-          ),
-        if (_qrFailure != null)
-          Semantics(
-            liveRegion: true,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _qrFailure!,
-                  key: const Key('qr-error'),
-                  style: const TextStyle(color: danger, height: 1.5),
-                ),
-                TextButton(
-                  onPressed: _pickQr,
-                  child: const Text('Chọn ảnh khác'),
-                ),
-              ],
-            ),
-          ),
-        if (_qrCandidate != null) _qrPreview(_qrCandidate!),
-        const Divider(color: line, height: 26),
-        const _TrustNote(
-          icon: Icons.lock_outline_rounded,
-          label: 'Máy chủ chỉ nhận URL để phân tích. Tránh gửi liên kết có mật khẩu hoặc mã riêng tư.',
-        ),
-      ],
     ),
   );
 
-  Widget _scanButton() => FilledButton(
+  Widget _scanButton(GuardPalette palette) => FilledButton(
     key: const Key('check-button'),
     onPressed: _busy ? null : _submit,
     style: FilledButton.styleFrom(
-      backgroundColor: teal,
-      foregroundColor: navy,
-      minimumSize: const Size(48, 54),
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      minimumSize: const Size(48, 52),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      disabledBackgroundColor: palette.signalSurface,
+      disabledForegroundColor: palette.signal,
     ),
     child: Row(
       mainAxisAlignment: MainAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (_busy) ...[
-          SizedBox.square(
-            dimension: 16,
-            child: MediaQuery.disableAnimationsOf(context)
-                ? const Icon(Icons.hourglass_empty_rounded, size: 16)
-                : const CircularProgressIndicator(strokeWidth: 2),
-          ),
-          const SizedBox(width: 10),
-        ],
+        SizedBox.square(
+          dimension: 19,
+          child: _sending && !MediaQuery.disableAnimationsOf(context)
+              ? CircularProgressIndicator(color: palette.signal, strokeWidth: 2)
+              : Icon(
+                  _busy ? Icons.hourglass_empty : Icons.radar_outlined,
+                  size: 19,
+                ),
+        ),
+        const SizedBox(width: 8),
         Flexible(
           child: Semantics(
-            liveRegion: _busy,
+            liveRegion: _sending,
             child: Text(
-              _busy ? 'Đang phân tích…' : 'Kiểm tra URL',
+              _sending
+                  ? 'Đang phân tích…'
+                  : _busy
+                  ? 'Đang chuẩn bị…'
+                  : 'Kiểm tra URL',
               textAlign: TextAlign.center,
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
           ),
         ),
-        if (!_busy) ...[
-          const SizedBox(width: 10),
-          const Icon(Icons.arrow_forward_rounded, size: 18),
-        ],
       ],
     ),
   );
 
-  Widget _qrPreview(String candidate) => Semantics(
+  Widget _qrPreview(String url, GuardPalette palette) => Semantics(
     liveRegion: true,
-    child: Container(
+    child: WorkspaceCard(
       key: const Key('qr-preview'),
-      margin: const EdgeInsets.only(top: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: benignSurface,
-        border: Border.all(color: teal.withValues(alpha: .35)),
-        borderRadius: BorderRadius.circular(12),
-      ),
+      background: palette.infoSurface,
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'URL đọc từ QR — chưa gửi phân tích',
-            style: TextStyle(color: teal, fontWeight: FontWeight.bold),
+            style: TextStyle(color: palette.info, fontWeight: FontWeight.w700),
           ),
-          const SizedBox(height: 8),
-          Text(candidate, style: const TextStyle(color: ink, height: 1.5)),
-          const SizedBox(height: 4),
+          const SizedBox(height: 5),
+          Text(url),
           Wrap(
-            spacing: 8,
             children: [
               TextButton(
                 key: const Key('qr-confirm'),
                 onPressed: _busy
                     ? null
                     : () {
-                        _setUrl(candidate);
-                        // The image can contain the same text as the current input.
+                        _setUrl(url);
                         setState(() => _qrCandidate = null);
+                        _notify('Đã dùng URL từ QR.');
                         _submit();
                       },
                 child: const Text('Xác nhận và phân tích'),
@@ -1001,500 +1198,413 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
     ),
   );
 
-  Widget _inspectionTools() => Container(
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: surface.withValues(alpha: .55),
-      border: Border.all(color: line),
-      borderRadius: BorderRadius.circular(18),
-    ),
+  Widget _predictionFeedback(GuardPalette palette) => WorkspaceTransition(
     child: Column(
+      key: _feedback,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(
-          header: true,
-          child: const Text(
-            'Phân tích bổ sung',
-            style: TextStyle(
-              color: ink,
-              fontWeight: FontWeight.w700,
-              fontSize: 15,
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        TextButton.icon(
-          key: const Key('inspect-button'),
-          onPressed: _inspecting ? null : _inspect,
-          icon: const Icon(Icons.travel_explore_rounded, size: 20),
-          label: Text(
-            _inspecting
-                ? 'Đang kiểm tra quy tắc…'
-                : 'Brand Detector & URL X-Ray',
-            textAlign: TextAlign.start,
-          ),
-          style: TextButton.styleFrom(alignment: Alignment.centerLeft),
-        ),
-        if (_inspection != null)
-          KeyedSubtree(
-            key: _inspectionFeedback,
-            child: _inspectionView(_inspection!),
-          ),
-        if (_inspectionFailure != null)
-          KeyedSubtree(
-            key: _inspectionFeedback,
-            child: Semantics(
-              liveRegion: true,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _inspectionFailure!.message,
-                    key: const Key('inspect-error'),
-                    style: const TextStyle(color: danger),
-                  ),
-                  TextButton(
-                    onPressed: _inputFailure(_inspectionFailure!)
-                        ? _editUrl
-                        : _inspect,
-                    child: Text(
-                      _inputFailure(_inspectionFailure!)
-                          ? 'Chỉnh URL'
-                          : 'Thử lại quy tắc',
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        const Divider(color: line, height: 9),
-        TextButton.icon(
-          key: const Key('similar-button'),
-          onPressed: _similarRequestRevision != null ? null : _findSimilar,
-          icon: const Icon(Icons.manage_search_rounded, size: 20),
-          label: const Text(
-            'Tìm ca phishing tương tự',
-            textAlign: TextAlign.start,
-          ),
-          style: TextButton.styleFrom(alignment: Alignment.centerLeft),
-        ),
-        if (_similarRequestRevision != null ||
-            _similarCases != null ||
-            _similarFailure != null)
-          KeyedSubtree(key: _similarFeedback, child: _similarView()),
+        if (_prediction case final prediction?) ...[
+          const SizedBox(height: 14),
+          _result(prediction, palette),
+        ] else if (_failure case final failure?) ...[
+          const SizedBox(height: 14),
+          _error(failure, palette),
+        ],
       ],
     ),
   );
 
-  Widget _similarView() {
-    final cases = _similarCases;
-    return Semantics(
-      liveRegion: true,
-      child: Container(
-        key: const Key('similar-result'),
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: navy,
-          border: Border.all(color: line),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Ca phishing tương tự',
-              style: TextStyle(color: teal, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            if (_similarRequestRevision != null)
-              const Text(
-                'Đang tra cứu ca lịch sử…',
-                style: TextStyle(color: muted),
-              )
-            else if (_similarFailure != null) ...[
-              Text(
-                _similarFailure!.message,
-                style: const TextStyle(color: danger),
-              ),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(
-                  key: const Key('similar-retry'),
-                  onPressed: _findSimilar,
-                  child: const Text('Thử lại tra cứu'),
-                ),
-              ),
-            ] else if (cases != null && cases.isEmpty)
-              const Text(
-                'Chưa tìm thấy ca lịch sử đủ tương tự.',
-                style: TextStyle(color: muted),
-              )
-            else if (cases != null) ...[
-              const Text(
-                'Cosine đo độ gần của chuỗi URL. Nhãn của URL đang kiểm tra đến từ Teacher.',
-                style: TextStyle(color: muted, height: 1.5),
-              ),
-              for (final item in cases) ...[
-                const Divider(color: line, height: 24),
-                Text.rich(
-                  TextSpan(
-                    children: [
-                      for (final segment in item.segments)
-                        TextSpan(
-                          text: segment.text,
-                          style: segment.highlighted
-                              ? const TextStyle(
-                                  color: teal,
-                                  backgroundColor: benignSurface,
-                                  fontWeight: FontWeight.bold,
-                                )
-                              : null,
-                        ),
-                    ],
-                  ),
-                  key: ValueKey('historical-${item.id}'),
-                  style: const TextStyle(color: ink, height: 1.5),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Nguồn: ${item.source} · Cosine: ${item.similarity}',
-                  style: const TextStyle(color: muted, height: 1.5),
-                ),
-              ],
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _inspectionView(Inspection i) {
-    const ruleNames = {
-      'brand_in_domain': 'Thương hiệu trong domain',
-      'brand_in_subdomain': 'Thương hiệu trong subdomain',
-      'brand_in_path': 'Thương hiệu trong path/query',
-      'brand_domain_mismatch': 'Tên thương hiệu khác domain tham chiếu',
-      'brand_typo_score': 'Chuỗi gần giống thương hiệu',
-      'homoglyph_brand_hit': 'Ký tự có thể gây nhầm lẫn',
-      'susp_token': 'Từ khóa theo quy tắc',
-    };
-    return Semantics(
-      liveRegion: true,
-      child: Container(
-        key: const Key('inspection-result'),
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: navy,
-          border: Border.all(color: line),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'URL X-RAY',
-              style: TextStyle(
-                color: teal,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1.2,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Domain đăng ký thực tế: ${i.domain ?? 'Không có (IP hoặc hostname không có domain đăng ký)'}',
-              style: const TextStyle(
-                color: ink,
-                fontWeight: FontWeight.bold,
-                height: 1.5,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Hostname: ${i.hostname}\nSubdomain: ${i.subdomain.isEmpty ? '—' : i.subdomain}\nPath: ${i.path.isEmpty ? '/' : i.path}',
-              style: const TextStyle(color: muted, height: 1.6),
-            ),
-            if (i.isIp)
-              const Text(
-                'Địa chỉ IP; không có danh tính thương hiệu được xác minh.',
-                style: TextStyle(color: warning, height: 1.5),
-              ),
-            if (i.features['idna_flag'] == 1)
-              const Text(
-                'IDNA/Punycode hiện diện. Đây là tín hiệu định dạng, không phải kết luận độc hại.',
-                style: TextStyle(color: warning, height: 1.5),
-              ),
-            const Divider(color: line, height: 32),
-            const Text(
-              'BRAND DETECTOR · QUY TẮC',
-              style: TextStyle(color: teal, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '${i.catalogVersion} · ${i.referenceBrands} thương hiệu',
-              style: const TextStyle(color: muted, height: 1.5),
-            ),
-            if (i.catalogStatus == 'expanded')
-              const Text(
-                'Danh mục cho người dùng Việt Nam',
-                style: TextStyle(color: muted, height: 1.5),
-              ),
-            if (i.catalogStatus == 'fallback_v1')
-              const Text(
-                'Danh mục mở rộng chưa khả dụng. Đang dùng reference gốc.',
-                style: TextStyle(color: warning, height: 1.5),
-              ),
-            const SizedBox(height: 8),
-            if (i.officialBrands.isEmpty)
-              const Text(
-                'Không khớp domain chính thức trong danh mục.',
-                style: TextStyle(color: muted, height: 1.5),
-              )
-            else if (i.officialDetails.isEmpty)
-              Text('Khớp domain tham chiếu: ${i.officialBrands.join(', ')}')
-            else
-              for (final brand in i.officialDetails)
-                Text(
-                  'Khớp domain chính thức · ${brand['brand_name']} (${(brand['official_domains'] as List).join(', ')})',
-                  style: const TextStyle(color: ink, height: 1.5),
-                ),
-            if (i.matches.isEmpty && i.officialBrands.isEmpty)
-              const Text(
-                'Chưa nhận diện được tín hiệu thương hiệu.',
-                style: TextStyle(color: muted, height: 1.5),
-              ),
-            for (final m in i.matches)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Text(
-                  '${m['zone'] == 'query' && m['rule'] == 'brand_in_path' ? 'Thương hiệu trong query' : ruleNames[m['rule']] ?? m['rule']} · ${m['brand_name'] == '' ? m['key'] : m['brand_name']}\nChuỗi đối chiếu: ${m['text']}${m['distance'] == null ? '' : '\nKhoảng cách chỉnh sửa: ${m['distance']}'}${m['rule'] == 'brand_domain_mismatch' && (m['official_domains'] as List?)?.isNotEmpty == true ? '\nDomain tham chiếu: ${(m['official_domains'] as List).join(', ')}' : ''}',
-                  style: const TextStyle(color: ink, height: 1.5),
-                ),
-              ),
-            const SizedBox(height: 16),
-            const Text(
-              'Các tín hiệu quy tắc không phải dự đoán hay giải thích nội tại ML. Tên xuất hiện trong path hoặc query có thể không liên quan đến chủ domain.',
-              style: TextStyle(color: warning, fontSize: 12, height: 1.6),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'SHA-256 danh mục · ${i.referenceSha}',
-              style: const TextStyle(color: muted, fontSize: 11, height: 1.5),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _result(Prediction p) {
-    final flagged = p.label == 'phishing';
-    final color = flagged ? danger : teal;
-    final probability = p.scoreKind == 'probability';
-    return Semantics(
-      liveRegion: true,
-      child: Container(
-        key: const Key('prediction-result'),
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: flagged ? dangerSurface : benignSurface,
-          border: Border.all(color: color.withValues(alpha: .5)),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
+  Widget _result(Prediction prediction, GuardPalette palette) {
+    final flagged = prediction.label == 'phishing';
+    final color = flagged ? palette.danger : palette.signal;
+    return WorkspaceCard(
+      key: const Key('prediction-result'),
+      background: flagged ? palette.dangerSurface : palette.signalSurface,
+      border: color.withValues(alpha: .5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: .12),
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: Icon(
-                    flagged
-                        ? Icons.warning_amber_rounded
-                        : Icons.manage_search_rounded,
-                    color: color,
-                    size: 22,
-                  ),
+                Icon(
+                  flagged
+                      ? Icons.warning_amber_rounded
+                      : Icons.manage_search_rounded,
+                  color: color,
+                  size: 26,
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      flagged
-                          ? 'Có dấu hiệu phishing'
-                          : 'Chưa phát hiện dấu hiệu phishing',
-                      style: TextStyle(
-                        color: color,
-                        fontSize: 19,
-                        fontWeight: FontWeight.w700,
-                        height: 1.25,
-                      ),
+                  child: SectionTitle(
+                    verdictTitle(prediction),
+                    style: TextStyle(
+                      color: color,
+                      fontSize: 21,
+                      fontWeight: FontWeight.w700,
+                      height: 1.25,
                     ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 10),
-            Text(
-              'Nhãn mô hình: ${p.label}',
-              style: const TextStyle(fontSize: 13, color: muted),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              flagged
-                  ? 'Cân nhắc dừng truy cập và xác minh nguồn gửi đường dẫn.'
-                  : 'Nhãn benign không bảo đảm website an toàn. Vẫn cần kiểm tra nguồn và nội dung.',
-              style: const TextStyle(fontSize: 14, height: 1.5, color: ink),
-            ),
-            const Divider(color: line, height: 26),
-            Text(
-              probability ? 'Điểm phishing' : 'Biên quyết định',
-              style: const TextStyle(color: muted, fontSize: 13),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              probability
-                  ? p.threshold != null
-                        ? p.score.toStringAsFixed(6)
-                        : '${(p.score * 100).toStringAsFixed(2)}%'
-                  : p.score.toStringAsFixed(4),
-              key: const Key('score-value'),
-              style: TextStyle(
-                color: color,
-                fontSize: 30,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -.7,
+          ),
+          const SizedBox(height: 9),
+          Text(flagged ? phishingAction : benignReminder),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 5,
+            children: [
+              OutlinedButton.icon(
+                key: const Key('copy-report'),
+                onPressed: _copyReport,
+                icon: Icon(
+                  _copied ? Icons.check_rounded : Icons.copy_rounded,
+                  size: 19,
+                ),
+                label: Text(
+                  _copied ? 'Đã sao chép báo cáo' : 'Sao chép báo cáo',
+                ),
               ),
-            ),
-            Text(
-              probability
-                  ? p.threshold != null
-                        ? 'Meta-LR score · chưa hiệu chuẩn nguy cơ thực tế'
-                        : 'predict_proba · chưa hiệu chuẩn nguy cơ thực tế'
-                  : 'Decision margin · không phải xác suất',
-              style: const TextStyle(color: muted, fontSize: 12, height: 1.5),
-            ),
-            if (p.threshold != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                'Quy tắc backend: score ≥ ${p.threshold}',
-                style: const TextStyle(color: muted, fontSize: 12, height: 1.5),
+              TextButton.icon(
+                key: const Key('tech-details'),
+                onPressed: () =>
+                    setState(() => _showTechnical = !_showTechnical),
+                icon: Icon(
+                  _showTechnical ? Icons.expand_less : Icons.expand_more,
+                  size: 19,
+                ),
+                label: Text(
+                  _showTechnical ? 'Ẩn chi tiết kỹ thuật' : 'Chi tiết kỹ thuật',
+                ),
               ),
             ],
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                const Text(
-                  'Mô hình',
-                  style: TextStyle(color: muted, fontSize: 12),
-                ),
-                Text(
-                  p.model,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: ink,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-            if (p.protocol == 'week5_e1_audit') ...[
-              const SizedBox(height: 6),
-              const Text(
-                'E1 lexical · mô hình đối chiếu',
-                style: TextStyle(fontSize: 12, color: muted),
-              ),
-            ],
+          ),
+          if (_copyMessage case final message?)
+            _inlineMessage(message, palette.danger),
+          if (_showTechnical) ...[
+            const Divider(height: 23),
+            _technical(prediction, palette),
           ],
-        ),
+        ],
       ),
     );
   }
 
-  Widget _error(ApiFailure failure) => Semantics(
-    liveRegion: true,
-    child: Container(
-      key: const Key('prediction-error'),
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: dangerSurface,
-        border: Border.all(color: danger.withValues(alpha: .5)),
-        borderRadius: BorderRadius.circular(14),
+  Widget _technical(Prediction p, GuardPalette palette) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text('Nhãn mô hình: ${p.label}'),
+      const SizedBox(height: 8),
+      Text(
+        p.scoreKind == 'probability' ? 'Điểm phishing' : 'Biên quyết định',
+        style: TextStyle(color: palette.muted),
       ),
+      Text(
+        scoreValue(p),
+        key: const Key('score-value'),
+        style: TextStyle(
+          fontSize: 27,
+          fontWeight: FontWeight.w700,
+          color: palette.ink,
+        ),
+      ),
+      if (p.scoreKind == 'probability')
+        const Text(
+          'Điểm mô hình chưa được hiệu chuẩn thành xác suất lừa đảo ngoài thực tế.',
+        )
+      else
+        const Text('Decision margin · không phải xác suất'),
+      if (p.threshold != null) Text('Quy tắc backend: score ≥ ${p.threshold}'),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 9,
+        children: [
+          Text('Mô hình', style: TextStyle(color: palette.muted)),
+          Text(p.model, style: const TextStyle(fontWeight: FontWeight.w700)),
+        ],
+      ),
+      if (p.protocol == 'week5_e1_audit')
+        const Text('E1 lexical · mô hình đối chiếu'),
+      TextButton.icon(
+        onPressed: () => _help(HelpTopic.model),
+        icon: const Icon(Icons.help_outline, size: 19),
+        label: const Text('Hiểu điểm và ngưỡng'),
+      ),
+    ],
+  );
+
+  Widget _error(ApiFailure failure, GuardPalette palette) => Semantics(
+    liveRegion: true,
+    child: WorkspaceCard(
+      key: const Key('prediction-error'),
+      background: palette.dangerSurface,
+      border: palette.danger.withValues(alpha: .5),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.error_outline_rounded, color: danger, size: 22),
-              SizedBox(width: 10),
+              Icon(Icons.error_outline, color: palette.danger, size: 24),
+              const SizedBox(width: 8),
               Expanded(
-                child: Text(
+                child: SectionTitle(
                   'Chưa thể kiểm tra đường dẫn',
                   style: TextStyle(
+                    color: palette.danger,
+                    fontSize: 19,
                     fontWeight: FontWeight.w700,
-                    color: danger,
-                    fontSize: 18,
                   ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 8),
-          Text(
-            failure.message,
-            style: const TextStyle(color: ink, fontSize: 14, height: 1.5),
-          ),
-          const SizedBox(height: 10),
+          Text(failure.message),
+          const SizedBox(height: 6),
           if (_inputFailure(failure))
             TextButton.icon(
               key: const Key('edit-url-button'),
               onPressed: _editUrl,
-              icon: const Icon(Icons.edit_outlined, size: 17),
+              icon: const Icon(Icons.edit_outlined, size: 19),
               label: const Text('Chỉnh URL'),
             )
           else
             TextButton.icon(
               key: const Key('retry-button'),
               onPressed: _submit,
-              icon: const Icon(Icons.refresh_rounded, size: 17),
+              icon: const Icon(Icons.refresh_rounded, size: 19),
               label: const Text('Thử lại'),
             ),
         ],
       ),
     ),
   );
-}
 
-class _TrustNote extends StatelessWidget {
-  const _TrustNote({required this.icon, required this.label});
-  final IconData icon;
-  final String label;
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Padding(
-        padding: const EdgeInsets.only(top: 2),
-        child: Icon(icon, size: 16, color: teal),
-      ),
-      const SizedBox(width: 8),
-      Flexible(
-        child: Text(
-          label,
-          style: const TextStyle(color: muted, fontSize: 13, height: 1.45),
+  Widget _tools(GuardPalette palette) => WorkspaceCard(
+    padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 600 ? 14 : 22),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionTitle('Phân tích bổ sung'),
+        const SizedBox(height: 5),
+        Text(
+          'Đọc cấu trúc liên kết, đối chiếu thương hiệu hoặc tra cứu các ca lịch sử.',
+          style: TextStyle(color: palette.muted),
         ),
+        const SizedBox(height: 11),
+        Wrap(
+          spacing: 10,
+          runSpacing: 7,
+          children: [
+            OutlinedButton.icon(
+              key: const Key('inspect-button'),
+              onPressed: _inspecting ? null : _inspect,
+              icon: const Icon(Icons.account_tree_outlined, size: 19),
+              label: Text(
+                _inspecting
+                    ? 'Đang đọc cấu trúc URL…'
+                    : 'Brand Detector & URL X-Ray',
+              ),
+            ),
+            OutlinedButton.icon(
+              key: const Key('similar-button'),
+              onPressed: _similarRequestRevision != null ? null : _findSimilar,
+              icon: const Icon(Icons.manage_search_rounded, size: 20),
+              label: Text(
+                _similarRequestRevision != null
+                    ? 'Đang tra cứu…'
+                    : 'Tìm ca phishing tương tự',
+              ),
+            ),
+          ],
+        ),
+        if (_inspection != null || _inspectionFailure != null)
+          Padding(
+            key: _inspectionFeedback,
+            padding: const EdgeInsets.only(top: 14),
+            child: _panel(
+              key: const Key('inspection-result'),
+              title: 'Cấu trúc URL và thương hiệu',
+              isOpen: _showInspection,
+              toggle: () => setState(() => _showInspection = !_showInspection),
+              failure: _inspectionFailure,
+              retry: _inspect,
+              body: _inspection == null
+                  ? null
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        UrlXray(inspection: _inspection!, input: _inputText),
+                        const Divider(height: 32),
+                        BrandFindings(inspection: _inspection!),
+                        _detailHelp(
+                          HelpTopic.links,
+                          'Hiểu URL X-Ray và thương hiệu',
+                        ),
+                      ],
+                    ),
+            ),
+          ),
+        if (_similarRequestRevision != null ||
+            _similarCases != null ||
+            _similarFailure != null)
+          Padding(
+            key: _similarFeedback,
+            padding: const EdgeInsets.only(top: 14),
+            child: _panel(
+              key: const Key('similar-result'),
+              title: 'Ca phishing tương tự',
+              isOpen: _showSimilar,
+              toggle: () => setState(() => _showSimilar = !_showSimilar),
+              failure: _similarFailure,
+              retry: _findSimilar,
+              retryKey: const Key('similar-retry'),
+              loading: _similarRequestRevision != null,
+              body: _similarCases == null
+                  ? null
+                  : _similarView(_similarCases!, palette),
+            ),
+          ),
+      ],
+    ),
+  );
+
+  Widget _panel({
+    required Key key,
+    required String title,
+    required bool isOpen,
+    required VoidCallback toggle,
+    required ApiFailure? failure,
+    required VoidCallback retry,
+    required Widget? body,
+    Key? retryKey,
+    bool loading = false,
+  }) {
+    final palette = GuardPalette.of(context);
+    return WorkspaceCard(
+      key: key,
+      padding: const EdgeInsets.all(12),
+      background: palette.canvas,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(child: SectionTitle(title, level: 3)),
+              IconButton(
+                tooltip: isOpen ? 'Thu gọn $title' : 'Mở $title',
+                onPressed: toggle,
+                icon: Icon(isOpen ? Icons.expand_less : Icons.expand_more),
+              ),
+            ],
+          ),
+          WorkspaceTransition(
+            child: isOpen
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Divider(height: 16),
+                      if (loading)
+                        Semantics(
+                          liveRegion: true,
+                          child: const Text('Đang tra cứu ca lịch sử…'),
+                        )
+                      else if (failure != null) ...[
+                        _inlineMessage(failure.message, palette.danger),
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: TextButton(
+                            key: retryKey,
+                            onPressed: retry,
+                            child: Text(
+                              retryKey != null
+                                  ? 'Thử lại tra cứu'
+                                  : 'Thử phân tích lại',
+                            ),
+                          ),
+                        ),
+                      ] else
+                        ?body,
+                    ],
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ],
       ),
+    );
+  }
+
+  Widget _detailHelp(HelpTopic topic, String label) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: TextButton.icon(
+      onPressed: () => _help(topic),
+      icon: const Icon(Icons.help_outline, size: 19),
+      label: Text(label),
+    ),
+  );
+
+  Widget _similarView(List<SimilarCase> cases, GuardPalette palette) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (cases.isEmpty) ...[
+        const WorkspaceNotice(
+          'Chưa tìm thấy ca lịch sử đủ tương tự. Hãy xem kết quả Teacher và xác minh nguồn gửi.',
+        ),
+      ] else ...[
+        Text(
+          'Độ gần giữa chuỗi URL và ca lịch sử. Nhãn của URL đang kiểm tra đến từ Teacher.',
+          style: TextStyle(color: palette.muted),
+        ),
+        for (final item in cases) ...[
+          const Divider(height: 22),
+          Text.rich(
+            TextSpan(
+              children: [
+                for (final segment in item.segments)
+                  TextSpan(
+                    text: segment.text,
+                    style: segment.highlighted
+                        ? TextStyle(
+                            color: palette.signal,
+                            backgroundColor: palette.signalSurface,
+                            fontWeight: FontWeight.w700,
+                          )
+                        : null,
+                  ),
+              ],
+            ),
+            key: ValueKey('historical-${item.id}'),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            'Nguồn: ${item.source} · Cosine: ${item.similarity}',
+            style: TextStyle(color: palette.muted),
+          ),
+        ],
+      ],
+      _detailHelp(HelpTopic.history, 'Hiểu điểm cosine'),
     ],
+  );
+
+  Widget _privacy(GuardPalette palette) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 4),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(Icons.lock_outline, color: palette.muted, size: 17),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            'Ảnh được đọc trong trình duyệt. Máy chủ chỉ nhận URL khi bạn yêu cầu phân tích. Hãy tránh gửi liên kết có mật khẩu hoặc mã riêng tư.',
+            style: TextStyle(fontSize: 13, color: palette.muted),
+          ),
+        ),
+      ],
+    ),
   );
 }

@@ -14,6 +14,7 @@ dependencies:
     sdk: flutter
   http: ^1.6.0
   image: ^4.13.1
+  web: ^1.1.2
   zxing2: ^0.2.4
 
 dev_dependencies:
@@ -24,11 +25,19 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/images/scan-shield.webp
+    - assets/examples/printed_url.png
+    - assets/fonts/BeVietnamPro-OFL.txt
+    - assets/fonts/Roboto_LICENSE.txt
+    - test/fixtures/qr_url.png
+    - test/fixtures/message_image_compare.png
 
   fonts:
     - family: GuardRoboto
       fonts:
         - asset: assets/fonts/Roboto-Regular.ttf
         - asset: assets/fonts/Roboto-Bold.ttf
+          weight: 700
+    - family: BeVietnamPro
+      fonts:
+        - asset: assets/fonts/BeVietnamPro-Bold.ttf
           weight: 700

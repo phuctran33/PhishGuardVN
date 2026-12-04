@@ -12,6 +12,7 @@ const python = process.env.PGVN_PYTHON || 'python3.11';
 const api = process.env.PGVN_API_URL || 'http://127.0.0.1:18380';
 const web = process.env.PGVN_WEB_URL || 'http://127.0.0.1:3308';
 const deployed = Boolean(process.env.PGVN_WEB_URL && process.env.PGVN_API_URL);
+const stagedFiles = process.env.PGVN_STAGED_FILES && path.resolve(process.env.PGVN_STAGED_FILES);
 const good = 'https://www.vietcombank.com.vn/';
 const demoBrand = 'https://napas.com.vn/';
 const flagged = 'https://vietcombank-verify.example.net/login/secure?mode=demo';
@@ -89,6 +90,17 @@ async function snapshot(page, basename) {
 async function restrict(context) {
   await context.route('**/*', async route => {
     const url = new URL(route.request().url());
+    if (url.origin === web && stagedFiles) {
+      const relative = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname.slice(1));
+      const asset = path.resolve(stagedFiles, relative);
+      assert.ok(asset.startsWith(stagedFiles + path.sep));
+      // Only files retrieved byte-for-byte from the protected stage are served
+      // at the existing production origin. Render and its CORS stay live.
+      assert.ok(fs.existsSync(asset), 'Missing staged asset ' + relative);
+      return route.fulfill({ path: asset,
+        ...(asset.endsWith('.gz') ? { contentType: 'application/gzip' } : {}),
+      });
+    }
     if (!['http:', 'https:'].includes(url.protocol) || [api, web].includes(url.origin)) {
       return route.continue();
     }
@@ -160,6 +172,13 @@ async function scrollToControl(page, control) {
   }
 }
 
+
+async function clickControl(page, name) {
+  const control = typeof name === 'string' ? button(page, name) : name;
+  await scrollToControl(page, control);
+  await control.click();
+}
+
 async function touchLandscape(browser) {
   const context = await browser.newContext({
     viewport: { width: 844, height: 390 },
@@ -180,7 +199,7 @@ async function touchLandscape(browser) {
     await enterUrl(page, good);
     await scrollToControl(page, button(page, 'Kiểm tra URL'));
     await button(page, 'Kiểm tra URL').tap();
-    await visible(page, 'Nhãn mô hình: benign');
+    await visible(page, 'Chưa phát hiện dấu hiệu phishing');
     const layout = await page.evaluate(() => [window.innerWidth, document.documentElement.scrollWidth]);
     assert.deepEqual(layout, [844, 844]);
     assert.deepEqual(desktopArtRequests, []);
@@ -222,12 +241,12 @@ async function captureSmoke(browser) {
     await visible(page, demoBrand);
     await page.getByRole('dialog').waitFor({ state: 'detached' });
     assert.deepEqual(writes, []);
-    await button(page, 'Kiểm tra URL').click();
-    await visible(page, 'Nhãn mô hình: benign');
+    await clickControl(page, 'Kiểm tra URL');
+    await visible(page, 'Chưa phát hiện dấu hiệu phishing');
     assert.deepEqual(writes, [{ path: '/predict', body: { url: demoBrand } }]);
     record('Web message highlights candidate links and submits only the selected URL');
 
-    await button(page, 'Đối chiếu ảnh & QR').click();
+    await clickControl(page, 'Đối chiếu ảnh & QR');
     const drop = page.getByText('Chọn hoặc thả ảnh chụp', { exact: true });
     const box = await drop.boundingBox();
     assert.ok(box);
@@ -271,9 +290,9 @@ async function captureSmoke(browser) {
     await page.getByRole('dialog').waitFor({ state: 'detached' });
     assert.equal(writes.length, 1);
     const expected = await post('/predict', qrUrl);
-    await button(page, 'Kiểm tra URL').click();
-    await visible(page, 'Nhãn mô hình: ' + expected.body.label);
-    await button(page, 'Brand Detector & URL X-Ray').click();
+    await clickControl(page, 'Kiểm tra URL');
+    await visible(page, expected.body.label === 'phishing' ? 'Có dấu hiệu phishing' : 'Chưa phát hiện dấu hiệu phishing');
+    await clickControl(page, 'Brand Detector & URL X-Ray');
     await visible(page, 'Domain đăng ký thực tế: example.com');
     assert.deepEqual(writes.slice(1), [
       { path: '/predict', body: { url: qrUrl } },
@@ -285,7 +304,7 @@ async function captureSmoke(browser) {
     await page.reload();
     await visible(page, 'API sẵn sàng');
     await scrollToControl(page, button(page, 'Đối chiếu ảnh & QR'));
-    await button(page, 'Đối chiếu ảnh & QR').click();
+    await clickControl(page, 'Đối chiếu ảnh & QR');
     const chooser = page.waitForEvent('filechooser');
     await button(page, 'Chọn ảnh').click();
     await (await chooser).setFiles(fixture);
@@ -298,6 +317,328 @@ async function captureSmoke(browser) {
     assert.deepEqual(errors, []);
     record('Web image comparison works with the file picker at 375px', { width: 375 });
   } finally {
+    await context.close();
+  }
+}
+
+function pageHeading(page, name) {
+  return page.getByRole('heading', { name, exact: true }).first();
+}
+
+async function scrollToTop(page) {
+  const { width, height } = page.viewportSize();
+  await page.mouse.move(width / 2, height / 2);
+  await page.mouse.wheel(0, -6000);
+  await page.waitForTimeout(300);
+}
+
+async function setTheme(page, label) {
+  await scrollToTop(page);
+  await clickControl(page, page.getByRole('button', { name: /Đổi giao diện|Giao diện/ }).first());
+  await clickControl(page, page.getByRole('menuitemcheckbox', { name: label, exact: true }));
+  await page.waitForTimeout(250);
+}
+
+async function sample(page, label) {
+  await clickControl(page, 'Thử ca mẫu');
+  await clickControl(page, page.getByRole('button', {
+    name: new RegExp('^' + label),
+  }).first());
+}
+
+async function dragFiles(context, page, paths, position) {
+  const input = await context.newCDPSession(page);
+  const data = { items: [], files: paths, dragOperationsMask: 1 };
+  try {
+    for (const type of ['dragEnter', 'dragOver', 'drop']) {
+      await input.send('Input.dispatchDragEvent', { type, ...position, data });
+    }
+  } finally {
+    await input.detach();
+  }
+}
+
+async function uxSmoke(browser) {
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 960 }, colorScheme: 'light',
+  });
+  await restrict(context);
+  // Keep clipboard tests inside the disposable browser context.
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async value => {
+          if (window.qaCopyDenied) throw new DOMException('Denied for QA', 'NotAllowedError');
+          window.qaClipboardText = value;
+        },
+        readText: async () => window.qaClipboardText ?? '',
+      },
+    });
+  });
+  const page = await context.newPage();
+  const errors = [];
+  const writes = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).origin === api) {
+      writes.push({ path: new URL(request.url()).pathname, value: request.postDataJSON() });
+    }
+  });
+  try {
+    await page.goto(web);
+    await visible(page, 'API sẵn sàng');
+    await snapshot(page, 'desktop-light');
+
+    await page.keyboard.press('/');
+    await page.locator('input:focus, textarea:focus').first().waitFor();
+    await page.keyboard.insertText('example.com');
+    await page.keyboard.press('/');
+    assert.equal(await page.locator('input:focus').inputValue(), 'example.com/');
+    await page.keyboard.press('Tab');
+    await visible(page, 'Quét đường dẫn');
+    await clickControl(page, 'Trợ giúp');
+    await visible(page, 'Teacher stacking v2');
+    await visible(page, 'Cosine similarity');
+    await snapshot(page, 'glossary');
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    assert.deepEqual(writes, []);
+    record('Slash focuses URL; native typing, Tab and Escape remain available');
+
+    await clickControl(page, 'Thử ca mẫu');
+    await visible(page, 'Ca mẫu điền dữ liệu hoặc mở công cụ.');
+    await snapshot(page, 'quick-examples');
+    await clickControl(page, page.getByRole('button', { name: /^URL thông thường/ }));
+    await visible(page, 'https://example.com');
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    assert.deepEqual(writes, []);
+
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    await page.route(api + '/predict', async route => {
+      if (route.request().method() === 'POST') await gate;
+      return route.continue().catch(error => {
+        if (!String(error).includes('Target page, context or browser has been closed')) throw error;
+      });
+    });
+    try {
+      await clickControl(page, 'Kiểm tra URL');
+      await visible(page, 'Yêu cầu đã gửi tới Teacher');
+      await snapshot(page, 'loading');
+      await setTheme(page, 'Tối');
+      await visible(page, 'https://example.com');
+      await visible(page, 'Yêu cầu đã gửi tới Teacher');
+      assert.equal(writes.filter(write => write.path === '/predict').length, 1);
+    } finally {
+      release();
+    }
+    await visible(page, 'Chưa phát hiện dấu hiệu phishing');
+    await page.unroute(api + '/predict');
+    assert.equal(writes.filter(write => write.path === '/predict').length, 1);
+    await snapshot(page, 'result-benign-dark');
+    await setTheme(page, 'Sáng');
+    await snapshot(page, 'result-benign');
+    record('Demo prefill requires confirmation; one actual Teacher request survives a theme change');
+
+    const privateUrl = 'https://demo-user:demo-pass@sub.example.com:443/private-path?token=demo-token#demo-fragment';
+    await enterUrl(page, privateUrl);
+    await clickControl(page, 'Kiểm tra URL');
+    await visible(page, /Chưa phát hiện dấu hiệu phishing|Có dấu hiệu phishing/);
+    await clickControl(page, 'Brand Detector & URL X-Ray');
+    await visible(page, 'Domain đăng ký thực tế: example.com');
+    const query = page.getByRole('button', { name: /^Query · Có · đã ẩn/ });
+    await clickControl(page, query);
+    await visible(page, 'Dữ liệu sau dấu ?');
+    await visible(page, /Port · 443/);
+    await visible(page, /Fragment · Có · đã ẩn/);
+    await visible(page, /Thông tin đăng nhập · Đã ẩn/);
+    assert.equal(await page.getByRole('link').count(), 0);
+    await snapshot(page, 'interactive-xray');
+    await clickControl(page, 'Thu gọn Cấu trúc URL và thương hiệu');
+    await visible(page, 'Dữ liệu sau dấu ?', false);
+    await clickControl(page, 'Mở Cấu trúc URL và thương hiệu');
+    await visible(page, 'Domain đăng ký thực tế: example.com');
+
+    await Promise.all([
+      page.waitForResponse(response => response.url() === api + '/similar-cases' && response.status() === 200),
+      clickControl(page, 'Tìm ca phishing tương tự'),
+    ]);
+    await visible(page, 'Hiểu điểm cosine');
+    await page.evaluate(() => { window.qaCopyDenied = true; });
+    await clickControl(page, 'Sao chép báo cáo');
+    await visible(page, 'Không thể sao chép.');
+    assert.equal(await page.evaluate(() => window.qaClipboardText), undefined);
+    await page.evaluate(() => { window.qaCopyDenied = false; });
+    await clickControl(page, 'Sao chép báo cáo');
+    await visible(page, 'Đã sao chép báo cáo.');
+    const report = await page.evaluate(() => window.qaClipboardText);
+    for (const fragment of ['sub[.]example[.]com', 'teacher-stacking-v2',
+      String(release.threshold), 'URL X-Ray', 'Brand Detector', 'Similar Cases']) {
+      assert.ok(report.includes(fragment), fragment);
+    }
+    assert.doesNotMatch(report, /demo-(?:user|pass|token|fragment)|private-path|https?:\/\//);
+    await snapshot(page, 'copy-report');
+    record('Interactive X-Ray masks optional URL fields; clipboard handles errors and copies completed analyses only');
+
+    await scrollToTop(page);
+    await clickControl(page, 'Lịch sử');
+    await visible(page, 'sub[.]example[.]com');
+    await visible(page, 'example[.]com');
+    await clickControl(page, page.getByRole('button', { name: 'Xem tóm tắt' }).first());
+    await visible(page, release.model_version);
+    await snapshot(page, 'session-history');
+    await clickControl(page, page.getByRole('button', { name: 'Xóa kết quả này' }).first());
+    await visible(page, 'sub[.]example[.]com', false);
+    await clickControl(page, 'Xóa toàn bộ');
+    await visible(page, 'Chưa có kết quả trong phiên này.');
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    await enterUrl(page, 'https://example.com');
+    await clickControl(page, 'Kiểm tra URL');
+    await visible(page, 'Chưa phát hiện dấu hiệu phishing');
+    await page.reload();
+    await visible(page, 'API sẵn sàng');
+    await clickControl(page, 'Lịch sử');
+    await visible(page, 'Chưa có kết quả trong phiên này.');
+    assert.deepEqual(await page.evaluate(() => Object.keys(localStorage)), ['phishguard.theme']);
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    record('Session history supports review, individual deletion, clearing and expiration on reload');
+
+    const writesBeforeSamples = writes.length;
+    await sample(page, 'Ảnh QR mẫu');
+    await visible(page, 'URL đọc từ QR — chưa gửi phân tích');
+    await snapshot(page, 'qr-demo');
+    await clickControl(page, 'Hủy');
+    await sample(page, 'Tin nhắn mẫu');
+    await visible(page, 'Địa chỉ tìm được (2)');
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+
+    const started = Date.now();
+    await sample(page, 'Ảnh có chữ');
+    await visible(page, 'Chữ tìm được');
+    assert.ok(await page.getByRole('button', { name: 'Dùng URL trong ảnh' }).count());
+    await snapshot(page, 'ocr-demo');
+    const ocrMs = Date.now() - started;
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    await sample(page, 'URL trong chữ và QR khác nhau');
+    await visible(page, 'Hai địa chỉ máy chủ khác nhau');
+    await snapshot(page, 'compare-demo');
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    assert.equal(writes.length, writesBeforeSamples);
+    record('Quick QR, SMS and both OCR examples decode real fixtures before any report request', { first_ocr_scenario_ms: ocrMs });
+
+    for (const [label, verdict] of [['Subdomain dễ đọc nhầm', 'example.com'], ['Tên miền Unicode', 'xn--bcher-kva.de']]) {
+      await sample(page, label);
+      await clickControl(page, 'Brand Detector & URL X-Ray');
+      await visible(page, 'Domain đăng ký thực tế: ' + verdict);
+    }
+    await sample(page, 'Có thể tìm ca tương tự');
+    await clickControl(page, 'Tìm ca phishing tương tự');
+    await visible(page, /Cosine: [0-9]/);
+    await sample(page, 'Minh họa kết quả tra cứu trống');
+    await clickControl(page, 'Tìm ca phishing tương tự');
+    await visible(page, 'Chưa tìm thấy ca lịch sử đủ tương tự.');
+    record('Instructor examples cover IDNA, misleading subdomain and both historical outcomes');
+
+    await scrollToTop(page);
+    const fixture = path.join(root, 'apps/web/test/fixtures/message_image_compare.png');
+    const field = page.getByRole('textbox', { name: /URL cần kiểm tra/ });
+    const box = await field.boundingBox();
+    assert.ok(box);
+    const target = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
+    const writesBeforeDrop = writes.length;
+    await dragFiles(context, page, [fixture], { x: 5, y: 10 });
+    assert.equal(page.url(), web + '/');
+    assert.equal(await page.getByRole('dialog').count(), 0);
+    await dragFiles(context, page, [fixture, path.join(root, 'apps/web/test/fixtures/qr_url.png')], target);
+    await visible(page, 'Hãy thả một ảnh PNG, JPEG hoặc WebP mỗi lần.');
+    await dragFiles(context, page, [fixture], target);
+    await visible(page, 'Hai địa chỉ máy chủ khác nhau');
+    await snapshot(page, 'main-drop');
+    assert.equal(writes.length, writesBeforeDrop);
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    record('Main drop zone opens local comparison; multiple files and out-of-zone drops keep the app in place');
+
+    await page.reload();
+    await visible(page, 'API sẵn sàng');
+    for (const theme of ['Sáng', 'Tối']) {
+      await page.setViewportSize({ width: 1440, height: 960 });
+      await setTheme(page, theme);
+      for (const width of [320, 360, 375, 390, 430, 768, 1024, 1280, 1440, 1920, 2560]) {
+        const height = width >= 1024 ? 960 : 820;
+        await page.setViewportSize({ width, height });
+        await inViewport(button(page, 'Kiểm tra URL'), height);
+        const action = await button(page, 'Kiểm tra URL').boundingBox();
+        assert.ok(action.height >= 44 && action.x >= 0 && action.x + action.width <= width);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+        if (width === 375 || width === 1440) await snapshot(page,
+          (width === 375 ? 'mobile-' : 'desktop-') + (theme === 'Tối' ? 'dark' : 'light'));
+      }
+    }
+    await setTheme(page, 'Theo hệ thống');
+    await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+    assert.equal(await page.evaluate(() => localStorage.getItem('phishguard.theme')), 'system');
+    await page.reload();
+    await visible(page, 'API sẵn sàng');
+    await snapshot(page, 'system-dark');
+    await page.setViewportSize({ width: 375, height: 820 });
+    await scrollToTop(page);
+    await enterUrl(page, demoBrand);
+    await clickControl(page, 'Kiểm tra URL');
+    await visible(page, 'Chưa phát hiện dấu hiệu phishing');
+    await clickControl(page, 'Chi tiết kỹ thuật');
+    await visible(page, String(release.threshold));
+    await snapshot(page, 'mobile-details-dark');
+    assert.deepEqual(errors, []);
+    record('Both themes fit 11 widths from 320 to 2560px; system and reduced motion remain usable');
+  } catch (error) {
+    await snapshot(page, 'qa-ux-failure').catch(() => {});
+    throw error;
+  } finally {
+    await context.close();
+  }
+}
+
+async function startupSmoke(browser) {
+  if (!deployed) return;
+  const context = await browser.newContext({ viewport: { width: 1440, height: 960 } });
+  await restrict(context);
+  const page = await context.newPage();
+  let healthProbes = 0;
+  let posts = 0;
+  let resumeProbe;
+  const cold = new Promise(resolve => { resumeProbe = resolve; });
+  await page.route(api + '/health', async route => {
+    if (++healthProbes === 1) {
+      return route.fulfill({ status: 503, headers: { 'Access-Control-Allow-Origin': web }, body: 'QA startup' });
+    }
+    await cold;
+    return route.continue().catch(() => {});
+  });
+  page.on('request', request => {
+    if (request.method() === 'POST' && request.url() === api + '/predict') posts++;
+  });
+  try {
+    await page.goto(web);
+    await visible(page, 'Đang chờ máy chủ khởi động');
+    await enterUrl(page, good);
+    await page.keyboard.press('Enter');
+    await visible(page, 'Đang chờ máy chủ khởi động');
+    assert.equal(posts, 0);
+    await snapshot(page, 'startup-fault-injection');
+    resumeProbe();
+    await visible(page, 'Chưa phát hiện dấu hiệu phishing');
+    assert.equal(posts, 1);
+    assert.ok(healthProbes >= 2);
+    record('Startup fault injection displays waiting and resumes with one real Teacher request');
+  } finally {
+    resumeProbe();
     await context.close();
   }
 }
@@ -333,7 +674,11 @@ async function webSmoke(backend) {
     }
   });
   try {
-    const hero = page.waitForResponse(r => r.url().endsWith('/scan-shield.webp') && r.ok());
+    if (process.env.PGVN_BROWSER_SUITE === 'ux') {
+      await uxSmoke(browser);
+      await startupSmoke(browser);
+      return backend;
+    }
     await page.goto(web);
     await button(page, 'Kiểm tra URL').waitFor();
     record('Initial Web interaction available', await page.evaluate(() => ({
@@ -342,7 +687,8 @@ async function webSmoke(backend) {
         .reduce((total, entry) => total + entry.transferSize, 0),
     })));
     await visible(page, 'API sẵn sàng');
-    await hero;
+    assert.ok(!await page.evaluate(() => performance.getEntriesByType('resource')
+      .some(entry => entry.name.endsWith('/scan-shield.webp'))));
     await snapshot(page, 'web-input');
     const initialAction = await button(page, 'Kiểm tra URL').boundingBox();
 
@@ -354,12 +700,12 @@ async function webSmoke(backend) {
     await visible(page, demoBrand);
     assert.deepEqual(submitted, []);
     await page.keyboard.press('Enter');
-    await visible(page, 'Nhãn mô hình: benign');
+    await visible(page, 'Chưa phát hiện dấu hiệu phishing');
     assert.deepEqual(submitted, [{ url: demoBrand }]);
     const actionAfterScan = await button(page, 'Kiểm tra URL').boundingBox();
     assert.ok(initialAction && actionAfterScan && Math.abs(initialAction.y - actionAfterScan.y) <= 1);
     await button(page, 'Xóa URL').click();
-    await visible(page, 'Nhãn mô hình: benign', false);
+    await visible(page, 'Chưa phát hiện dấu hiệu phishing', false);
     assert.equal(await page.locator('input:focus, textarea:focus').first().inputValue(), '');
     record('Web paste fills URL, Enter submits once and clear removes prior result', { clipboard: 'browser test stub' });
 
@@ -371,12 +717,14 @@ async function webSmoke(backend) {
 
     await enterUrl(page, demoBrand);
     await visible(page, 'Hãy dán trực tiếp vào ô URL.', false);
-    await button(page, 'Kiểm tra URL').click();
+    await clickControl(page, 'Kiểm tra URL');
     const prediction = await post('/predict', demoBrand);
-    await visible(page, 'Nhãn mô hình: benign');
+    await visible(page, 'Chưa phát hiện dấu hiệu phishing');
     assert.equal(prediction.body.threshold, release.threshold);
+    await clickControl(page, 'Chi tiết kỹ thuật');
+    await visible(page, 'Nhãn mô hình: benign');
     await visible(page, 'Quy tắc backend: score ≥ ' + release.threshold);
-    await button(page, 'Brand Detector & URL X-Ray').click();
+    await clickControl(page, 'Brand Detector & URL X-Ray');
     const inspection = await post('/inspect', demoBrand);
     assert.equal(inspection.body.catalog_status, 'expanded');
     assert.deepEqual(inspection.body.official_brand_ids, ['napas']);
@@ -389,7 +737,7 @@ async function webSmoke(backend) {
     await snapshot(page, 'web-brand-xray');
     record('Web real released Teacher + expanded Brand Detector and X-Ray');
 
-    await button(page, 'Tìm ca phishing tương tự').click();
+    await clickControl(page, 'Tìm ca phishing tương tự');
     await visible(page, 'Chưa tìm thấy ca lịch sử đủ tương tự.');
     assert.deepEqual(await post('/similar-cases', demoBrand), { status: 200, body: { status: 'empty', cases: [] } });
     record('Web real Similar Cases empty response displays no cases');
@@ -406,10 +754,10 @@ async function webSmoke(backend) {
       search.click(),
     ]);
     await visible(page, 'Tra cứu lịch sử chưa sẵn sàng. Vui lòng thử lại.');
-    await visible(page, 'Nhãn mô hình: benign');
-    await visible(page, 'BRAND DETECTOR · QUY TẮC');
+    await visible(page, 'Chưa phát hiện dấu hiệu phishing');
+    await visible(page, 'Brand Detector đối chiếu URL theo quy tắc danh mục.');
     await page.unroute(api + '/similar-cases');
-    await button(page, 'Thử lại tra cứu').click();
+    await clickControl(page, 'Thử lại tra cứu');
     await visible(page, 'Chưa tìm thấy ca lịch sử đủ tương tự.');
     record('Web Similar Cases 503 preserves Teacher and inspection; retry reaches real API', { fault_injection: true });
 
@@ -418,7 +766,7 @@ async function webSmoke(backend) {
     assert.equal(similar.status, 200);
     assert.equal(similar.body.status, 'ok');
     assert.ok(similar.body.cases.length > 0 && similar.body.cases.length <= 5);
-    await button(page, 'Tìm ca phishing tương tự').click();
+    await clickControl(page, 'Tìm ca phishing tương tự');
     for (const row of similar.body.cases) {
       await visible(page, row.display_url);
       await visible(page, 'Nguồn: ' + row.source);
@@ -431,9 +779,9 @@ async function webSmoke(backend) {
     });
 
     await enterUrl(page, flagged);
-    await visible(page, 'BRAND DETECTOR · QUY TẮC', false);
-    await button(page, 'Kiểm tra URL').click();
-    await visible(page, 'Nhãn mô hình: phishing');
+    await visible(page, 'Brand Detector đối chiếu URL theo quy tắc danh mục.', false);
+    await clickControl(page, 'Kiểm tra URL');
+    await visible(page, 'Có dấu hiệu phishing');
     await snapshot(page, 'web-phishing');
     record('Web valid phishing response with changed input');
 
@@ -444,7 +792,7 @@ async function webSmoke(backend) {
       ['qr_bad_scheme.png', 'QR không chứa URL web hợp lệ.'],
     ]) {
       const choose = page.waitForEvent('filechooser');
-      await button(page, 'Chọn ảnh QR').click();
+      await clickControl(page, 'Chọn ảnh QR');
       await (await choose).setFiles(path.join(root, 'apps/web/test/fixtures', file));
       await visible(page, text);
       await button(page, 'Chọn ảnh khác').waitFor();
@@ -453,14 +801,14 @@ async function webSmoke(backend) {
     const requests = [];
     page.on('request', req => { if (req.method() === 'POST' && req.url() === api + '/predict') requests.push(req); });
     const choose = page.waitForEvent('filechooser');
-    await button(page, 'Chọn ảnh QR').click();
+    await clickControl(page, 'Chọn ảnh QR');
     await (await choose).setFiles(path.join(root, 'apps/web/test/fixtures/qr_url.png'));
     await visible(page, 'URL đọc từ QR — chưa gửi phân tích');
     assert.equal(requests.length, 0);
     await snapshot(page, 'web-qr-preview');
     await Promise.all([
       page.waitForResponse(r => r.url() === api + '/predict' && r.status() === 200),
-      button(page, 'Xác nhận và phân tích').click(),
+      clickControl(page, 'Xác nhận và phân tích'),
     ]);
     assert.equal(requests.length, 1);
     record('Web QR file decodes locally and submits only after confirmation');
@@ -476,10 +824,13 @@ async function webSmoke(backend) {
       assert.ok(action && action.y >= 0 && action.height >= 44 && action.y + action.height <= height);
       if (width === 375) await snapshot(page, 'web-mobile-start');
       await enterUrl(page, demoBrand);
-      await button(page, 'Kiểm tra URL').click();
-      await visible(page, 'Nhãn mô hình: benign');
+      await clickControl(page, 'Kiểm tra URL');
+      await visible(page, 'Chưa phát hiện dấu hiệu phishing');
       const heading = page.getByRole('heading', { name: 'Chưa phát hiện dấu hiệu phishing' });
       await inViewport(heading, height);
+      await clickControl(page, 'Chi tiết kỹ thuật');
+      await visible(page, 'Nhãn mô hình: benign');
+      await scrollToControl(page, page.getByText(/Quy tắc backend: score ≥/).first());
       await inViewport(page.getByText(/Quy tắc backend: score ≥/).first(), height);
       const overflow = await page.evaluate(() =>
         document.documentElement.scrollWidth > window.innerWidth);
@@ -488,8 +839,8 @@ async function webSmoke(backend) {
       const inspect = button(page, 'Brand Detector & URL X-Ray');
       await scrollToControl(page, inspect);
       await inspect.click();
-      await visible(page, 'BRAND DETECTOR · QUY TẮC');
-      await visible(page, 'Nhãn mô hình: benign');
+      await visible(page, 'Brand Detector đối chiếu URL theo quy tắc danh mục.');
+      await visible(page, 'Chưa phát hiện dấu hiệu phishing');
       record('Web viewport ' + width + 'px responds without horizontal overflow');
     }
 
@@ -497,13 +848,13 @@ async function webSmoke(backend) {
     await page.waitForLoadState('networkidle');
     await page.reload();
     await visible(page, 'API sẵn sàng');
-    await button(page, 'Kiểm tra URL').click();
+    await clickControl(page, 'Kiểm tra URL');
     await visible(page, 'Vui lòng nhập một URL.');
     await page.waitForLoadState('networkidle');
     await page.reload();
     await visible(page, 'API sẵn sàng');
     await enterUrl(page, 'https://example.com:bad/path');
-    await button(page, 'Kiểm tra URL').click();
+    await clickControl(page, 'Kiểm tra URL');
     await visible(page, /URL không hợp lệ/);
     await button(page, 'Chỉnh URL').click();
     assert.equal(await page.locator('input:focus, textarea:focus').first().inputValue({ timeout: 3500 }), 'https://example.com:bad/path');
@@ -514,33 +865,37 @@ async function webSmoke(backend) {
       return route.fulfill({ response: await route.fetch(), body: 'test-only invalid JSON' });
     });
     await enterUrl(page, good);
-    await button(page, 'Kiểm tra URL').click();
+    await clickControl(page, 'Kiểm tra URL');
     await visible(page, 'Phản hồi máy chủ chưa đúng API contract.');
     await page.unroute(api + '/predict');
     record('Web malformed response (HTTP fault injection)');
 
     if (backend) {
       await stop(backend);
-      await button(page, 'Thử lại').click();
+      await clickControl(page, 'Thử lại');
       await visible(page, 'Không kết nối được máy chủ. Kiểm tra kết nối rồi thử lại.');
       await snapshot(page, 'web-offline');
       backend = await startBackend(false);
-      await button(page, 'Thử lại').click();
+      await clickControl(page, 'Thử lại');
       await visible(page, 'Máy chủ chưa sẵn sàng để phân tích. Vui lòng thử lại sau.');
-      await button(page, 'Brand Detector & URL X-Ray').click();
-      await visible(page, 'BRAND DETECTOR · QUY TẮC');
+      await clickControl(page, 'Brand Detector & URL X-Ray');
+      await visible(page, 'Brand Detector đối chiếu URL theo quy tắc danh mục.');
       record('Web degraded Teacher 503 with inspection available');
       await stop(backend);
       backend = await startBackend();
     }
-    await button(page, 'Thử lại').click();
-    await visible(page, 'Nhãn mô hình: benign');
+    await clickControl(page, 'Thử lại');
+    await visible(page, 'Chưa phát hiện dấu hiệu phishing');
     record(backend ? 'Web real shutdown, restart and retry in the same tab' : 'Public Web recovers after retry');
     assert.deepEqual(errors, []);
     assert.deepEqual(assetFailures, []);
     record('Web release without JavaScript errors or failed static resources');
     await touchLandscape(browser);
     await captureSmoke(browser);
+    if (process.env.PGVN_BROWSER_SUITE !== 'legacy') {
+      await uxSmoke(browser);
+      await startupSmoke(browser);
+    }
     return backend;
   } finally {
     await browser.close();
@@ -705,7 +1060,8 @@ async function main() {
   const report = {
     revision: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
     browser: version,
-    execution: deployed ? 'Headless Chromium with public Web and API' :
+    execution: stagedFiles ? 'Headless Chromium with verified staged Web bytes and public API' :
+      deployed ? 'Headless Chromium with public Web and API' :
       'Headless Chromium; extension input provided to production handler by test-only worker',
     platform: process.platform + ' ' + process.arch,
     model: release.model_version,

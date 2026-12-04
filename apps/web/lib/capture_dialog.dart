@@ -7,21 +7,28 @@ import 'package:flutter/material.dart';
 
 import 'capture_image.dart';
 import 'capture_urls.dart';
+import 'guard_theme.dart';
 import 'image_text_stub.dart'
     if (dart.library.js_interop) 'image_text_web.dart';
 import 'qr_image.dart';
 
 enum CaptureKind { message, image }
 
+typedef CaptureSelection = ({String url, String source});
+
 class CaptureDialog extends StatelessWidget {
   const CaptureDialog({
     super.key,
     required this.kind,
     required this.imagePicker,
+    this.initialMessage,
+    this.initialImage,
   });
 
   final CaptureKind kind;
   final Future<Uint8List?> Function() imagePicker;
+  final String? initialMessage;
+  final Future<Uint8List?> Function()? initialImage;
 
   @override
   Widget build(BuildContext context) {
@@ -80,8 +87,11 @@ class CaptureDialog extends StatelessWidget {
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(18),
                 child: fromMessage
-                    ? const _MessageCapture()
-                    : _ImageCapture(imagePicker: imagePicker),
+                    ? _MessageCapture(initialMessage: initialMessage)
+                    : _ImageCapture(
+                        imagePicker: imagePicker,
+                        initialImage: initialImage,
+                      ),
               ),
             ),
           ],
@@ -150,7 +160,9 @@ class _MessageController extends TextEditingController {
 }
 
 class _MessageCapture extends StatefulWidget {
-  const _MessageCapture();
+  const _MessageCapture({this.initialMessage});
+
+  final String? initialMessage;
 
   @override
   State<_MessageCapture> createState() => _MessageCaptureState();
@@ -159,6 +171,17 @@ class _MessageCapture extends StatefulWidget {
 class _MessageCaptureState extends State<_MessageCapture> {
   final _message = _MessageController();
   List<CapturedUrl> _links = [];
+
+  List<CapturedUrl> _uniqueLinks(String value) =>
+      {for (final link in captureUrls(value)) link.url: link}.values.toList();
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialMessage ?? '';
+    _message.text = initial;
+    _links = _uniqueLinks(initial);
+  }
 
   @override
   void dispose() {
@@ -188,12 +211,7 @@ class _MessageCaptureState extends State<_MessageCapture> {
           autocorrect: false,
           enableSuggestions: false,
           keyboardType: TextInputType.multiline,
-          onChanged: (value) {
-            final unique = <String, CapturedUrl>{
-              for (final link in captureUrls(value)) link.url: link,
-            };
-            setState(() => _links = unique.values.toList());
-          },
+          onChanged: (value) => setState(() => _links = _uniqueLinks(value)),
           decoration: const InputDecoration(
             labelText: 'Nội dung tin nhắn',
             alignLabelWithHint: true,
@@ -213,7 +231,8 @@ class _MessageCaptureState extends State<_MessageCapture> {
         for (final link in _links) ...[
           const SizedBox(height: 8),
           OutlinedButton(
-            onPressed: () => Navigator.of(context).pop(link.url),
+            onPressed: () =>
+                Navigator.of(context).pop((url: link.url, source: 'tin nhắn')),
             style: OutlinedButton.styleFrom(
               alignment: Alignment.centerLeft,
               minimumSize: const Size(48, 54),
@@ -260,9 +279,10 @@ class _MessageCaptureState extends State<_MessageCapture> {
 }
 
 class _ImageCapture extends StatefulWidget {
-  const _ImageCapture({required this.imagePicker});
+  const _ImageCapture({required this.imagePicker, this.initialImage});
 
   final Future<Uint8List?> Function() imagePicker;
+  final Future<Uint8List?> Function()? initialImage;
 
   @override
   State<_ImageCapture> createState() => _ImageCaptureState();
@@ -302,8 +322,6 @@ List<_PrintedUrl> _printedUrls(String json) {
 }
 
 class _ImageCaptureState extends State<_ImageCapture> {
-  static const _textColor = Color(0xFFB8CAFF);
-  static const _noticeColor = Color(0xFFEBC283);
   final _printed = TextEditingController();
   CaptureImage? _image;
   List<_PrintedUrl> _links = [];
@@ -312,7 +330,19 @@ class _ImageCaptureState extends State<_ImageCapture> {
   bool _dragging = false;
   bool _textFailed = false;
   bool _editingText = false;
+  bool _choosing = false;
+  int _readRevision = 0;
   VoidCallback? _cancelOcr;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialImage case final initial?) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _read(initial);
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -322,6 +352,9 @@ class _ImageCaptureState extends State<_ImageCapture> {
   }
 
   void _clearImage() {
+    _readRevision++;
+    _cancelOcr?.call();
+    _cancelOcr = null;
     setState(() {
       _image = null;
       _links = [];
@@ -329,56 +362,73 @@ class _ImageCaptureState extends State<_ImageCapture> {
       _error = null;
       _textFailed = false;
       _editingText = false;
+      _reading = false;
     });
   }
 
   Future<void> _read(Future<Uint8List?> Function() pick) async {
-    if (_reading) return;
+    if (_choosing) return;
     setState(() {
-      _reading = true;
+      _choosing = true;
       _dragging = false;
       _error = null;
     });
+    Uint8List? bytes;
     try {
-      final bytes = await pick();
-      if (!mounted || bytes == null) return;
-      _clearImage();
+      bytes = await pick();
+    } on QrFailure catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Không thể mở ảnh. Hãy chọn ảnh khác.');
+      }
+    } finally {
+      if (mounted) setState(() => _choosing = false);
+    }
+    if (!mounted || bytes == null) return;
+    _clearImage();
+    final revision = _readRevision;
+    setState(() => _reading = true);
+    bool current() => mounted && revision == _readRevision;
+    try {
       await WidgetsBinding.instance.endOfFrame;
-      if (!mounted) return;
+      if (!current()) return;
       final image = await compute(readCaptureImage, bytes);
-      if (!mounted) return;
+      if (!current()) return;
       setState(() => _image = image);
       try {
         final output = await recognizeImageText(image.bytes, (cancel) {
-          if (mounted) {
+          if (current()) {
             _cancelOcr = cancel;
           } else {
             cancel();
           }
         });
-        if (!mounted) return;
+        if (!current()) return;
         final matches = _printedUrls(output);
         setState(() {
           _links = matches;
           if (matches.length == 1) _printed.text = matches.single.link.url;
         });
       } catch (_) {
-        if (mounted) setState(() => _textFailed = true);
+        if (current()) setState(() => _textFailed = true);
       }
     } on QrFailure catch (error) {
-      if (mounted) setState(() => _error = error.message);
+      if (current()) setState(() => _error = error.message);
     } catch (_) {
-      if (mounted) {
+      if (current()) {
         setState(() => _error = 'Không thể đọc ảnh. Hãy chọn ảnh khác.');
       }
     } finally {
-      _cancelOcr = null;
-      if (mounted) setState(() => _reading = false);
+      if (current()) {
+        _cancelOcr = null;
+        setState(() => _reading = false);
+      }
     }
   }
 
   void _drop(DropDoneDetails details) {
-    if (_reading) return;
+    if (_choosing) return;
     if (details.files.length != 1) {
       setState(() {
         _dragging = false;
@@ -395,7 +445,7 @@ class _ImageCaptureState extends State<_ImageCapture> {
     final image = _image;
     return DropTarget(
       onDragEntered: (_) {
-        if (!_reading) setState(() => _dragging = true);
+        if (!_choosing) setState(() => _dragging = true);
       },
       onDragExited: (_) {
         if (_dragging) setState(() => _dragging = false);
@@ -419,7 +469,7 @@ class _ImageCaptureState extends State<_ImageCapture> {
                 Wrap(
                   children: [
                     TextButton.icon(
-                      onPressed: _reading
+                      onPressed: _choosing
                           ? null
                           : () => _read(widget.imagePicker),
                       icon: const Icon(
@@ -429,7 +479,7 @@ class _ImageCaptureState extends State<_ImageCapture> {
                       label: const Text('Ảnh khác'),
                     ),
                     TextButton(
-                      onPressed: _reading ? null : _clearImage,
+                      onPressed: _choosing ? null : _clearImage,
                       child: const Text('Xóa ảnh'),
                     ),
                   ],
@@ -489,7 +539,7 @@ class _ImageCaptureState extends State<_ImageCapture> {
         const _PanelIcon(Icons.add_photo_alternate_outlined),
         const SizedBox(height: 14),
         Text(
-          _reading ? 'Đang mở ảnh…' : 'Chọn hoặc thả ảnh chụp',
+          _reading || _choosing ? 'Đang mở ảnh…' : 'Chọn hoặc thả ảnh chụp',
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.titleLarge
               ?.copyWith(fontWeight: FontWeight.w700),
@@ -503,7 +553,7 @@ class _ImageCaptureState extends State<_ImageCapture> {
         const SizedBox(height: 16),
         FilledButton.icon(
           key: const Key('capture-image-select'),
-          onPressed: _reading ? null : () => _read(widget.imagePicker),
+          onPressed: _choosing ? null : () => _read(widget.imagePicker),
           icon: const Icon(Icons.image_outlined),
           label: const Text('Chọn ảnh'),
         ),
@@ -551,7 +601,7 @@ class _ImageCaptureState extends State<_ImageCapture> {
                           excludeFromSemantics: true,
                         ),
                         if (textRegion != null)
-                          _outline(textRegion, scale, _textColor, 'chữ'),
+                          _outline(textRegion, scale, scheme.tertiary, 'chữ'),
                         if (image.qrRegion != null)
                           _outline(
                             image.qrRegion!,
@@ -572,9 +622,9 @@ class _ImageCaptureState extends State<_ImageCapture> {
               spacing: 12,
               children: [
                 if (textRegion != null)
-                  const Text(
+                  Text(
                     'Chữ tìm được',
-                    style: TextStyle(color: _textColor),
+                    style: TextStyle(color: scheme.tertiary),
                   ),
                 if (image.qrRegion != null)
                   Text('Mã QR', style: TextStyle(color: scheme.primary)),
@@ -622,82 +672,90 @@ class _ImageCaptureState extends State<_ImageCapture> {
           _comparison(scheme, fromText, fromQr),
           const SizedBox(height: 12),
         ],
-        _card(scheme, _textColor, Icons.text_fields_rounded, 'Chữ trong ảnh', [
-          if (_reading) ...[
-            Semantics(
-              liveRegion: true,
-              child: const Text('Đang đọc chữ trên thiết bị…'),
-            ),
-            if (!MediaQuery.disableAnimationsOf(context)) ...[
-              const SizedBox(height: 8),
-              const LinearProgressIndicator(minHeight: 2),
-            ],
-          ] else ...[
-            if (_textFailed)
-              const Text(
-                'Bộ đọc chữ chưa khả dụng. Bạn có thể nhập địa chỉ thấy trên ảnh.',
+        _card(
+          scheme,
+          scheme.tertiary,
+          Icons.text_fields_rounded,
+          'Chữ trong ảnh (OCR)',
+          [
+            if (_reading) ...[
+              Semantics(
+                liveRegion: true,
+                child: const Text('Đang đọc chữ trên thiết bị…'),
               ),
-            if (!_textFailed && _links.isEmpty)
-              const Text(
-                'Chưa đọc được địa chỉ từ ảnh. Bạn có thể nhập lại để đối chiếu.',
-              ),
-            if (_links.length > 1)
+              if (!MediaQuery.disableAnimationsOf(context)) ...[
+                const SizedBox(height: 8),
+                const LinearProgressIndicator(minHeight: 2),
+              ],
+            ] else ...[
+              if (_textFailed)
+                const Text(
+                  'Bộ đọc chữ chưa khả dụng. Bạn có thể nhập địa chỉ thấy trên ảnh.',
+                ),
+              if (!_textFailed && _links.isEmpty)
+                const Text(
+                  'Chưa đọc được địa chỉ từ ảnh. Bạn có thể nhập lại để đối chiếu.',
+                ),
+              if (_links.length > 1)
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    for (final candidate in _links)
+                      ChoiceChip(
+                        label: Text(candidate.link.host),
+                        selected: _printed.text == candidate.link.url,
+                        onSelected: (_) =>
+                            setState(() => _printed.text = candidate.link.url),
+                      ),
+                  ],
+                ),
+              if (editText) ...[
+                const SizedBox(height: 8),
+                TextField(
+                  key: const Key('capture-printed-url'),
+                  controller: _printed,
+                  autofocus: _editingText,
+                  maxLength: 4096,
+                  keyboardType: TextInputType.url,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    counterText: '',
+                    labelText: 'Địa chỉ đọc từ ảnh',
+                    hintText: 'Ví dụ example.org',
+                    errorText: typed.isNotEmpty && fromText == null
+                        ? 'Hãy kiểm tra lại ký tự trong địa chỉ.'
+                        : null,
+                  ),
+                ),
+              ] else if (fromText != null)
+                Text(
+                  fromText,
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
               Wrap(
-                spacing: 8,
-                runSpacing: 4,
+                spacing: 6,
                 children: [
-                  for (final candidate in _links)
-                    ChoiceChip(
-                      label: Text(candidate.link.host),
-                      selected: _printed.text == candidate.link.url,
-                      onSelected: (_) =>
-                          setState(() => _printed.text = candidate.link.url),
+                  if (!editText)
+                    TextButton(
+                      onPressed: () => setState(() => _editingText = true),
+                      child: const Text('Sửa URL đọc được'),
+                    ),
+                  if (fromText != null)
+                    TextButton(
+                      onPressed: () =>
+                          Navigator.of(context)
+                              .pop((url: typed, source: 'OCR')),
+                      child: const Text('Dùng URL trong ảnh'),
                     ),
                 ],
               ),
-            if (editText) ...[
-              const SizedBox(height: 8),
-              TextField(
-                key: const Key('capture-printed-url'),
-                controller: _printed,
-                autofocus: _editingText,
-                maxLength: 4096,
-                keyboardType: TextInputType.url,
-                autocorrect: false,
-                enableSuggestions: false,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  counterText: '',
-                  labelText: 'Địa chỉ đọc từ ảnh',
-                  hintText: 'Ví dụ example.org',
-                  errorText: typed.isNotEmpty && fromText == null
-                      ? 'Hãy kiểm tra lại ký tự trong địa chỉ.'
-                      : null,
-                ),
-              ),
-            ] else if (fromText != null)
-              Text(
-                fromText,
-                style: Theme.of(context).textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w700),
-              ),
-            Wrap(
-              spacing: 6,
-              children: [
-                if (!editText)
-                  TextButton(
-                    onPressed: () => setState(() => _editingText = true),
-                    child: const Text('Sửa URL đọc được'),
-                  ),
-                if (fromText != null)
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(typed),
-                    child: const Text('Dùng URL trong ảnh'),
-                  ),
-              ],
-            ),
+            ],
           ],
-        ]),
+        ),
         const SizedBox(height: 10),
         _card(
           scheme,
@@ -713,7 +771,8 @@ class _ImageCaptureState extends State<_ImageCapture> {
               ),
               FilledButton.icon(
                 key: const Key('capture-use-qr'),
-                onPressed: () => Navigator.of(context).pop(image.qr!),
+                onPressed: () =>
+                    Navigator.of(context).pop((url: image.qr!, source: 'QR')),
                 icon: const Icon(Icons.arrow_forward_rounded, size: 17),
                 label: const Text('Dùng URL từ QR'),
               ),
@@ -732,7 +791,7 @@ class _ImageCaptureState extends State<_ImageCapture> {
   Widget _comparison(ColorScheme scheme, String fromText, String fromQr) {
     final comparison = compareCaptureHosts(fromText, fromQr);
     final same = comparison == HostComparison.same;
-    final color = same ? scheme.primary : _noticeColor;
+    final color = same ? scheme.primary : GuardPalette.of(context).warning;
     final title = switch (comparison) {
       HostComparison.same => 'Cùng địa chỉ máy chủ',
       HostComparison.different => 'Hai địa chỉ máy chủ khác nhau',
@@ -748,8 +807,8 @@ class _ImageCaptureState extends State<_ImageCapture> {
           children: [
             Text(
               'Ảnh · $fromText',
-              style: const TextStyle(
-                color: _textColor,
+              style: TextStyle(
+                color: scheme.tertiary,
                 fontWeight: FontWeight.w700,
               ),
             ),

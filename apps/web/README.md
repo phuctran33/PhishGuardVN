@@ -4,7 +4,26 @@
 
 ## Thiết kế
 
-Design system tạo bằng **UI UX Pro Max 2.15.0**, đã đọc và chạy scripts thật: [MASTER.md](design-system/phishguardvn/MASTER.md). Dark navy + cyan/teal, Glassmorphism tiết chế, bố cục Minimalism / Swiss, Material 3; cảnh báo phishing đỏ kèm icon và chữ. Font Roboto bundle local hỗ trợ tiếng Việt. Một card kính mờ, không dashboard hoặc telemetry giả. Input và nút có focus/keyboard semantics; trạng thái wrap ở màn hình hẹp, hỗ trợ tăng cỡ chữ và reduced motion. API contract/inference không phụ thuộc skill.
+Vùng quét một cột, giao diện sáng/tối theo hệ thống, màu theo vai trò và
+mascot khiên vector. Tiêu đề dùng Be Vietnam Pro, nội dung dùng Roboto.
+[Design system](design-system/phishguardvn/MASTER.md).
+
+## Dùng bản demo
+
+1. Chọn **Thử ca mẫu** hoặc nhập liên kết vào ô URL. Enter hoặc **Kiểm tra URL**
+   gửi liên kết tới Teacher.
+2. Đọc nhãn và hướng dẫn. Mở **Chi tiết kỹ thuật** để xem điểm, ngưỡng và model.
+   Hai nút bên dưới mở cấu trúc URL, đối chiếu thương hiệu và tra cứu ca lịch sử.
+3. Chọn hoặc thả một ảnh PNG, JPEG hay WebP vào vùng quét để đọc QR và OCR.
+   Xem địa chỉ trích xuất trước khi xác nhận. Có thể dùng ca mẫu ảnh và tin nhắn
+   ngay trên trang.
+4. **Sao chép báo cáo** xuất bản tóm tắt có hostname đã che. **Lịch sử** giữ
+   10 bản tóm tắt gần nhất trong tab và xóa khi tải lại. Cài đặt giao diện lưu
+   trong trình duyệt. Phím `/` đưa focus vào ô URL, Escape đóng hộp thoại.
+   **Trợ giúp** giải thích các thuật ngữ và phím tắt.
+
+[Web công khai](https://phishguardvn-demo.vercel.app/) ·
+[Quy trình phát hành và hậu kiểm](../../docs/deployment.md).
 
 ## Chạy từ máy mới
 
@@ -30,7 +49,7 @@ flutter build web --release --no-web-resources-cdn --dart-define=API_BASE_URL=ht
 python -m http.server 3000 --bind 127.0.0.1 --directory build/web
 ```
 
-Frontend không tự hạ cấp HTTPS sang HTTP. Demo trên host khác phải dùng base URL/CORS phù hợp, không cần production deployment. Font Roboto và license được bundle local; không có Google Fonts runtime package, không lưu lịch sử URL hoặc thông tin form vào local storage.
+Frontend không tự hạ cấp HTTPS sang HTTP. Demo trên host khác phải dùng base URL/CORS phù hợp, không cần production deployment. Font và license có sẵn trong repo. Theme là tùy chọn duy nhất của ứng dụng lưu vào local storage.
 
 ## Hành vi và score
 

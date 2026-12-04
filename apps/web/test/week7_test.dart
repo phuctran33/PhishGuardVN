@@ -449,7 +449,9 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.textContaining('không phải dự đoán hay giải thích nội tại ML'),
+      find.text(
+        'Brand Detector đối chiếu URL theo quy tắc danh mục. Nhãn phân loại URL đến từ Teacher.',
+      ),
       findsOneWidget,
     );
     expect(find.byKey(const Key('prediction-result')), findsNothing);

@@ -21,6 +21,10 @@
 !apps/web/lib/**
 !apps/web/assets/
 !apps/web/assets/**
+!apps/web/test/
+!apps/web/test/fixtures/
+!apps/web/test/fixtures/qr_url.png
+!apps/web/test/fixtures/message_image_compare.png
 !apps/web/web/
 !apps/web/web/**
 **/__pycache__

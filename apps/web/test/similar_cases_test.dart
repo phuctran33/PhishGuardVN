@@ -185,7 +185,12 @@ void main() {
     expect(find.byKey(_panel), findsNothing);
     await tester.tap(button);
     await tester.pumpAndSettle();
-    expect(find.text('Chưa tìm thấy ca lịch sử đủ tương tự.'), findsOneWidget);
+    expect(
+      find.text(
+        'Chưa tìm thấy ca lịch sử đủ tương tự. Hãy xem kết quả Teacher và xác minh nguồn gửi.',
+      ),
+      findsOneWidget,
+    );
 
     obsolete.complete(response(fixture()));
     await tester.pumpAndSettle();
@@ -193,7 +198,12 @@ void main() {
       find.byKey(const ValueKey('historical-fixture-only-001')),
       findsNothing,
     );
-    expect(find.text('Chưa tìm thấy ca lịch sử đủ tương tự.'), findsOneWidget);
+    expect(
+      find.text(
+        'Chưa tìm thấy ca lịch sử đủ tương tự. Hãy xem kết quả Teacher và xác minh nguồn gửi.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets(

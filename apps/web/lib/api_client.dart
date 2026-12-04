@@ -294,10 +294,11 @@ class Inspection {
     required this.catalogVersion,
     required this.catalogStatus,
     required this.officialDetails,
+    this.schemeWasAdded = false,
   });
   final String hostname, subdomain, path, referenceSha;
   final String? domain;
-  final bool isIp;
+  final bool isIp, schemeWasAdded;
   final int referenceBrands;
   final String catalogVersion, catalogStatus;
   final List<String> officialBrands;
@@ -374,6 +375,7 @@ class Inspection {
       catalogVersion: (j['catalog_version'] as String?) ?? 'e2-brand-v1',
       catalogStatus: (j['catalog_status'] as String?) ?? 'legacy',
       officialDetails: officialDetails.cast<Map<String, dynamic>>(),
+      schemeWasAdded: j['scheme_was_added'] == true,
     );
   }
 }

@@ -32,6 +32,7 @@ RUN flutter pub get --enforce-lockfile
 
 COPY apps/web/lib ./lib
 COPY apps/web/assets ./assets
+COPY apps/web/test/fixtures/qr_url.png apps/web/test/fixtures/message_image_compare.png ./test/fixtures/
 COPY apps/web/web ./web
 # An empty build-time base makes browser requests relative to the demo origin.
 RUN flutter build web --release --no-pub --no-web-resources-cdn --pwa-strategy=none --dart-define=API_BASE_URL=
