@@ -1,5 +1,21 @@
 # PhishGuard VN · Hệ giao diện Flutter Web
 
+## Workspace v3
+
+Điều hướng cấp sản phẩm dành một mục cho thao tác kiểm tra và bốn mục cho
+tra cứu, học, cài tiện ích và đọc nghiên cứu. Form dùng nhãn ngắn và một hành
+động chính. Bảng kết quả phân lớp theo tác vụ. Bằng chứng ưu tiên xuất hiện
+đầu nhóm thương hiệu; nguồn, rule và phiên bản mở theo yêu cầu. Batch và
+so sánh dùng cùng token với form chính. Cặp đối chiếu xếp chồng khi cột hẹp,
+và trạng thái khác nhau luôn có văn bản.
+
+Tab có nhãn, trạng thái chọn và thứ tự focus. Hộp thoại báo cáo có tên cho
+công nghệ hỗ trợ. Trình chiếu tăng kích thước chữ. Riêng tư che hostname
+cùng các phần chứa dữ liệu của người dùng khi xem hoặc xuất báo cáo.
+[WAI Tabs](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/) ·
+[Carbon Data Table](https://carbondesignsystem.com/components/data-table/usage/) ·
+[Báo cáo nghiệm thu](../../../../reports/brand_inspection_v3.md).
+
 ## Hướng thiết kế
 
 Bản trước dùng nền navy, card kính và ảnh khiên tĩnh làm điểm nhìn. Trong ảnh

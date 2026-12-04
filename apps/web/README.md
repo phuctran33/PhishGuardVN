@@ -1,6 +1,8 @@
 # PhishGuardVN — Flutter Web (#19)
 
-Ứng dụng Web gửi URL tới API v1, không tự tính feature hoặc mở website đích. Backend/contract thuộc PR #22 / issue #15. Ứng dụng Web nằm riêng `apps/web/`, không thay code Android/parity của Hy trong `mobile/`.
+Web gửi URL đã xác nhận tới API phân tích. Backend tính đặc trưng Teacher và
+cấu trúc tên miền tại chỗ. Tài liệu contract và phạm vi dữ liệu nằm trong
+[API contract](../../docs/api_contract.md).
 
 ## Thiết kế
 
@@ -10,17 +12,25 @@ mascot khiên vector. Tiêu đề dùng Be Vietnam Pro, nội dung dùng Roboto.
 
 ## Dùng bản demo
 
-1. Chọn **Thử ca mẫu** hoặc nhập liên kết vào ô URL. Enter hoặc **Kiểm tra URL**
-   gửi liên kết tới Teacher.
-2. Đọc nhãn và hướng dẫn. Mở **Chi tiết kỹ thuật** để xem điểm, ngưỡng và model.
-   Hai nút bên dưới mở cấu trúc URL, đối chiếu thương hiệu và tra cứu ca lịch sử.
-3. Chọn hoặc thả một ảnh PNG, JPEG hay WebP vào vùng quét để đọc QR và OCR.
-   Xem địa chỉ trích xuất trước khi xác nhận. Có thể dùng ca mẫu ảnh và tin nhắn
-   ngay trên trang.
-4. **Sao chép báo cáo** xuất bản tóm tắt có hostname đã che. **Lịch sử** giữ
-   10 bản tóm tắt gần nhất trong tab và xóa khi tải lại. Cài đặt giao diện lưu
-   trong trình duyệt. Phím `/` đưa focus vào ô URL, Escape đóng hộp thoại.
-   **Trợ giúp** giải thích các thuật ngữ và phím tắt.
+1. Vào **Kiểm tra** và chọn **URL**, **Tin nhắn**, **Ảnh & QR**, **Nhiều URL**
+   hoặc **So sánh**. **Thử ca mẫu** điền nội dung hoặc mở công cụ. Kiểm tra
+   lại nội dung trước khi xác nhận gửi URL. Ảnh và tin nhắn được xử lý tại trình duyệt.
+2. **Kiểm tra nhanh** gửi đúng một yêu cầu Teacher cho URL đang nhập.
+   **Phân tích toàn diện** chạy Teacher và Brand Detector / URL X-Ray. Bật
+   **Tra cứu thêm ca tương tự** nếu cần đối chiếu corpus. Các tab hiển thị lại
+   kết quả đã có, kể cả khi một tác vụ bổ sung báo lỗi.
+3. **Nhiều URL** nhận một URL mỗi dòng hoặc trích từ văn bản. Xem các dòng lỗi,
+   xác nhận tối đa 12 URL rồi theo dõi lần lượt từng phản hồi. Có thể dừng hàng
+   đợi, thử lại ca lỗi và tải CSV. **So sánh** đọc cấu trúc hai URL và cho phép
+   yêu cầu Teacher riêng từng bên.
+4. **Xem báo cáo** mở bản xem trước, chọn tóm tắt/chi tiết, sao chép và tải TXT
+   hoặc Markdown. **Lịch sử** giữ tối đa 10 bản tóm tắt trong tab đến lúc tải lại.
+   Menu **Chế độ hiển thị** cho phép che dữ liệu trên màn hình hoặc tăng chữ khi
+   trình chiếu. Privacy Mode chỉ điều chỉnh cách hiển thị. API vẫn nhận URL gốc
+   khi người dùng xác nhận. Chỉ tùy chọn theme được lưu qua phiên.
+5. **Thương hiệu** tìm tên, alias, domain và nguồn; **Khám phá** có bài tập và
+   QR mẫu; **Tiện ích Chrome** có ZIP dùng thử và hướng dẫn Load unpacked.
+   Phím `/` focus ô URL, Enter gửi kiểm tra, Escape đóng hộp thoại.
 
 [Web công khai](https://phishguardvn-demo.vercel.app/) ·
 [Quy trình phát hành và hậu kiểm](../../docs/deployment.md).

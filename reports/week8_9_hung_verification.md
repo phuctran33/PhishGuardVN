@@ -1,5 +1,8 @@
 # Tuần 8–9 · Bàn giao Web, Chrome và Brand Detector (#38)
 
+Bản phát hành kế tiếp bổ sung Brand Detector v3 và các luồng kiểm tra theo
+tác vụ. [Benchmark, parity và biên bản bàn giao v3](brand_inspection_v3.md).
+
 ## Nâng cấp trải nghiệm Web ngày 04/12/2026
 
 Bản Web trước dùng giao diện navy, ảnh khiên tĩnh và đưa nhiều số kỹ thuật

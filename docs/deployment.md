@@ -29,19 +29,23 @@ Web và Extension dùng cùng contract API v1 và bản phát hành Teacher.
 4. Deploy chính xác revision đã kiểm. Image đã đặt `PHISHGUARD_BUNDLE_FORMAT=teacher`, `PHISHGUARD_TEACHER_ROOT=/app` và dùng `$PORT` do Render cấp. Health check phải trả 204. Dùng lệnh bên dưới với hai biến trỏ tới các origin thật, rồi kiểm SHA và trạng thái **Live** trên dashboard.
 
 ```sh
-python3 scripts/smoke_release.py "$PGVN_API" --origin "$PGVN_WEB"
+python3 scripts/smoke_release.py "$PGVN_API" --origin "$PGVN_WEB" --inspection-v3
 ```
 
 Gói Free là lựa chọn cho demo trong quota hiện có. Service có thể ngủ sau 15
-phút rảnh và lần gọi tiếp theo có thể mất khoảng một phút. Kiểm quota giờ,
-build và lưu lượng của workspace trước khi deploy. Mở `/ready` trước buổi demo
-và kiểm tra một lượt phân tích từ Web. [Giới hạn Render Free](https://render.com/docs/free).
+phút rảnh. Web thử riêng `/health` trong khi khởi động, trước khi gửi POST chứa
+URL. Dùng phép đo Docker giới hạn tài nguyên và log Render để xem thời gian
+khởi động từng bản. Mở `/ready` trước buổi demo và kiểm tra một lượt Web.
+[Giới hạn Render Free](https://render.com/docs/free).
 
 ## Web Vercel
 
 Build từ SHA đã kiểm tương thích với backend. Đặt `PGVN_API` thành origin HTTPS đã xác minh
 và đặt `PGVN_VERCEL_PROJECT`, `PGVN_VERCEL_SCOPE` cho project demo đã xác nhận.
 `API_BASE_URL` được ghi lúc build. Khi đổi API, build lại Web và cập nhật CORS.
+Chính sách `connect-src` trong `deploy/vercel-output.json` cho phép static
+origin và origin API demo. Nếu đổi API cho bản Vercel, cập nhật cả origin
+trong chính sách này.
 
 ```sh
 (
@@ -61,8 +65,9 @@ vercel --cwd "$stage" deploy --prebuilt --prod --skip-domain \
 
 Kiểm deployment staged đã `Ready`. Từ thư mục đã liên kết, dùng
 `vercel curl / --deployment "$PGVN_DEPLOYMENT_ID"` và đối chiếu với build
-local. Kiểm route `/`, JS/WASM, fonts, worker, ảnh ca mẫu và
-`ocr/{eng,vie}.traineddata.gz`. Có thể tải về các byte đã xác minh và đặt
+local. Kiểm route `/`, JS/WASM, các phần `main.dart.js_*.part.js`, fonts,
+worker, bộ câu hỏi, ZIP Chrome và `ocr/{eng,vie}.traineddata.gz`. Có thể tải
+về các byte đã xác minh và đặt
 `PGVN_STAGED_FILES` thành thư mục đó khi chạy harness. Chromium phục vụ
 các tệp này dưới hostname production và gọi trực tiếp Render qua CORS
 của origin thật. Preview Vercel vẫn giữ Deployment Protection.
@@ -70,14 +75,20 @@ của origin thật. Preview Vercel vẫn giữ Deployment Protection.
 Sau khi đạt kiểm thử staging, promote đúng ID bằng
 `vercel promote "$PGVN_DEPLOYMENT_ID"`. Mở trình duyệt mới không đăng nhập,
 chạy lại harness với domain chính và bỏ `PGVN_STAGED_FILES`. Kiểm
-`/predict`, `/inspect`, `/similar-cases`, QR, OCR, theme, sao chép ẩn dữ liệu
-nhạy cảm và chiều rộng 320 px.
+`/predict`, `/inspect/v3`, `/brand-directory`, `/similar-cases`, QR, OCR,
+theme, xuất báo cáo đã che và chiều rộng 320 px. Giữ smoke `/inspect` cho
+Web cũ và đo lại khi cần rollback tương thích.
 Giữ source SHA và hai deployment ID trong biên bản. [Build Output API](https://vercel.com/docs/build-output-api/v3) · [Promote](https://vercel.com/docs/deployments/promoting-a-deployment).
 
-Dùng `PGVN_WEB_URL="$PGVN_WEB" PGVN_API_URL="$PGVN_API" node scripts/qa_week8_browser.cjs`
-để kiểm public Web qua Chromium. Cài Playwright và đặt `NODE_PATH` theo mục
+Cài Playwright và đặt `NODE_PATH` theo mục
 [tái lập](../reports/week8_9_hung_verification.md#tái-lập-và-tự-kiểm). Đặt
-`PGVN_EVIDENCE_DIR` vào thư mục riêng khi thu ảnh và JSON cho lượt chạy mới.
+`PGVN_EVIDENCE_DIR` vào thư mục riêng cho ảnh và JSON của mỗi lượt chạy.
+
+```sh
+export PGVN_WEB_URL="$PGVN_WEB" PGVN_API_URL="$PGVN_API"
+PGVN_INSPECTION_V3=1 node scripts/qa_week8_browser.cjs
+node scripts/qa_brand_v3_browser.cjs
+```
 
 ## Khi có lỗi hoặc cần quay lại
 

@@ -11,10 +11,12 @@ Bản demo công khai dùng Web tĩnh trên Vercel và FastAPI trên Render Sing
 [OpenAPI](https://phishguardvn-api.onrender.com/openapi.json).
 
 Web và [Chrome Extension](apps/extension/README.md) gọi cùng API
-**`teacher-stacking-v2`**. Web hỗ trợ QR từ ảnh, OCR tiếng Việt và Anh, tách URL
-từ tin nhắn, URL X-Ray, Brand Detector Việt Nam và tra cứu ca lịch sử từ corpus
-Train. [Chạy backend local](docs/backend.md) · [Chạy Web local](apps/web/README.md) ·
-[Deploy và rollback](docs/deployment.md).
+**`teacher-stacking-v2`**. Web có kiểm tra toàn diện, kiểm tra nhiều URL,
+đối chiếu hai URL, đọc ảnh QR/OCR và trích liên kết từ tin nhắn. URL X-Ray,
+Brand Detector v3 và ca lịch sử cung cấp bằng chứng bổ sung. Trang Khám phá
+có bài tập nhận diện và mã QR minh họa dùng trong lớp học.
+[Chạy backend local](docs/backend.md) · [Hướng dẫn Web](apps/web/README.md) ·
+[Đánh giá Brand Detector v3](reports/brand_inspection_v3.md) · [Deploy và rollback](docs/deployment.md).
 
 Android có [gói Student MLP KD int8](docs/week7_android_mlp_handoff.md) chạy
 offline theo quy trình tích hợp riêng ở [#37](https://github.com/phuctran33/PhishGuardVN/issues/37).

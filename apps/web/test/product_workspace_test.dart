@@ -12,6 +12,7 @@ import 'package:phishguard_web/scan_tools.dart';
 import 'package:phishguard_web/workspace_pages.dart';
 
 import 'api_client_test.dart' show jsonResponse, predictionFixture;
+import 'week7_test.dart' show inspectionFixture;
 
 const noBrand = {
   'scope': 'rule_based_url_inspection_v3',
@@ -77,6 +78,37 @@ void main() {
       expect(() => decodeQrImage(makeDemoQr(1)), throwsA(isA<QrFailure>()));
     },
   );
+
+  test('a missing inspection route falls back and a degraded catalog stays visible', () async {
+    final routes = <String>[];
+    var unavailable = false;
+    final api = PredictionApi(
+      useInspectionV3: true,
+      baseUrl: 'http://localhost:8000',
+      client: MockClient((request) async {
+        routes.add(request.url.path);
+        if (request.url.path == '/inspect/v3') {
+          return jsonResponse({}, unavailable ? 503 : 404);
+        }
+        return jsonResponse(inspectionFixture());
+      }),
+    );
+    addTearDown(api.close);
+    expect((await api.inspect('https://example.com/')).engineVersion, isNull);
+    expect(routes, ['/inspect/v3', '/inspect']);
+    unavailable = true;
+    await expectLater(
+      api.inspect('https://example.com/'),
+      throwsA(
+        isA<ApiFailure>().having(
+          (failure) => failure.code,
+          'code',
+          'INSPECTION_UNAVAILABLE',
+        ),
+      ),
+    );
+    expect(routes, ['/inspect/v3', '/inspect', '/inspect/v3']);
+  });
 
   test(
     'POSTs share two slots and a cancelled queued URL never leaves the app',

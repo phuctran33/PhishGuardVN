@@ -44,7 +44,7 @@ Header `Content-Type: application/json`. Body gồm **duy nhất** trường `ur
 
 `url` bắt buộc là string, 1–4096 Unicode code points trước trim; không chấp nhận null/number/bool/list, trường khác hoặc chuỗi chỉ whitespace. Bỏ whitespace hai đầu; không chấp nhận whitespace/control character bên trong. Chỉ cho HTTP(S), URL thiếu scheme và scheme-relative theo parser hiện có. API không lower-case path/query, không tự sửa hostname hoặc port.
 
-Ba endpoint POST giới hạn body ở 64 KiB, kể cả request chia chunk. Body vượt giới hạn trả HTTP 413 `REQUEST_TOO_LARGE`. Kết quả và lỗi POST dùng `Cache-Control: no-store`.
+Các endpoint POST nghiệp vụ giới hạn body ở 64 KiB, kể cả request chia chunk. Body vượt giới hạn trả HTTP 413 `REQUEST_TOO_LARGE`. Kết quả và lỗi POST dùng `Cache-Control: no-store`.
 
 - `example.com/path` và `//example.com/path`: được parser thêm scheme để phân tích, không truy cập mạng.
 - Unicode hostname, IPv4, IPv6 có ngoặc vuông: chấp nhận nếu parser trả is_valid.
@@ -219,6 +219,40 @@ curl -s http://127.0.0.1:8000/inspect -H 'Content-Type: application/json' \
 
 Ví dụ trên trả NAPAS theo domain tham chiếu, đồng thời có tín hiệu từ chuỗi
 Vietcombank ở path. [Danh mục và fixture QA](../reports/week8_9_hung_verification.md)
+
+## POST /inspect/v3 — Bằng chứng theo thương hiệu
+
+Request dùng cùng schema như `/inspect`. Phiên bản `brand-inspection-v3.0.0`
+đọc hostname và nội dung theo vùng, đối chiếu từng brand với domain tham chiếu,
+và phân biệt site/tenant dưới private Public Suffix List. Teacher chạy độc lập.
+
+| Trường | Ý nghĩa |
+|---|---|
+| `scope`, `inspection_engine_version` | `rule_based_url_inspection_v3` và phiên bản rule engine. |
+| `catalog_version`, `catalog_sha256`, `reference_brands` | Phiên bản `brand-catalog-v3`, hash manifest cùng số thương hiệu. |
+| `status`, `findings_truncated` | `ok` hoặc `no_identifiable_brand`, kèm cờ cắt bớt kết quả. |
+| `official_brand_ids` | Các thương hiệu có domain khớp chính xác bằng ranh giới suffix. |
+| `anatomy` | Hostname ASCII/Unicode, registrable domain, subdomain, scheme, cổng, site, tenant, suffix và script. Path, query, fragment và userinfo chỉ có cờ hiện diện. |
+| `findings` | Tối đa 16 nhóm brand. Mỗi nhóm có tên, ID, domain tham chiếu và tối đa 5 bằng chứng gồm `type`, `zone`, `rule_id`, `attention`, giải thích, cùng dữ kiện tùy loại. |
+
+Các loại bằng chứng gồm `reference_domain_match`, `hostname_brand_mismatch`,
+`possible_lookalike`, `contextual_mention` và `ambiguous_match`. Dấu hiệu từ
+path/query chỉ xuất tên chuẩn trong catalog và vùng xuất hiện. Chuỗi quan sát
+trong bằng chứng hostname tối đa 63 ký tự. Lỗi validation trả 422 đã làm sạch.
+Catalog v3 thiếu hoặc sai hash trả 503 `INSPECTION_UNAVAILABLE`. Web thử
+`/inspect` khi máy chủ cũ trả 404 hoặc 405. `/ready` tiếp tục phản ánh Teacher,
+catalog cũ và Similar Cases. Dùng POST smoke riêng để xác minh catalog v3.
+
+## POST /brand-directory — Danh mục tra cứu
+
+Body dùng các trường tùy chọn `query` tối đa 120 ký tự, `category`,
+`vietnam_scope` và `page` nguyên từ 1 đến 120. Bỏ trống bộ lọc để lấy mọi
+ngành/phạm vi. Tìm theo tên, alias hoặc domain, có chuẩn hóa dấu tiếng Việt.
+Phản hồi gồm tối đa 18 `entries`, `total`, thống kê, version và ngày rà soát.
+Mỗi mục có ID, tên, domain, ngành, phạm vi, aliases, cờ hỗ trợ gần đúng và
+nguồn theo domain kèm ngày kiểm chứng. Endpoint trả 503 khi catalog v3 lỗi.
+
+[Kiến trúc, dữ liệu và benchmark](../reports/brand_inspection_v3.md).
 
 ## POST /similar-cases
 

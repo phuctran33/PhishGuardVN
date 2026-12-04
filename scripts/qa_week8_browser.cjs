@@ -124,9 +124,13 @@ async function enterUrl(page, value) {
   const field = page.getByRole('textbox', { name: /URL cần kiểm tra/ }).first();
   await scrollToControl(page, field);
   await field.click();
-  await page.waitForTimeout(180);
   const editor = page.locator('input:focus, textarea:focus').first();
-  if (!(await editor.inputValue({ timeout: 3500 })) && value) {
+  if (!await editor.waitFor({ timeout: 800 }).then(() => true, () => false)) {
+    await page.keyboard.press('/');
+  }
+  await editor.waitFor({ timeout: 3500 });
+  await page.waitForTimeout(180);
+  if (!(await editor.inputValue()) && value) {
     await page.keyboard.insertText(value);
   } else {
     await editor.fill(value);
@@ -170,13 +174,15 @@ async function inViewport(locator, height) {
 
 async function scrollToControl(page, control) {
   const { width, height } = page.viewportSize();
-  const box = await control.boundingBox({ timeout: 3000 });
-  if (box && (box.y < 0 || box.y + box.height > height)) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const box = await control.boundingBox({ timeout: 3000 });
+    if (!box || (box.y >= 0 && box.y + box.height <= height)) return;
     // Flutter scrolls its own canvas rather than the HTML document.
     await page.mouse.move(width / 2, height / 2);
     await page.mouse.wheel(0, box.y - height / 3);
-    await inViewport(control, height);
+    await page.waitForTimeout(160);
   }
+  await inViewport(control, height);
 }
 
 
@@ -1127,13 +1133,18 @@ async function main() {
   temp = fs.mkdtempSync('/tmp/pgvn-w89-browser-');
   fs.mkdirSync(out, { recursive: true });
   assert.equal(Boolean(process.env.PGVN_WEB_URL), Boolean(process.env.PGVN_API_URL), 'Provide both deployment URLs');
+  const extensionOnly = process.env.PGVN_BROWSER_SUITE === 'extension';
+  assert.ok(!extensionOnly || !deployed, 'Extension mode uses a real local Teacher');
   const backend = deployed ? null : await startBackend();
-  if (!deployed) {
-    server(['-m', 'http.server', '3308', '--bind', '127.0.0.1', '--directory',
-      process.env.PGVN_WEB_DIR || 'apps/web/build/web']);
+  let live = backend;
+  if (!extensionOnly) {
+    if (!deployed) {
+      server(['-m', 'http.server', '3308', '--bind', '127.0.0.1', '--directory',
+        process.env.PGVN_WEB_DIR || 'apps/web/build/web']);
+    }
+    await poll(web, r => r.ok);
+    live = await webSmoke(backend);
   }
-  await poll(web, r => r.ok);
-  let live = await webSmoke(backend);
   if (live) live = await extensionSmoke(live);
   assert.equal(unexpectedNetwork.size, 0, [...unexpectedNetwork].join(', '));
   record('No browser requests to inspected links or external origins');
@@ -1149,7 +1160,7 @@ async function main() {
     artifact_sha256: release.bundle.sha256,
     threshold: release.threshold,
     checks: results,
-    live_similar_results: true,
+    live_similar_results: !extensionOnly,
   };
   fs.writeFileSync(path.join(out, 'browser_smoke.json'), JSON.stringify(report, null, 2) + '\n');
   if (live) await stop(live);
