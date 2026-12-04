@@ -5,11 +5,16 @@ trong bối cảnh Việt Nam.
 
 ## Chạy demo Web và Chrome
 
-Web/API phục vụ **`teacher-stacking-v2`** qua `configs/teacher_lock.json` trên
-CPython 3.11. Khởi động [FastAPI](docs/backend.md), mở [Flutter Web](apps/web/README.md)
-hoặc cài [Chrome Extension](apps/extension/README.md) unpacked. Web có nhập URL,
-QR từ ảnh, URL X-Ray và Brand Detector dùng danh mục đã kiểm nguồn cho Việt Nam. Khối Ca phishing
-tương tự có giao diện và fixture kiểm thử, chờ bàn giao endpoint [#36](https://github.com/phuctran33/PhishGuardVN/issues/36).
+Bản demo công khai dùng Web tĩnh trên Vercel và FastAPI trên Render Singapore.
+[Mở Web](https://phishguardvn-demo.vercel.app/) · [API health](https://phishguardvn-api.onrender.com/health) ·
+[Readiness](https://phishguardvn-api.onrender.com/ready) · [Swagger](https://phishguardvn-api.onrender.com/docs) ·
+[OpenAPI](https://phishguardvn-api.onrender.com/openapi.json).
+
+Web và [Chrome Extension](apps/extension/README.md) gọi cùng API
+**`teacher-stacking-v2`**. Web hỗ trợ QR từ ảnh, OCR tiếng Việt và Anh, tách URL
+từ tin nhắn, URL X-Ray, Brand Detector Việt Nam và tra cứu ca lịch sử từ corpus
+Train. [Chạy backend local](docs/backend.md) · [Chạy Web local](apps/web/README.md) ·
+[Deploy và rollback](docs/deployment.md).
 
 Android có [gói Student MLP KD int8](docs/week7_android_mlp_handoff.md) chạy
 offline theo quy trình tích hợp riêng ở [#37](https://github.com/phuctran33/PhishGuardVN/issues/37).
@@ -304,11 +309,6 @@ Run `python scripts/predict_stacking_candidate.py --examples` in the recorded ru
 Flutter Web (#19): [cài/chạy và smoke test](apps/web/README.md). Chạy Web ở port 3000,
 trỏ `API_BASE_URL` tới backend port 8000 và cấu hình CORS theo hướng dẫn.
 Web gọi Teacher stacking thật qua API, không tự tính lại features hoặc mở URL đích.
-
-Web hỗ trợ đọc QR, OCR tiếng Việt và Anh, tách URL từ tin nhắn, Brand Detector,
-URL X-Ray và tra cứu ca lịch sử theo hostname. [Chrome Extension](apps/extension/README.md)
-gửi link đã chọn đến cùng API. Xem [chạy local và Swagger](docs/backend.md),
-[deploy và rollback](docs/deployment.md) và [báo cáo kiểm chứng](reports/week8_9_hung_verification.md).
 
 ### Week 7 — Web inspection / reporting
 

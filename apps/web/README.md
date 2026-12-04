@@ -118,7 +118,7 @@ HTTP fixtures chỉ dành unit/widget tests. Bằng chứng mới và bàn giao 
   cosine và đoạn tương tự. Thử `https://qzjxkvw.com/` để xem trạng thái rỗng.
   Nếu tra cứu lỗi, nút thử lại nằm trong panel và kết quả Teacher/inspection vẫn hiển thị.
 - Khi dùng API HTTPS, Web có thể chờ máy chủ khởi động qua các probe `/health`
-  với tối đa bảy lần thử trong khoảng 1–1,5 phút. Mỗi lượt bấm chỉ gửi một POST
+  với tối đa bảy lần thử trong khoảng 100 giây. Mỗi lượt bấm chỉ gửi một POST
   phân tích sau khi kết nối được.
 
 [Bản ghi chạy thật, ảnh và bàn giao Hy/Khiêm](../../reports/week8_9_hung_verification.md) · [API contract](../../docs/api_contract.md)

@@ -7,6 +7,19 @@ khi cần demo tại chỗ. Cài [Flutter 3.47.9](https://docs.flutter.dev/insta
 CPython 3.11, Docker và CLI của hai nhà cung cấp. SDK Flutter phải trỏ đến
 commit `c197ca5199e9ee5661e865596c9c07294dfab51c`.
 
+| Tài nguyên demo | Cấu hình |
+|---|---|
+| Web public | [phishguardvn-demo.vercel.app](https://phishguardvn-demo.vercel.app/) |
+| Vercel project, Hobby | `court-mate/phishguardvn-demo` |
+| API public | [phishguardvn-api.onrender.com](https://phishguardvn-api.onrender.com/health) |
+| Render service, Free Singapore | `srv-dc96luojo6nc73bm2r1g` |
+| Source backend | `381bb6a7f98c5c4dcbc54399444e55bce9c79633` |
+| Source Web và Extension | `d5f7a39a1569bcc5f8109a537304bf70b6af98a4` |
+| Deployment IDs | Render `dep-dc96lv8jo6nc73bm2s6g`, Vercel `dpl_7K25fmd5pN9r9VB9jiHhGqQYNxnX` |
+
+Thay đổi client giữa hai SHA kéo dài thời gian chờ cold start và bổ sung QA.
+Hai bản dùng chung API contract, Teacher và tài nguyên đã đóng gói.
+
 ## Backend Render
 
 1. Chạy workflow **Release checks** trên SHA phát hành. Kiểm tra image tại chỗ bằng `docker build --target backend -t phishguardvn-api .`.
@@ -25,7 +38,7 @@ và kiểm tra một lượt phân tích từ Web. [Giới hạn Render Free](ht
 
 ## Web Vercel
 
-Build từ cùng SHA với backend. Đặt `PGVN_API` thành origin HTTPS đã xác minh
+Build từ SHA đã kiểm tương thích với backend. Đặt `PGVN_API` thành origin HTTPS đã xác minh
 và đặt `PGVN_VERCEL_PROJECT`, `PGVN_VERCEL_SCOPE` cho project demo đã xác nhận.
 `API_BASE_URL` được ghi lúc build. Khi đổi API, build lại Web và cập nhật CORS.
 
@@ -51,6 +64,11 @@ JS/WASM, fonts, worker và `ocr/{eng,vie}.traineddata.gz`. Sau đó promote bả
 Kiểm `/predict`, `/inspect`, `/similar-cases`, QR, OCR và chiều rộng 320 px.
 Giữ source SHA và hai deployment ID trong biên bản. [Build Output API](https://vercel.com/docs/build-output-api/v3) · [Promote](https://vercel.com/docs/deployments/promoting-a-deployment).
 
+Dùng `PGVN_WEB_URL="$PGVN_WEB" PGVN_API_URL="$PGVN_API" node scripts/qa_week8_browser.cjs`
+để kiểm public Web qua Chromium. Cài Playwright và đặt `NODE_PATH` theo mục
+[tái lập](../reports/week8_9_hung_verification.md#tái-lập-và-tự-kiểm). Đặt
+`PGVN_EVIDENCE_DIR` vào thư mục riêng khi thu ảnh và JSON cho lượt chạy mới.
+
 ## Khi có lỗi hoặc cần quay lại
 
 | Dấu hiệu | Việc kiểm tra |
@@ -68,6 +86,9 @@ commit ổn định với `render deploys create SERVICE_ID --commit STABLE_SHA`
 Trên Vercel dùng `vercel rollback DEPLOYMENT_URL`. Nếu contract đổi, chọn cặp
 backend và Web tương thích. Chạy lại smoke công khai, đối chiếu SHA Teacher
 và mở Web trong cửa sổ ẩn danh. [Rollback Render](https://render.com/docs/rollbacks) · [Rollback Vercel](https://vercel.com/docs/instant-rollback).
+
+Mốc rollback Web đã kiểm là `dpl_Ayt38XehXBFFkAYeeECQc23keLyZ`, tương thích
+với Render `dep-dc96lv8jo6nc73bm2s6g`.
 
 ```sh
 docker build --target fullstack -t phishguardvn-demo .

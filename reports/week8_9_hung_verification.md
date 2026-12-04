@@ -1,6 +1,104 @@
 # Tuần 8–9 · Bàn giao Web, Chrome và Brand Detector (#38)
 
-## Phạm vi và tích hợp
+## Bản phát hành tích hợp ngày 04/12/2026
+
+PR #41 được ghép vào nhánh tích hợp rồi cập nhật `feat/w8-w9-hung-vietnam` qua
+fast-forward. Hai PR dùng cùng base `16c9c24`. Phạm vi Android và nghiệm thu
+độc lập tiếp tục ở #37 và #39. [PR #40](https://github.com/phuctran33/PhishGuardVN/pull/40) ·
+[Corpus và rubric từ Phúc](week8_similar_cases.md) · [Kịch bản QA](../docs/deployment.md).
+
+**Demo công khai** · [Web](https://phishguardvn-demo.vercel.app/) ·
+[Health](https://phishguardvn-api.onrender.com/health) · [Readiness](https://phishguardvn-api.onrender.com/ready) ·
+[Swagger](https://phishguardvn-api.onrender.com/docs) · [OpenAPI](https://phishguardvn-api.onrender.com/openapi.json).
+
+| Kiểm tra | Kết quả |
+|---|---|
+| Python 3.11.17 | 657 passed, 3 skipped, 1 deselected, 1 cảnh báo deprecation upstream. |
+| Teacher/API và Similar Cases | 42 test focused đạt, gồm Teacher thật và kiểm corpus thiếu, response 413 có CORS và `/ready`. |
+| Flutter 3.47.9 / Dart 3.13.7 | `flutter analyze` sạch, 66 test đạt, build Web release thành công. |
+| Node | 12 test đạt, gồm timeout probe HTTPS và giới hạn retries. |
+| Chrome local | Menu chuột phải native trên Chrome for Testing trong Xvfb. Hai nhãn khớp API Docker, gồm hostname, model, score và threshold. |
+| Chrome cloud | Cài unpacked và cấp quyền riêng cho `phishguardvn-api.onrender.com`. Menu native khớp `/predict` qua HTTPS cho cả hai nhãn. URL sai nhận 422 thật. Khi mô phỏng mất kết nối, nút Thử lại gọi API cloud và trả kết quả. |
+| Brand Detector | 46 → 96/102 ca đúng đầy đủ. Cả hai bản có 1 ca gắn nhầm. Benchmark offline p50/p95 0,104/0,120 → 0,122/0,143 ms. |
+| Teacher parity | 12/12 ca HTTP khớp với baseline. Mười ca hợp lệ có chênh lệch score tối đa 0 trên macOS, 1,11×10⁻¹⁶ trong Docker ARM64 và 1,04×10⁻¹⁷ trên Render. Hai ca đầu vào sai có cùng lỗi 422. |
+| Wheel/image | Wheel chứa catalog, manifest, reference 45 thương hiệu và corpus. CI Linux amd64 kiểm offline với Teacher thật. |
+| API production | `/ready` 204. Swagger, OpenAPI, cả hai nhãn, inspect NAPAS, Similar Cases có kết quả/rỗng và CORS đúng origin đạt. |
+| Browser production | 27/27 check trên Chrome for Testing 159.0.8154.6. Có luồng nhập/dán/Enter, QR, OCR hai ngôn ngữ, đối chiếu ảnh, Similar Cases và viewport 320 px. Bản chạy kết thúc với 0 lỗi JavaScript, tài nguyên tĩnh lỗi hoặc request tới URL được kiểm tra. |
+
+Ba skip Python gồm fixture nghiên cứu cần extra `research`, một tập tham số
+brand regression rỗng và handoff notebook 02/03 thiếu. Workflow Week 6 chạy
+riêng research fixtures. Deselection duy nhất là replay external theo quy
+trình QA hiện có. [Release checks](https://github.com/phuctran33/PhishGuardVN/actions/runs/47288928507) ·
+[Release checks của bản client](https://github.com/phuctran33/PhishGuardVN/actions/runs/47290062155) ·
+[Week 6 benchmark checks](https://github.com/phuctran33/PhishGuardVN/actions/runs/47288928754).
+
+### Tài nguyên và ca kiểm
+
+| Tài nguyên | Phiên bản và SHA-256 |
+|---|---|
+| Teacher | `teacher-stacking-v2`, `score >= 0.6945740700635259`, bundle `63199c925b28492765019de84c178bd3f8b935a0031f6c960b5db6c31a57c4f1` |
+| Candidate lock | `e393942a6001f4fab55967c9d34bd09c92e37bff5b1dc134caf57d272de5652b` |
+| Catalog | `brand-catalog-v2`, 1.976 thương hiệu, 1.988 domain, 247 alias, `84629d25f71d19a7292a1b9dcf3270ee834c9b8664bd9a3a725209b388fb6265` |
+| Corpus | `similar-cases-host-v1`, 2.072 hostname Gold/Silver Train, `4b7ef53e94fe874349e352db012721a798d4c26bc607df74cfb2194bf9f680ee` |
+
+`https://my.exness.example.org/` trả 2 ca từ nguồn `tinnhiemmang`, ID đầu bắt
+đầu bằng `18060575`. `https://qzjxkvw.com/` trả `status: empty`. Khi corpus thiếu,
+`/ready` và `/similar-cases` trả 503 trong test API. HTTP 503 được mô phỏng ở
+lớp mạng trong kiểm thử browser để kiểm panel lỗi và retry. Teacher và
+inspection vẫn hiển thị. [API contract](../docs/api_contract.md#post-similar-cases).
+
+### Số đo runtime
+
+Độ trễ HTTP p50/p95, 30 request tuần tự sau ba lượt làm nóng mỗi endpoint.
+Client macOS dùng HTTP loopback cho local và HTTPS tới Render Singapore.
+
+| Endpoint | Local, ms | Render, ms |
+|---|---:|---:|
+| `/predict` | 6,34 / 11,74 | 141,47 / 479,46 |
+| `/inspect` | 1,76 / 2,14 | 137,11 / 476,17 |
+| `/similar-cases` | 2,38 / 3,31 | 125,90 / 178,89 |
+
+Image backend linux/amd64 đo bằng `docker image inspect` là 198,7 MB. Bản
+linux/arm64 là 195,3 MB. Image `fullstack` ARM64 là 213,4 MB. Chromium đã tải
+Web và chạy một dự đoán Teacher thật cùng origin trên image fallback.
+CI Linux giới hạn 0,1 CPU và 512 MiB, đạt `/ready`
+sau 28,1 giây trong lần smoke đo được. Cgroup peak 172,0 MiB. Docker Desktop
+ARM64 cùng giới hạn đạt sau 64,8 giây. Cgroup peak sau 16 lượt suy luận với 4
+client đồng thời là 175,4 MiB. Render ghi nhận ~196 MiB RAM trong mẫu theo phút,
+giới hạn 0,15 CPU từ telemetry, và sáu giây từ lúc Uvicorn bắt đầu lifespan
+đến khi startup hoàn tất. Backend dùng Render Free. Web dùng Vercel Hobby. Bản
+Web prebuilt có 48,4 MB asset. Flutter build cục bộ mất 31,6 giây. Vercel ghi
+3 giây cho bước build và 8 giây post-build.
+
+Trong một phiên mới ở desktop, nút quét sẵn sàng sau 5,38 giây và đã truyền
+3,30 MB lúc đó. OCR lần đầu trên ảnh mẫu trả kết quả sau 4,11 giây.
+
+Trên macOS, loader Teacher mất 196,7 ms. Suy luận trực tiếp p50/p95 là
+2,65/2,91 ms qua 50 mẫu đã làm nóng, gọi `predict_one` trong tiến trình Python.
+
+Sau chu kỳ nghỉ tự nhiên của Render, Chromium truy cập Web công khai lúc
+14:48 ngày 04/12. Ô nhập sẵn sàng sau 4,21 giây. Web báo đang chờ khởi động,
+nhận API ready sau 46,16 giây tính từ probe đầu và hiển thị kết quả Teacher
+sau 50,72 giây tính từ lúc mở trang. Bản đo có 5 GET `/health` và đúng 1 POST
+`/predict`. Log Render ghi dừng tiến trình lúc 14:46:41 và bắt đầu khởi
+động instance mới lúc 14:48:33, giờ Việt Nam.
+
+### Bàn giao kiểm độc lập #39
+
+1. Đối chiếu SHA và deployment ID từ [runbook](../docs/deployment.md). Chạy
+   `python3 scripts/smoke_release.py "$PGVN_API" --origin "$PGVN_WEB"`, với hai
+   origin của demo. Kiểm hash Teacher và catalog theo bảng trên.
+2. Trên Web, thử hai truy vấn Similar Cases ở trên, hai nhãn Teacher và NAPAS
+   trong Brand Detector. Thử ảnh QR và `message_image_compare.png` từ
+   `apps/web/test/fixtures`. Kiểm URL được xác nhận trước khi POST, phần tô
+   sáng và thông báo rỗng/lỗi khi tra cứu.
+3. Cài Extension unpacked, cấp quyền cho API HTTPS theo [hướng dẫn](../apps/extension/README.md)
+   rồi đối chiếu hostname, nhãn, score, ngưỡng và model với API trực tiếp.
+4. Chạy `scripts/benchmark_brand_catalog.py` trên fixture 102 ca có nhãn
+   kỳ vọng. Ghi ca nhận diện đúng thêm và ca gắn nhầm thêm. Ghi môi trường,
+   SHA, ảnh, pass/fail/skip và các khác biệt liên nền tảng ở [Issue #39](https://github.com/phuctran33/PhishGuardVN/issues/39).
+
+## Phạm vi và tích hợp ngày 24/11/2026
 
 Base `16c9c24072bc73628eae905256021eb24dfb4aa4` sau PR #32, #35 và #33.
 QR, Brand Detector và X-Ray tuần 7 đến từ #32. PR #35 bàn giao Student MLP KD int8
@@ -272,7 +370,7 @@ trường và trạng thái, ghi engine và phiên bản danh mục khi so số 
 
 ### Bàn giao cho Phúc và Khiêm
 
-Phúc có [schema Web và fixture đề xuất](../docs/api_contract.md#post-similar-cases--hợp-đồng-đề-xuất-cho-36).
+Schema đề xuất thời điểm bàn giao đã được đối chiếu với [API chính thức](../docs/api_contract.md#post-similar-cases).
 Khi có bàn giao từ #36, cần replay ít nhất một truy vấn thật có ca phù hợp,
 một truy vấn rỗng, một truy vấn lỗi/trùng, đồng thời so nguồn và range đã che
 với response. Khiêm có bản unpacked, benchmark 102 ca đã lưu kỳ vọng, manifest,
