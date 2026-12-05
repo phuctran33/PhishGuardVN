@@ -1,0 +1,107 @@
+{
+  "web": "https://phishguardvn-demo.vercel.app",
+  "api": "https://phishguardvn-api.onrender.com",
+  "started_at_utc": "2026-12-05T08:06:05.578Z",
+  "platform": "win32 x64",
+  "expected_source": "7ca604c43b612e166c342cba698523153624d5b1",
+  "expected_js_sha256": "6b8800aab580804a589d5d909275b03ac2bc98e82128d46e709612142db98562",
+  "android_evidence_revision": "1573b5e8eda7ebb2a50e9d25fb3badf003cb85cc",
+  "source_verification": "public main.dart.js SHA-256; source identity also requires a verified local build",
+  "checks": [
+    {
+      "name": "Web JavaScript hash matches handed-over release",
+      "status": "pass"
+    },
+    {
+      "name": "Teacher UI uses real API label, model and threshold",
+      "status": "pass"
+    },
+    {
+      "name": "Brand and X-Ray show official NAPAS domain",
+      "status": "pass"
+    },
+    {
+      "name": "Web X-Ray matches recorded Android X-Ray example",
+      "status": "pass"
+    },
+    {
+      "name": "Similar cases render API sources and defanged plain text",
+      "status": "pass"
+    },
+    {
+      "name": "Similar cases empty result",
+      "status": "pass"
+    },
+    {
+      "name": "Similar cases invalid port is rejected",
+      "status": "pass"
+    },
+    {
+      "name": "Simulated Similar Cases outage shows error and retries",
+      "status": "pass"
+    },
+    {
+      "name": "QR corrupt image reports error",
+      "status": "pass"
+    },
+    {
+      "name": "Image without QR reports error",
+      "status": "pass"
+    },
+    {
+      "name": "QR with non-URL text is rejected",
+      "status": "pass"
+    },
+    {
+      "name": "QR URL requires confirmation before real prediction",
+      "status": "pass"
+    },
+    {
+      "name": "Mobile 375px has no horizontal overflow",
+      "status": "pass"
+    },
+    {
+      "name": "No page errors or requests to inspected sites",
+      "status": "pass"
+    }
+  ],
+  "page_errors": [],
+  "unexpected_origins": [],
+  "js_sha256": "6b8800aab580804a589d5d909275b03ac2bc98e82128d46e709612142db98562",
+  "browser": "158.0.8127.18",
+  "similar_cases": {
+    "status": "ok",
+    "cases": [
+      {
+        "case_id": "18060575-b35b-513d-8ac3-40b0ee300995",
+        "display_url": "hxxp://my[.]exness[.]com",
+        "source": "tinnhiemmang",
+        "cosine_similarity": 0.7460557847760082,
+        "highlights": [
+          {
+            "start": 7,
+            "end": 18
+          }
+        ]
+      },
+      {
+        "case_id": "f93cc3ff-e194-5a1b-a6c5-f5ebe5f0dfd4",
+        "display_url": "hxxp://www[.]exness[.]com",
+        "source": "tinnhiemmang",
+        "cosine_similarity": 0.5152737381706891,
+        "highlights": [
+          {
+            "start": 13,
+            "end": 19
+          }
+        ]
+      }
+    ]
+  },
+  "qr_no_code_sha256": "68245bd8435bf432f168c0f569ca971d3ec0c03825f90d3c310355d1d21f4451",
+  "qr_non_url_sha256": "6af56e1ab26d8ba2693999c990591bda3f9b5c125aeee12a5b6ad6317bf843f6",
+  "qr_valid_sha256": "99546df70d4673f0ff2cbba2e0278dfa8e2b626072a81dd3030ea4fe6c433dfb",
+  "passed": 14,
+  "failed": 0,
+  "status": "pass"
+}

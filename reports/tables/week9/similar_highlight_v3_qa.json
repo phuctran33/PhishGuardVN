@@ -1,0 +1,60 @@
+{
+  "started_at_utc": "2026-12-04T16:05:50.662Z",
+  "web": "https://phishguardvn-demo.vercel.app",
+  "api": "https://phishguardvn-api.onrender.com",
+  "source_revision_handoff": "7ca604c43b612e166c342cba698523153624d5b1",
+  "expected_js_sha256": "6b8800aab580804a589d5d909275b03ac2bc98e82128d46e709612142db98562",
+  "source_verification": "expected hash supplied to runner; no independent deployment-to-source attestation",
+  "scope": "production Web, real API, synthetic query; duplicate response injected only in browser",
+  "checks": [
+    {
+      "name": "Public main.dart.js matches expected SHA-256",
+      "status": "pass"
+    },
+    {
+      "name": "Real API fewer-than-five cases, visible text/source and API offset substrings",
+      "status": "pass"
+    },
+    {
+      "name": "Duplicate case injected in API response is rendered once",
+      "status": "pass"
+    },
+    {
+      "name": "No JavaScript errors or visits to inspected website",
+      "status": "pass"
+    }
+  ],
+  "js_sha256": "6b8800aab580804a589d5d909275b03ac2bc98e82128d46e709612142db98562",
+  "browser": "158.0.8127.18",
+  "api_cases": [
+    {
+      "display_url": "hxxp://my[.]exness[.]com",
+      "source": "tinnhiemmang",
+      "highlights": [
+        {
+          "start": 7,
+          "end": 18
+        }
+      ],
+      "expected_highlight_text": [
+        "my[.]exness"
+      ]
+    },
+    {
+      "display_url": "hxxp://www[.]exness[.]com",
+      "source": "tinnhiemmang",
+      "highlights": [
+        {
+          "start": 13,
+          "end": 19
+        }
+      ],
+      "expected_highlight_text": [
+        "exness"
+      ]
+    }
+  ],
+  "passed": 4,
+  "failed": 0,
+  "status": "pass"
+}

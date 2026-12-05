@@ -1,0 +1,90 @@
+{
+  "execution": "Public Web and API",
+  "browser": "Google Chrome for Testing 158.0.8127.18",
+  "checks": [
+    {
+      "check": "Comprehensive, per-brand evidence, redacted X-Ray and private Markdown produce three real requests"
+    },
+    {
+      "check": "Batch validates, deduplicates, confirms, retries only the failed URL and exports safe CSV",
+      "injectedHttpStatus": 503
+    },
+    {
+      "check": "Batch stops the queued URL while completing the already submitted Teacher request"
+    },
+    {
+      "check": "Compare shows structural differences and requests Teacher only for side B"
+    },
+    {
+      "check": "Directory fetches live catalog lazily and fills a confirmed reference without analysis"
+    },
+    {
+      "check": "Education, lazy quiz, feedback and generated QR decoded locally"
+    },
+    {
+      "check": "Research and Chrome installation pages expose sources and real artifacts"
+    },
+    {
+      "check": "A delayed Teacher result preserves an input the user reopened"
+    },
+    {
+      "check": "Mobile presentation fits, theme changes preserve page results and no external destination was visited"
+    },
+    {
+      "check": "Downloaded extension matches tracked runtime files and saves loopback settings in a clean Chromium profile"
+    }
+  ],
+  "posts": [
+    "/predict",
+    "/inspect/v3",
+    "/similar-cases",
+    "/predict",
+    "/predict",
+    "/predict",
+    "/predict",
+    "/inspect/v3",
+    "/inspect/v3",
+    "/predict",
+    "/brand-directory",
+    "/brand-directory",
+    "/predict",
+    "/brand-directory",
+    "/brand-directory"
+  ],
+  "assets": [
+    "/",
+    "/read-image.js",
+    "/flutter_bootstrap.js",
+    "/canvaskit/chromium/canvaskit.wasm",
+    "/canvaskit/chromium/canvaskit.js",
+    "/main.dart.js",
+    "/assets/FontManifest.json",
+    "/favicon.svg",
+    "/assets/fonts/MaterialIcons-Regular.otf",
+    "/assets/assets/fonts/Roboto-Regular.ttf",
+    "/assets/assets/fonts/Roboto-Bold.ttf",
+    "/assets/assets/fonts/BeVietnamPro-Bold.ttf",
+    "/assets/packages/cupertino_icons/assets/CupertinoIcons.ttf",
+    "/assets/fonts/fallback/Roboto-Regular.ttf",
+    "/main.dart.js_1.part.js",
+    "/assets/assets/demos/quiz_vi.json",
+    "/ocr/tesseract.min.js",
+    "/ocr/worker.min.js",
+    "/ocr/tesseract-core-lstm.js",
+    "/ocr/tesseract-core-lstm.wasm",
+    "/ocr/eng.traineddata.gz",
+    "/ocr/vie.traineddata.gz",
+    "/assets/AssetManifest.bin.json",
+    "/assets/assets/demos/extension-result.png",
+    "/assets/assets/demos/phishguard-chrome.zip"
+  ],
+  "qa_context": {
+    "source": "399fd55d907904541df889b95dde357fdff978ae",
+    "web_source": "7ca604c43b612e166c342cba698523153624d5b1",
+    "adjustments": [
+      "QR preview shows hostname; verify full URL after selecting QR",
+      "compare ZIP bytes with Git blobs instead of CRLF checkout on Windows"
+    ],
+    "result": "10 grouped checks passed; native Chrome permission/menu not covered"
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "source": "7ca604c43b612e166c342cba698523153624d5b1",
+  "js_sha256": "6b8800aab580804a589d5d909275b03ac2bc98e82128d46e709612142db98562",
+  "input": "https://vietcombank.com.vn.example.com/login",
+  "status": 200,
+  "body": {
+    "scope": "rule_based_url_inspection_v3",
+    "inspection_engine_version": "brand-inspection-v3.0.0",
+    "catalog_version": "brand-catalog-v3",
+    "catalog_sha256": "a5eadd7721543d831a6a8849b173d156b1491652a8aadfee0f17bd9be3043511",
+    "reference_brands": 1976,
+    "official_brand_ids": [],
+    "status": "ok",
+    "findings_truncated": false,
+    "findings": [
+      {
+        "brand_id": "vietcombank",
+        "name": "Vietcombank",
+        "reference_domains": [
+          "vietcombank.com.vn"
+        ],
+        "evidence": [
+          {
+            "type": "hostname_brand_mismatch",
+            "zone": "subdomain",
+            "rule_id": "hostname_alias",
+            "attention": "review",
+            "explanation": "Tên thương hiệu xuất hiện trong hostname của một domain khác.",
+            "alias": "Vietcombank",
+            "observed": "vietcombank",
+            "distance": null,
+            "scripts": null,
+            "relationship_source": null
+          }
+        ]
+      }
+    ],
+    "anatomy": {
+      "hostname": "vietcombank.com.vn.example.com",
+      "unicode_hostname": "vietcombank.com.vn.example.com",
+      "registrable_domain": "example.com",
+      "subdomain": "vietcombank.com.vn",
+      "public_suffix": "com",
+      "site_domain": "example.com",
+      "tenant_domain": null,
+      "provider_suffix": null,
+      "private_suffix": false,
+      "is_ip": false,
+      "scheme": "https",
+      "scheme_was_added": false,
+      "port": null,
+      "path_present": true,
+      "query_present": false,
+      "fragment_present": false,
+      "userinfo_present": false,
+      "script_groups": [
+        "Latin"
+      ]
+    },
+    "limitations": [
+      "Reference matches describe catalog evidence. Verify the sender before opening a URL.",
+      "Hostname similarity is a review signal. Teacher produces the separate ML verdict.",
+      "Private suffixes identify site boundaries. The tenant label does not prove brand ownership."
+    ]
+  }
+}

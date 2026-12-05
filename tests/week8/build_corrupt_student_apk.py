@@ -1,4 +1,4 @@
-"""Build a QA-only APK with a damaged Student asset, then restore the asset."""
+"""Build a QA-only APK with a damaged or missing Student asset, then restore it."""
 
 import argparse
 import hashlib
@@ -12,6 +12,7 @@ def main():
     parser.add_argument("--app", type=Path, required=True)
     parser.add_argument("--flutter", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--fault", choices=("corrupt", "missing"), default="corrupt")
     args = parser.parse_args()
     app = args.app.resolve()
     model = app / "assets/student_mlp.json.gz"
@@ -26,7 +27,10 @@ def main():
     damaged = bytearray(data)
     damaged[len(damaged) // 2] ^= 1
     try:
-        model.write_bytes(damaged)
+        if args.fault == "missing":
+            model.unlink()
+        else:
+            model.write_bytes(damaged)
         subprocess.run([str(args.flutter.resolve()), "build", "apk", "--debug", "--no-pub"], cwd=app, check=True)
         output.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(apk, output)

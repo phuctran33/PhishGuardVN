@@ -1,0 +1,135 @@
+{
+  "started_at_utc": "2026-12-05T08:31:29.879Z",
+  "mode": "legacy",
+  "rounds": 12,
+  "checks": [
+    {
+      "round": 1,
+      "url": "https://napas.com.vn/",
+      "tab_count_at_open": 0,
+      "passed": false,
+      "selected_tabs": [
+        {
+          "name": "",
+          "selected": "true"
+        },
+        {
+          "name": "",
+          "selected": "false"
+        },
+        {
+          "name": "",
+          "selected": "false"
+        },
+        {
+          "name": "",
+          "selected": "false"
+        },
+        {
+          "name": "",
+          "selected": "false"
+        },
+        {
+          "name": "",
+          "selected": "true"
+        },
+        {
+          "name": "",
+          "selected": "false"
+        },
+        {
+          "name": "",
+          "selected": "false"
+        },
+        {
+          "name": "",
+          "selected": "false"
+        },
+        {
+          "name": "",
+          "selected": "false"
+        },
+        {
+          "name": "",
+          "selected": "false"
+        },
+        {
+          "name": "",
+          "selected": "true"
+        },
+        {
+          "name": "",
+          "selected": "false"
+        },
+        {
+          "name": "",
+          "selected": "false"
+        },
+        {
+          "name": "",
+          "selected": "false"
+        }
+      ],
+      "accessibility": "- group:\n  - text: PhishGuard VN\n  - button \"Đổi giao diện Giao diện\"\n  - button \"Lịch sử\"\n  - button \"Trợ giúp\"\n  - group:\n    - tablist:\n      - tab \"Kiểm tra\" [selected]\n      - tab \"Thương hiệu\"\n      - tab \"Khám phá\"\n      - tab \"Tiện ích Chrome\"\n      - tab \"Về dự án\"\n  - button \"Chế độ hiển thị\"\n  - heading \"Kiểm tra liên kết trước khi mở.\" [level=1]\n  - text: Dán một URL để nhận diện dấu hiệu lừa đảo và xem tên miền đích.\n  - group:\n    - tablist:\n      - tab \"URL\" [selected]\n      - tab \"Tin nhắn\"\n      - tab \"Ảnh & QR\"\n      - tab \"Nhiều URL\"\n      - tab \"So sánh\"\n  - heading \"Quét đường dẫn\" [level=2]\n  - text: API sẵn sàng\n  - textbox \"URL cần kiểm tra\":\n    - /placeholder: https://example.com\n    - text: https://napas.com.vn/\n  - button \"Xóa URL\"\n  - button \"Kiểm tra URL\"\n  - button \"Dán URL\"\n  - checkbox \"Kiểm tra nhanh\" [checked]\n  - checkbox \"Phân tích toàn diện\"\n  - button \"Thử ca mẫu\"\n  - button \"Chọn ảnh QR\"\n  - button \"Tin nhắn\"\n  - button \"Đối chiếu ảnh & QR\"\n  - text: Có thể kéo thả ảnh vào vùng quét.\n  - heading \"Phân tích bổ sung\" [level=2]\n  - text: Đọc cấu trúc liên kết, đối chiếu thương hiệu hoặc tra cứu các ca lịch sử.\n  - group:\n    - tablist:\n      - tab \"Tổng quan\"\n      - tab \"Thương hiệu\" [selected]\n      - tab \"URL X-Ray\"\n      - tab \"Ca tương tự\"\n      - tab \"Chi tiết ML\"\n  - button \"Brand Detector & URL X-Ray\"\n  - button \"Tìm ca phishing tương tự\"\n  - heading \"Cấu trúc URL và thương hiệu\" [level=3]\n  - button \"Thu gọn Cấu trúc URL và thương hiệu\"\n  - heading \"Brand Detector\" [level=2]\n  - text: brand-catalog-v3 · 1976 thương hiệu Domain đang kiểm tra · napas.com.vn\n  - heading \"NAPAS\" [level=3]\n  - text: Khớp miền tham chiếu Domain đăng ký · Tên miền khớp mục tham chiếu trong danh mục. catalog_domain Domain tham chiếu · napas.com.vn, vietqr.net Brand Detector đối chiếu URL theo quy tắc danh mục. Nhãn phân loại URL đến từ Teacher.\n  - button \"Phiên bản và dấu vân tay catalog\"\n  - button \"Hiểu URL X-Ray và thương hiệu\"\n  - text: Ảnh được đọc trong trình duyệt. Máy chủ chỉ nhận URL khi bạn yêu cầu phân tích. Hãy tránh gửi liên kết có mật khẩu hoặc mã riêng tư."
+    }
+  ],
+  "requests": [
+    {
+      "event": "request",
+      "at": 1796459495319,
+      "body": {
+        "url": "https://napas.com.vn/"
+      }
+    },
+    {
+      "event": "response",
+      "at": 1796459495605,
+      "request": {
+        "url": "https://napas.com.vn/"
+      },
+      "status": 200,
+      "anatomy": {
+        "hostname": "napas.com.vn",
+        "unicode_hostname": "napas.com.vn",
+        "registrable_domain": "napas.com.vn",
+        "subdomain": "",
+        "public_suffix": "com.vn",
+        "site_domain": "napas.com.vn",
+        "tenant_domain": null,
+        "provider_suffix": null,
+        "private_suffix": false,
+        "is_ip": false,
+        "scheme": "https",
+        "scheme_was_added": false,
+        "port": null,
+        "path_present": false,
+        "query_present": false,
+        "fragment_present": false,
+        "userinfo_present": false,
+        "script_groups": [
+          "Latin"
+        ]
+      }
+    }
+  ],
+  "page_errors": [],
+  "js_sha256": "6b8800aab580804a589d5d909275b03ac2bc98e82128d46e709612142db98562",
+  "preflight": [
+    {
+      "url": "https://napas.com.vn/",
+      "status": 200,
+      "elapsed_ms": 1649,
+      "domain": "napas.com.vn"
+    },
+    {
+      "url": "https://example.com/one",
+      "status": 200,
+      "elapsed_ms": 91,
+      "domain": "example.com"
+    }
+  ],
+  "browser": "158.0.8127.18",
+  "passed": 0,
+  "failed": 1,
+  "status": "failed"
+}
