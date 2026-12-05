@@ -82,7 +82,7 @@ class XRayPanel extends StatelessWidget {
             const SizedBox(height: 8),
             SelectableText('Hostname: ${p.hostname}', style: _detailStyle),
             SelectableText(
-              'Subdomain: ${p.subdomain.isEmpty ? '(rỗng)' : p.subdomain}',
+              'Subdomain: ${p.subdomain.isEmpty ? '—' : p.subdomain}',
               style: _detailStyle,
             ),
             SelectableText(
@@ -155,7 +155,7 @@ class XRayPanel extends StatelessWidget {
                     style: _detailStyle,
                   ),
                   SelectableText(
-                    'Subdomain: ${p.subdomain.isEmpty ? '(rỗng)' : p.subdomain}',
+                    'Subdomain: ${p.subdomain.isEmpty ? '—' : p.subdomain}',
                     style: _detailStyle,
                   ),
                   if (p.schemeWasAdded)

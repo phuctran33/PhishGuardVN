@@ -1,0 +1,675 @@
+{
+  "schema": "inspection-cases-v1",
+  "source": "phishguard_vn.url_inspection.inspect_url",
+  "reference_sha256": "6d434533e479f0f2e1d2602af72f54a1d15677961540684834536ae5d94fbee6",
+  "reference_brands": 45,
+  "cases": [
+    {
+      "name": "official_vietcombank",
+      "url": "https://www.vietcombank.com.vn/",
+      "expected": {
+        "hostname": "www.vietcombank.com.vn",
+        "registrable_domain": "vietcombank.com.vn",
+        "subdomain": "www",
+        "path": "/",
+        "is_ip": false,
+        "scheme_was_added": false,
+        "official_brand_ids": [
+          "vietcombank"
+        ],
+        "features": {
+          "brand_in_domain": 1.0,
+          "brand_in_subdomain": 0.0,
+          "brand_in_path": 0.0,
+          "brand_domain_mismatch": 0.0,
+          "brand_typo_score": 0.0,
+          "susp_token_cnt": 0.0,
+          "idna_flag": 0.0,
+          "homoglyph_brand_hit": 0.0
+        },
+        "matches": [
+          {
+            "rule": "brand_in_domain",
+            "brand_id": "vietcombank",
+            "brand_name": "Vietcombank",
+            "key": "vietcombank",
+            "text": "vietcombank",
+            "value": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "name": "brand_in_subdomain_fake",
+      "url": "https://vietcombank.com.vn.example.com/login",
+      "expected": {
+        "hostname": "vietcombank.com.vn.example.com",
+        "registrable_domain": "example.com",
+        "subdomain": "vietcombank.com.vn",
+        "path": "/login",
+        "is_ip": false,
+        "scheme_was_added": false,
+        "official_brand_ids": [],
+        "features": {
+          "brand_in_domain": 0.0,
+          "brand_in_subdomain": 1.0,
+          "brand_in_path": 0.0,
+          "brand_domain_mismatch": 1.0,
+          "brand_typo_score": 0.0,
+          "susp_token_cnt": 1.0,
+          "idna_flag": 0.0,
+          "homoglyph_brand_hit": 0.0
+        },
+        "matches": [
+          {
+            "rule": "brand_in_subdomain",
+            "brand_id": "vietcombank",
+            "brand_name": "Vietcombank",
+            "key": "vietcombank",
+            "text": "vietcombankcomvn",
+            "value": 1.0
+          },
+          {
+            "rule": "brand_domain_mismatch",
+            "brand_id": "vietcombank",
+            "brand_name": "Vietcombank",
+            "key": "vietcombank",
+            "text": "vietcombankcomvn",
+            "value": 1.0
+          },
+          {
+            "rule": "susp_token",
+            "brand_id": "",
+            "brand_name": "",
+            "key": "login",
+            "text": "login",
+            "value": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "name": "brand_in_path_only",
+      "url": "https://example.com/vietcombank?login=1",
+      "expected": {
+        "hostname": "example.com",
+        "registrable_domain": "example.com",
+        "subdomain": "",
+        "path": "/vietcombank",
+        "is_ip": false,
+        "scheme_was_added": false,
+        "official_brand_ids": [],
+        "features": {
+          "brand_in_domain": 0.0,
+          "brand_in_subdomain": 0.0,
+          "brand_in_path": 1.0,
+          "brand_domain_mismatch": 1.0,
+          "brand_typo_score": 0.0,
+          "susp_token_cnt": 1.0,
+          "idna_flag": 0.0,
+          "homoglyph_brand_hit": 0.0
+        },
+        "matches": [
+          {
+            "rule": "brand_in_path",
+            "brand_id": "vietcombank",
+            "brand_name": "Vietcombank",
+            "key": "vietcombank",
+            "text": "vietcombanklogin1",
+            "value": 1.0
+          },
+          {
+            "rule": "brand_domain_mismatch",
+            "brand_id": "vietcombank",
+            "brand_name": "Vietcombank",
+            "key": "vietcombank",
+            "text": "vietcombanklogin1",
+            "value": 1.0
+          },
+          {
+            "rule": "susp_token",
+            "brand_id": "",
+            "brand_name": "",
+            "key": "login",
+            "text": "login",
+            "value": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "name": "typo_vietcombnak",
+      "url": "https://vietcombnak.com/",
+      "expected": {
+        "hostname": "vietcombnak.com",
+        "registrable_domain": "vietcombnak.com",
+        "subdomain": "",
+        "path": "/",
+        "is_ip": false,
+        "scheme_was_added": false,
+        "official_brand_ids": [],
+        "features": {
+          "brand_in_domain": 0.0,
+          "brand_in_subdomain": 0.0,
+          "brand_in_path": 0.0,
+          "brand_domain_mismatch": 0.0,
+          "brand_typo_score": 0.9090909090909091,
+          "susp_token_cnt": 0.0,
+          "idna_flag": 0.0,
+          "homoglyph_brand_hit": 0.0
+        },
+        "matches": [
+          {
+            "rule": "brand_typo_score",
+            "brand_id": "vietcombank",
+            "brand_name": "Vietcombank",
+            "key": "vietcombank",
+            "text": "vietcombnak",
+            "value": 0.9090909090909091,
+            "distance": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "homoglyph_vietc0mbank",
+      "url": "https://vietc0mbank.top/",
+      "expected": {
+        "hostname": "vietc0mbank.top",
+        "registrable_domain": "vietc0mbank.top",
+        "subdomain": "",
+        "path": "/",
+        "is_ip": false,
+        "scheme_was_added": false,
+        "official_brand_ids": [],
+        "features": {
+          "brand_in_domain": 0.0,
+          "brand_in_subdomain": 0.0,
+          "brand_in_path": 0.0,
+          "brand_domain_mismatch": 0.0,
+          "brand_typo_score": 0.9090909090909091,
+          "susp_token_cnt": 0.0,
+          "idna_flag": 0.0,
+          "homoglyph_brand_hit": 1.0
+        },
+        "matches": [
+          {
+            "rule": "homoglyph_brand_hit",
+            "brand_id": "vietcombank",
+            "brand_name": "Vietcombank",
+            "key": "vletcombank",
+            "text": "vletcombank|",
+            "value": 1.0
+          },
+          {
+            "rule": "brand_typo_score",
+            "brand_id": "vietcombank",
+            "brand_name": "Vietcombank",
+            "key": "vietcombank",
+            "text": "vietc0mbank",
+            "value": 0.9090909090909091,
+            "distance": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "idna_bucher",
+      "url": "https://bücher.de/Path",
+      "expected": {
+        "hostname": "xn--bcher-kva.de",
+        "registrable_domain": "xn--bcher-kva.de",
+        "subdomain": "",
+        "path": "/Path",
+        "is_ip": false,
+        "scheme_was_added": false,
+        "official_brand_ids": [],
+        "features": {
+          "brand_in_domain": 0.0,
+          "brand_in_subdomain": 0.0,
+          "brand_in_path": 0.0,
+          "brand_domain_mismatch": 0.0,
+          "brand_typo_score": 0.0,
+          "susp_token_cnt": 0.0,
+          "idna_flag": 1.0,
+          "homoglyph_brand_hit": 0.0
+        },
+        "matches": []
+      }
+    },
+    {
+      "name": "ipv4_login",
+      "url": "http://127.0.0.1/login",
+      "expected": {
+        "hostname": "127.0.0.1",
+        "registrable_domain": null,
+        "subdomain": "",
+        "path": "/login",
+        "is_ip": true,
+        "scheme_was_added": false,
+        "official_brand_ids": [],
+        "features": {
+          "brand_in_domain": 0.0,
+          "brand_in_subdomain": 0.0,
+          "brand_in_path": 0.0,
+          "brand_domain_mismatch": 0.0,
+          "brand_typo_score": 0.0,
+          "susp_token_cnt": 1.0,
+          "idna_flag": 0.0,
+          "homoglyph_brand_hit": 0.0
+        },
+        "matches": [
+          {
+            "rule": "susp_token",
+            "brand_id": "",
+            "brand_name": "",
+            "key": "login",
+            "text": "login",
+            "value": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "name": "ipv6_loopback",
+      "url": "http://[::1]/",
+      "expected": {
+        "hostname": "::1",
+        "registrable_domain": null,
+        "subdomain": "",
+        "path": "/",
+        "is_ip": true,
+        "scheme_was_added": false,
+        "official_brand_ids": [],
+        "features": {
+          "brand_in_domain": 0.0,
+          "brand_in_subdomain": 0.0,
+          "brand_in_path": 0.0,
+          "brand_domain_mismatch": 0.0,
+          "brand_typo_score": 0.0,
+          "susp_token_cnt": 0.0,
+          "idna_flag": 0.0,
+          "homoglyph_brand_hit": 0.0
+        },
+        "matches": []
+      }
+    },
+    {
+      "name": "bare_domain_scheme_added",
+      "url": "EXAMPLE.com/Login?Q=A",
+      "expected": {
+        "hostname": "example.com",
+        "registrable_domain": "example.com",
+        "subdomain": "",
+        "path": "/Login",
+        "is_ip": false,
+        "scheme_was_added": true,
+        "official_brand_ids": [],
+        "features": {
+          "brand_in_domain": 0.0,
+          "brand_in_subdomain": 0.0,
+          "brand_in_path": 0.0,
+          "brand_domain_mismatch": 0.0,
+          "brand_typo_score": 0.0,
+          "susp_token_cnt": 1.0,
+          "idna_flag": 0.0,
+          "homoglyph_brand_hit": 0.0
+        },
+        "matches": [
+          {
+            "rule": "susp_token",
+            "brand_id": "",
+            "brand_name": "",
+            "key": "login",
+            "text": "login",
+            "value": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "name": "brand_domain_login_top",
+      "url": "https://vietcombank-login.top/verify",
+      "expected": {
+        "hostname": "vietcombank-login.top",
+        "registrable_domain": "vietcombank-login.top",
+        "subdomain": "",
+        "path": "/verify",
+        "is_ip": false,
+        "scheme_was_added": false,
+        "official_brand_ids": [],
+        "features": {
+          "brand_in_domain": 1.0,
+          "brand_in_subdomain": 0.0,
+          "brand_in_path": 0.0,
+          "brand_domain_mismatch": 1.0,
+          "brand_typo_score": 0.0,
+          "susp_token_cnt": 2.0,
+          "idna_flag": 0.0,
+          "homoglyph_brand_hit": 0.0
+        },
+        "matches": [
+          {
+            "rule": "brand_in_domain",
+            "brand_id": "vietcombank",
+            "brand_name": "Vietcombank",
+            "key": "vietcombank",
+            "text": "vietcombanklogin",
+            "value": 1.0
+          },
+          {
+            "rule": "brand_domain_mismatch",
+            "brand_id": "vietcombank",
+            "brand_name": "Vietcombank",
+            "key": "vietcombank",
+            "text": "vietcombanklogin",
+            "value": 1.0
+          },
+          {
+            "rule": "susp_token",
+            "brand_id": "",
+            "brand_name": "",
+            "key": "login",
+            "text": "login",
+            "value": 1.0
+          },
+          {
+            "rule": "susp_token",
+            "brand_id": "",
+            "brand_name": "",
+            "key": "verify",
+            "text": "verify",
+            "value": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "name": "official_with_susp_path",
+      "url": "https://www.vietcombank.com.vn/dangnhap",
+      "expected": {
+        "hostname": "www.vietcombank.com.vn",
+        "registrable_domain": "vietcombank.com.vn",
+        "subdomain": "www",
+        "path": "/dangnhap",
+        "is_ip": false,
+        "scheme_was_added": false,
+        "official_brand_ids": [
+          "vietcombank"
+        ],
+        "features": {
+          "brand_in_domain": 1.0,
+          "brand_in_subdomain": 0.0,
+          "brand_in_path": 0.0,
+          "brand_domain_mismatch": 0.0,
+          "brand_typo_score": 0.0,
+          "susp_token_cnt": 1.0,
+          "idna_flag": 0.0,
+          "homoglyph_brand_hit": 0.0
+        },
+        "matches": [
+          {
+            "rule": "brand_in_domain",
+            "brand_id": "vietcombank",
+            "brand_name": "Vietcombank",
+            "key": "vietcombank",
+            "text": "vietcombank",
+            "value": 1.0
+          },
+          {
+            "rule": "susp_token",
+            "brand_id": "",
+            "brand_name": "",
+            "key": "dangnhap",
+            "text": "dangnhap",
+            "value": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "name": "susp_subdomain_other_brand",
+      "url": "https://secure-vietinbank.example.org/otp",
+      "expected": {
+        "hostname": "secure-vietinbank.example.org",
+        "registrable_domain": "example.org",
+        "subdomain": "secure-vietinbank",
+        "path": "/otp",
+        "is_ip": false,
+        "scheme_was_added": false,
+        "official_brand_ids": [],
+        "features": {
+          "brand_in_domain": 0.0,
+          "brand_in_subdomain": 1.0,
+          "brand_in_path": 0.0,
+          "brand_domain_mismatch": 1.0,
+          "brand_typo_score": 0.0,
+          "susp_token_cnt": 2.0,
+          "idna_flag": 0.0,
+          "homoglyph_brand_hit": 0.0
+        },
+        "matches": [
+          {
+            "rule": "brand_in_subdomain",
+            "brand_id": "vietinbank",
+            "brand_name": "VietinBank",
+            "key": "vietinbank",
+            "text": "securevietinbank",
+            "value": 1.0
+          },
+          {
+            "rule": "brand_domain_mismatch",
+            "brand_id": "vietinbank",
+            "brand_name": "VietinBank",
+            "key": "vietinbank",
+            "text": "securevietinbank",
+            "value": 1.0
+          },
+          {
+            "rule": "susp_token",
+            "brand_id": "",
+            "brand_name": "",
+            "key": "secure",
+            "text": "secure",
+            "value": 1.0
+          },
+          {
+            "rule": "susp_token",
+            "brand_id": "",
+            "brand_name": "",
+            "key": "otp",
+            "text": "otp",
+            "value": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "name": "official_prefix_evil_suffix",
+      "url": "https://www.vietcombank.com.vn.evil.top/xacminh",
+      "expected": {
+        "hostname": "www.vietcombank.com.vn.evil.top",
+        "registrable_domain": "evil.top",
+        "subdomain": "www.vietcombank.com.vn",
+        "path": "/xacminh",
+        "is_ip": false,
+        "scheme_was_added": false,
+        "official_brand_ids": [],
+        "features": {
+          "brand_in_domain": 0.0,
+          "brand_in_subdomain": 1.0,
+          "brand_in_path": 0.0,
+          "brand_domain_mismatch": 1.0,
+          "brand_typo_score": 0.0,
+          "susp_token_cnt": 1.0,
+          "idna_flag": 0.0,
+          "homoglyph_brand_hit": 0.0
+        },
+        "matches": [
+          {
+            "rule": "brand_in_subdomain",
+            "brand_id": "vietcombank",
+            "brand_name": "Vietcombank",
+            "key": "vietcombank",
+            "text": "wwwvietcombankcomvn",
+            "value": 1.0
+          },
+          {
+            "rule": "brand_domain_mismatch",
+            "brand_id": "vietcombank",
+            "brand_name": "Vietcombank",
+            "key": "vietcombank",
+            "text": "wwwvietcombankcomvn",
+            "value": 1.0
+          },
+          {
+            "rule": "susp_token",
+            "brand_id": "",
+            "brand_name": "",
+            "key": "xacminh",
+            "text": "xacminh",
+            "value": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "name": "official_suffix_gov_vn",
+      "url": "https://dichvucong.hanoi.gov.vn/",
+      "expected": {
+        "hostname": "dichvucong.hanoi.gov.vn",
+        "registrable_domain": "hanoi.gov.vn",
+        "subdomain": "dichvucong",
+        "path": "/",
+        "is_ip": false,
+        "scheme_was_added": false,
+        "official_brand_ids": [],
+        "features": {
+          "brand_in_domain": 0.0,
+          "brand_in_subdomain": 1.0,
+          "brand_in_path": 0.0,
+          "brand_domain_mismatch": 0.0,
+          "brand_typo_score": 0.0,
+          "susp_token_cnt": 0.0,
+          "idna_flag": 0.0,
+          "homoglyph_brand_hit": 0.0
+        },
+        "matches": [
+          {
+            "rule": "brand_in_subdomain",
+            "brand_id": "dvcquocgia",
+            "brand_name": "Dịch vụ công quốc gia",
+            "key": "dichvucong",
+            "text": "dichvucong",
+            "value": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "name": "typo_ignore_vinaphone",
+      "url": "https://vinhphong.vn/",
+      "expected": {
+        "hostname": "vinhphong.vn",
+        "registrable_domain": "vinhphong.vn",
+        "subdomain": "",
+        "path": "/",
+        "is_ip": false,
+        "scheme_was_added": false,
+        "official_brand_ids": [],
+        "features": {
+          "brand_in_domain": 0.0,
+          "brand_in_subdomain": 0.0,
+          "brand_in_path": 0.0,
+          "brand_domain_mismatch": 0.0,
+          "brand_typo_score": 0.0,
+          "susp_token_cnt": 0.0,
+          "idna_flag": 0.0,
+          "homoglyph_brand_hit": 0.0
+        },
+        "matches": []
+      }
+    },
+    {
+      "name": "no_brand_plain",
+      "url": "https://example.com/",
+      "expected": {
+        "hostname": "example.com",
+        "registrable_domain": "example.com",
+        "subdomain": "",
+        "path": "/",
+        "is_ip": false,
+        "scheme_was_added": false,
+        "official_brand_ids": [],
+        "features": {
+          "brand_in_domain": 0.0,
+          "brand_in_subdomain": 0.0,
+          "brand_in_path": 0.0,
+          "brand_domain_mismatch": 0.0,
+          "brand_typo_score": 0.0,
+          "susp_token_cnt": 0.0,
+          "idna_flag": 0.0,
+          "homoglyph_brand_hit": 0.0
+        },
+        "matches": []
+      }
+    },
+    {
+      "name": "two_brands_in_url",
+      "url": "https://momo.example.net/vietinbank",
+      "expected": {
+        "hostname": "momo.example.net",
+        "registrable_domain": "example.net",
+        "subdomain": "momo",
+        "path": "/vietinbank",
+        "is_ip": false,
+        "scheme_was_added": false,
+        "official_brand_ids": [],
+        "features": {
+          "brand_in_domain": 0.0,
+          "brand_in_subdomain": 1.0,
+          "brand_in_path": 1.0,
+          "brand_domain_mismatch": 1.0,
+          "brand_typo_score": 0.0,
+          "susp_token_cnt": 0.0,
+          "idna_flag": 0.0,
+          "homoglyph_brand_hit": 0.0
+        },
+        "matches": [
+          {
+            "rule": "brand_in_path",
+            "brand_id": "vietinbank",
+            "brand_name": "VietinBank",
+            "key": "vietinbank",
+            "text": "vietinbank",
+            "value": 1.0
+          },
+          {
+            "rule": "brand_domain_mismatch",
+            "brand_id": "vietinbank",
+            "brand_name": "VietinBank",
+            "key": "vietinbank",
+            "text": "vietinbank",
+            "value": 1.0
+          },
+          {
+            "rule": "brand_in_subdomain",
+            "brand_id": "momo",
+            "brand_name": "MoMo",
+            "key": "momo",
+            "text": "momo",
+            "value": 1.0
+          },
+          {
+            "rule": "brand_domain_mismatch",
+            "brand_id": "momo",
+            "brand_name": "MoMo",
+            "key": "momo",
+            "text": "momo",
+            "value": 1.0
+          }
+        ]
+      }
+    }
+  ]
+}

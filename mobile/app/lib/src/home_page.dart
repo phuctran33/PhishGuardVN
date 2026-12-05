@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:phishguard_features/phishguard_features.dart';
 
@@ -10,7 +12,9 @@ import 'feature_info.dart';
 import 'input_validation.dart';
 import 'load_error_text.dart';
 import 'parity_page.dart';
+import 'qr_decoder.dart';
 import 'qr_panel.dart';
+import 'qr_picker.dart';
 import 'result_card.dart';
 import 'share_channel.dart';
 import 'shared_url_extractor.dart';
@@ -36,9 +40,21 @@ class _Banner {
 /// Màn hình chính. Student MLP KD int8 là engine mặc định mỗi lần mở app;
 /// Teacher v2 là lựa chọn riêng để đối chiếu, không bao giờ là fallback ngầm.
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, required this.runtime, this.shareSource});
+  const HomePage({
+    super.key,
+    required this.runtime,
+    this.shareSource,
+    this.qrPicker,
+    this.qrDecode,
+  });
 
   final AppRuntime runtime;
+
+  /// Chọn ảnh QR; `null` dùng hộp chọn tệp hệ thống. Test truyền bản giả.
+  final QrImagePicker? qrPicker;
+
+  /// Giải mã ảnh QR; `null` dùng bản chạy trong isolate. Test truyền bản giả.
+  final Future<QrDecodeResult> Function(Uint8List bytes)? qrDecode;
 
   /// Nguồn nội dung chia sẻ từ Android; `null` nếu không dùng (ví dụ trong test).
   final ShareSource? shareSource;
@@ -53,6 +69,9 @@ class _HomePageState extends State<HomePage> {
   AnalysisEngine _engine = AnalysisEngine.student;
   ClassificationOutcome? _outcome;
   FeatureResult? _features;
+  FeatureResult? _brandFor;
+  UrlInspection? _brand;
+  bool _brandFailed = false;
   InputIssue? _xrayIssue;
   String _submitted = '';
   String _lastText = '';
@@ -152,6 +171,33 @@ class _HomePageState extends State<HomePage> {
         _features = _extract(text);
       }
     });
+  }
+
+  /// Người dùng đã xem trước và xác nhận một URL đọc từ QR: điền vào ô nhập rồi phân tích bằng
+  /// engine đang chọn. Không bao giờ được gọi trước khi người dùng xác nhận.
+  void _confirmQrUrl(String url) {
+    _controller.text = url;
+    if (_canAnalyze) _analyze();
+  }
+
+  /// Kết quả Brand Detector cho đúng [features] đang hiển thị (tính một lần cho mỗi lần phân tích).
+  /// Chỉ dùng brand reference và parser đã có, tách biệt với kết quả của engine.
+  UrlInspection? _brandInspection(FeatureResult? features) {
+    if (features == null) return null;
+    if (!identical(_brandFor, features)) {
+      _brandFor = features;
+      _brand = null;
+      _brandFailed = false;
+      final extractor = widget.runtime.extractor;
+      if (extractor != null && features.parsed.isValid) {
+        try {
+          _brand = inspectParsedUrl(features.parsed, extractor.reference);
+        } catch (_) {
+          _brandFailed = true;
+        }
+      }
+    }
+    return _brand;
   }
 
   void _useSample(String url) {
@@ -332,6 +378,16 @@ class _HomePageState extends State<HomePage> {
     final banner = _banner;
     final extractor = widget.runtime.extractor;
     final canXRay = extractor != null;
+    final brand = _brandInspection(features);
+    final brandStatus = extractor == null
+        ? BrandPanelStatus.unavailable
+        : features == null
+            ? BrandPanelStatus.idle
+            : !features.parsed.isValid
+                ? BrandPanelStatus.invalidUrl
+                : _brandFailed || brand == null
+                    ? BrandPanelStatus.error
+                    : BrandPanelStatus.ready;
     return DecoratedBox(
       decoration: pgBackdrop,
       child: Scaffold(
@@ -371,6 +427,14 @@ class _HomePageState extends State<HomePage> {
                       ),
                     const _Hero(),
                     _inputCard(canXRay),
+                    const SizedBox(height: 12),
+                    QrPanel(
+                      engineLabel: _engine.label,
+                      canAnalyze: _canAnalyze,
+                      onConfirmUrl: _confirmQrUrl,
+                      picker: widget.qrPicker ?? const FileSelectorQrImagePicker(),
+                      decode: widget.qrDecode ?? decodeQrInIsolate,
+                    ),
                     const SizedBox(height: 16),
                     if (outcome != null) ...[
                       EngineResultView(
@@ -431,9 +495,7 @@ class _HomePageState extends State<HomePage> {
                           ),
                         ),
                       ),
-                    const BrandPanel(),
-                    const SizedBox(height: 12),
-                    QrPanel(engineLabel: _engine.label),
+                    BrandPanel(status: brandStatus, inspection: brand),
                     const SizedBox(height: 20),
                     _Footer(runtime: widget.runtime),
                   ],

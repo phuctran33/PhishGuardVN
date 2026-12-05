@@ -230,8 +230,42 @@ class BrandReference {
   int get nWithTypoIgnore => brands.where((b) => b.typoIgnore.isNotEmpty).length;
 }
 
+/// Một lý do khiến một brand feature được bật (tương ứng một event của
+/// `explain_brand_matches` bên Python). Chỉ để hiển thị/audit, không ảnh hưởng giá trị feature.
+class BrandEvent {
+  const BrandEvent({
+    required this.rule,
+    required this.brandId,
+    required this.key,
+    required this.text,
+    required this.value,
+    this.distance,
+    this.zone = '',
+  });
+
+  /// brand_in_domain | brand_in_subdomain | brand_in_path | brand_domain_mismatch |
+  /// brand_typo_score | homoglyph_brand_hit | susp_token.
+  final String rule;
+
+  /// Rỗng với susp_token.
+  final String brandId;
+  final String key;
+  final String text;
+  final double value;
+
+  /// Chỉ có với brand_typo_score (khoảng cách chỉnh sửa OSA).
+  final int? distance;
+
+  /// Vùng của URL nơi tín hiệu xuất hiện: domain | subdomain | path. Python không có trường này;
+  /// Dart bổ sung để UI hiển thị "vị trí tín hiệu" (domain = nhãn domain đăng ký, path gồm cả query).
+  final String zone;
+}
+
 /// Lõi logic (tương ứng _scan). Thứ tự trả về = [brandFeatureOrder]. Gọi khi parsed.isValid.
-List<double> scanBrandFeatures(ParsedUrl parsed, BrandReference ref) {
+///
+/// Nếu truyền [events], mỗi lý do bật feature được thêm vào đó theo đúng thứ tự của Python
+/// (một nguồn logic duy nhất cho cả features lẫn audit). Không truyền thì hành vi như cũ.
+List<double> scanBrandFeatures(ParsedUrl parsed, BrandReference ref, {List<BrandEvent>? events}) {
   final reg = parsed.registrableDomain; // null với URL là IP
   final sld = reg != null ? decodeHost(reg).split('.').first : '';
   final sub = parsed.subdomain.isNotEmpty ? decodeHost(parsed.subdomain) : '';
@@ -248,12 +282,44 @@ List<double> scanBrandFeatures(ParsedUrl parsed, BrandReference ref) {
   ];
 
   for (final brand in ref.brands) {
-    final hitD = _firstHit(brand.keys, zoneDom.tokens, zoneDom.joined) != null;
-    final hitS = _firstHit(brand.keys, zoneSub.tokens, zoneSub.joined) != null;
-    final hitP = _firstHit(brand.keys, zonePath.tokens, zonePath.joined) != null;
+    final keyD = _firstHit(brand.keys, zoneDom.tokens, zoneDom.joined);
+    final keyS = _firstHit(brand.keys, zoneSub.tokens, zoneSub.joined);
+    final keyP = _firstHit(brand.keys, zonePath.tokens, zonePath.joined);
+    final hitD = keyD != null;
+    final hitS = keyS != null;
+    final hitP = keyP != null;
     inDom = inDom || hitD;
     inSub = inSub || hitS;
     inPath = inPath || hitP;
+    if (events != null) {
+      if (keyD != null) {
+        events.add(BrandEvent(
+            rule: 'brand_in_domain',
+            brandId: brand.brandId,
+            key: keyD,
+            text: zoneDom.joined,
+            value: 1.0,
+            zone: 'domain'));
+      }
+      if (keyS != null) {
+        events.add(BrandEvent(
+            rule: 'brand_in_subdomain',
+            brandId: brand.brandId,
+            key: keyS,
+            text: zoneSub.joined,
+            value: 1.0,
+            zone: 'subdomain'));
+      }
+      if (keyP != null) {
+        events.add(BrandEvent(
+            rule: 'brand_in_path',
+            brandId: brand.brandId,
+            key: keyP,
+            text: zonePath.joined,
+            value: 1.0,
+            zone: 'path'));
+      }
+    }
 
     final suffixOk = reg != null &&
         brand.officialSuffixes.isNotEmpty &&
@@ -266,12 +332,49 @@ List<double> scanBrandFeatures(ParsedUrl parsed, BrandReference ref) {
         !(reg != null && brand.officialDomains.contains(reg)) &&
         !suffixOk) {
       mismatch = true;
+      if (events != null) {
+        // Vùng đầu tiên có tín hiệu, theo thứ tự domain, subdomain, path (giống Python).
+        final String firstZone;
+        final String firstKey;
+        final String firstText;
+        if (keyD != null) {
+          firstZone = 'domain';
+          firstKey = keyD;
+          firstText = zoneDom.joined;
+        } else if (keyS != null) {
+          firstZone = 'subdomain';
+          firstKey = keyS;
+          firstText = zoneSub.joined;
+        } else {
+          firstZone = 'path';
+          firstKey = keyP!;
+          firstText = zonePath.joined;
+        }
+        events.add(BrandEvent(
+            rule: 'brand_domain_mismatch',
+            brandId: brand.brandId,
+            key: firstKey,
+            text: firstText,
+            value: 1.0,
+            zone: firstZone));
+      }
     }
     if (onKnownOfficial) continue;
     if (!(hitD || hitS)) {
-      final cf = _firstHit(brand.cfKeys, zoneDom.cfTokens, zoneDom.cfJoined) ??
-          _firstHit(brand.cfKeys, zoneSub.cfTokens, zoneSub.cfJoined);
-      if (cf != null) homoglyph = true;
+      final cfD = _firstHit(brand.cfKeys, zoneDom.cfTokens, zoneDom.cfJoined);
+      final cf = cfD ?? _firstHit(brand.cfKeys, zoneSub.cfTokens, zoneSub.cfJoined);
+      if (cf != null) {
+        homoglyph = true;
+        if (events != null) {
+          events.add(BrandEvent(
+              rule: 'homoglyph_brand_hit',
+              brandId: brand.brandId,
+              key: cf,
+              text: '${zoneDom.cfJoined}|${zoneSub.cfJoined}',
+              value: 1.0,
+              zone: cfD != null ? 'domain' : 'subdomain'));
+        }
+      }
     }
     for (final token in nearTokens) {
       if (brand.typoIgnore.contains(token)) continue;
@@ -281,15 +384,39 @@ List<double> scanBrandFeatures(ParsedUrl parsed, BrandReference ref) {
         if (dist >= 1 && dist <= typoMaxDist && dist / key.length <= typoMaxRatio) {
           final score = 1.0 - dist / key.length;
           if (score > typo) typo = score;
+          if (events != null) {
+            events.add(BrandEvent(
+                rule: 'brand_typo_score',
+                brandId: brand.brandId,
+                key: key,
+                text: token,
+                value: score,
+                distance: dist,
+                zone: zoneDom.tokens.contains(token) ? 'domain' : 'subdomain'));
+          }
         }
       }
     }
   }
 
   var susp = 0;
+  final suspZones = [zoneDom, zoneSub, zonePath];
+  const suspZoneNames = ['domain', 'subdomain', 'path'];
   for (final kw in suspiciousTokens) {
-    final zones = [zoneDom, zoneSub, zonePath];
-    if (zones.any((z) => _keyHit(kw, z.tokens, z.joined))) susp++;
+    String? hitZone;
+    for (var i = 0; i < suspZones.length; i++) {
+      if (_keyHit(kw, suspZones[i].tokens, suspZones[i].joined)) {
+        hitZone = suspZoneNames[i];
+        break;
+      }
+    }
+    if (hitZone != null) {
+      susp++;
+      if (events != null) {
+        events.add(BrandEvent(
+            rule: 'susp_token', brandId: '', key: kw, text: kw, value: 1.0, zone: hitZone));
+      }
+    }
   }
   final idnaFlag = parsed.hostname.split('.').any((l) => l.startsWith('xn--'));
 
