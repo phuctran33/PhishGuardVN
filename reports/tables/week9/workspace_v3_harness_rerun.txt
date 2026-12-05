@@ -1,0 +1,26 @@
+PASS Comprehensive, per-brand evidence, redacted X-Ray and private Markdown produce three real requests
+PASS Batch validates, deduplicates, confirms, retries only the failed URL and exports safe CSV
+PASS Batch stops the queued URL while completing the already submitted Teacher request
+PASS Compare shows structural differences and requests Teacher only for side B
+PASS Directory fetches live catalog lazily and fills a confirmed reference without analysis
+node.exe : Error: Unexpected accessibility state for https://example.com/guide
+At line:2 char:453
++ ... | Out-Null; & 'C:\Program Files\nodejs\node.exe' scripts\qa_brand_v3_ ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Error: Unexpect...ample.com/guide:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+- dialog:
+  - heading "Kiểm tra ảnh và QR" [level=2]
+  - button "Đóng"
+  - group:
+    - text: Xem trước và đối chiếu
+    - button "Ảnh khác"
+    - button "Xóa ảnh"
+    - text: Chữ trong ảnh (OCR) Vùng mã QR trên ảnh Chưa đọc được địa chỉ từ ảnh. Bạn có thể nhập lại để đối chiếu.
+    - textbox "Địa chỉ đọc từ ảnh"
+    - text: Địa chỉ trong QR example.com
+    - button "Dùng URL từ QR"
+    - text: Mã QR
+    at visible (<checkout-pr40>\scripts\qa_week8_browser.cjs:162:9)
+    at async main (<checkout-pr40>\scripts\qa_brand_v3_browser.cjs:240:5)

@@ -1,0 +1,21 @@
+{
+  "source_revision": "1573b5e8eda7ebb2a50e9d25fb3badf003cb85cc",
+  "apk_kind": "locally built debug APK, not an upstream release",
+  "apk_sha256": "0749542f64ae1635c19f541d6ed6ba299db3636ac10aeb66bf6ce946d571ca7b",
+  "environment": {"host": "Windows", "flutter": "3.47.9", "dart": "3.13.7", "device": "PhishGuard_W9_QA emulator", "android_api": 37, "abi": "x86_64", "wifi": "disabled", "mobile_data": "disabled"},
+  "host_checks": {"flutter_analyze": "pass", "flutter_tests": {"passed": 222, "failed": 0}, "dart_package_tests": {"passed": 386, "failed": 0}, "python_qa": {"passed": 34, "failed": 0, "skipped": 0}, "inspection_fixtures_match_python": 17},
+  "android_checks": [
+    {"case": "valid PNG QR preview and Student offline confirmation", "status": "pass", "evidence": ["w9-qr-preview2.xml", "w9-qr-confirm.xml"]},
+    {"case": "image without QR", "status": "pass", "evidence": ["w9-no-code2.xml"]},
+    {"case": "QR containing non-URL Wi-Fi data", "status": "pass", "evidence": ["w9-wifi2.xml"], "note": "synthetic Wi-Fi fixture"},
+    {"case": "corrupt PNG", "status": "pass", "evidence": ["w9-corrupt-result.xml"]},
+    {"case": "QR invalid port rejected after confirmation", "status": "pass", "evidence": ["w9-qr-bad-port.xml", "w9-qr-bad-result.xml"]},
+    {"case": "X-Ray and brand mismatch, Vietcombank synthetic URL", "status": "pass", "evidence": ["w9-xray.xml"]},
+    {"case": "X-Ray example.com/one compared with Web", "status": "pass", "evidence": ["w9-one-xray.xml", "../production_web_common_qr3_diagnostic.json"]},
+    {"case": "Student Python–Android parity on dedicated QA harness", "status": "pass", "classified": 54, "rejected": 9, "max_score_delta": 5.551115123125783e-17, "tolerance": 0.000002, "evidence": ["student_parity_android.json", "student_parity_android_results.json"], "note": "Copied implementation from 1573b5e; profile integration harness, not the debug UI APK"},
+    {"case": "Student one reference URL through app UI, rounded to six decimals", "status": "pass", "url": "https://example.com/", "python_score": 0.019162607373528536, "android_display_score": 0.019163, "tolerance": 0.000002, "evidence": ["w9-student-reference.xml"]},
+    {"case": "Teacher chosen explicitly offline, UI rounded to six decimals", "status": "pass", "url": "https://example.com/one", "api_score": 0.1274615332236184, "android_display_score": 0.127462, "evidence": ["w9-teacher-result.xml"]},
+    {"case": "Share intent while app closed, multiple URLs and text without URL", "status": "pass", "method": "ADB ACTION_SEND", "evidence": ["w9-share-cold.xml", "w9-share-multiple.xml", "w9-share-none.xml"]}
+  ],
+  "limitations": ["54+9 parity used an integration QA harness containing the copied Student implementation, not the debug UI APK", "Web X-Ray harness race was reproduced and fixed; synchronized checks passed 24/24 and full Web passed 14/14. A separate API/network timeout was observed.", "Android UI testing uses a debug build on x86_64 emulator, not released APK or physical device", "No screen-reader test on new revision"]
+}

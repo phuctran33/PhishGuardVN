@@ -1,0 +1,91 @@
+{
+  "started_at_utc": "2026-12-05T08:30:11.426Z",
+  "mode": "legacy",
+  "rounds": 12,
+  "checks": [
+    {
+      "round": 1,
+      "url": "https://napas.com.vn/",
+      "tab_count_at_open": 1,
+      "passed": false,
+      "selected_tabs": [
+        {
+          "name": "",
+          "selected": "true"
+        },
+        {
+          "name": "",
+          "selected": "false"
+        },
+        {
+          "name": "",
+          "selected": "false"
+        },
+        {
+          "name": "",
+          "selected": "false"
+        },
+        {
+          "name": "",
+          "selected": "false"
+        },
+        {
+          "name": "",
+          "selected": "true"
+        },
+        {
+          "name": "",
+          "selected": "false"
+        },
+        {
+          "name": "",
+          "selected": "false"
+        },
+        {
+          "name": "",
+          "selected": "false"
+        },
+        {
+          "name": "",
+          "selected": "false"
+        },
+        {
+          "name": "",
+          "selected": "false"
+        },
+        {
+          "name": "",
+          "selected": "false"
+        },
+        {
+          "name": "",
+          "selected": "true"
+        },
+        {
+          "name": "",
+          "selected": "false"
+        },
+        {
+          "name": "",
+          "selected": "false"
+        }
+      ],
+      "accessibility": "- group:\n  - text: PhishGuard VN\n  - button \"Đổi giao diện Giao diện\"\n  - button \"Lịch sử\"\n  - button \"Trợ giúp\"\n  - group:\n    - tablist:\n      - tab \"Kiểm tra\" [selected]\n      - tab \"Thương hiệu\"\n      - tab \"Khám phá\"\n      - tab \"Tiện ích Chrome\"\n      - tab \"Về dự án\"\n  - button \"Chế độ hiển thị\"\n  - heading \"Kiểm tra liên kết trước khi mở.\" [level=1]\n  - text: Dán một URL để nhận diện dấu hiệu lừa đảo và xem tên miền đích.\n  - group:\n    - tablist:\n      - tab \"URL\" [selected]\n      - tab \"Tin nhắn\"\n      - tab \"Ảnh & QR\"\n      - tab \"Nhiều URL\"\n      - tab \"So sánh\"\n  - heading \"Quét đường dẫn\" [level=2]\n  - text: Đang chờ máy chủ khởi động\n  - textbox \"URL cần kiểm tra\":\n    - /placeholder: https://example.com\n    - text: https://napas.com.vn/\n  - button \"Xóa URL\"\n  - button \"Kiểm tra URL\"\n  - button \"Dán URL\"\n  - checkbox \"Kiểm tra nhanh\" [checked]\n  - checkbox \"Phân tích toàn diện\"\n  - text: Máy chủ có thể cần hơn một phút. Bạn vẫn có thể chuẩn bị dữ liệu trong lúc chờ.\n  - button \"Thử ca mẫu\"\n  - button \"Chọn ảnh QR\"\n  - button \"Tin nhắn\"\n  - button \"Đối chiếu ảnh & QR\"\n  - text: Có thể kéo thả ảnh vào vùng quét.\n  - heading \"Phân tích bổ sung\" [level=2]\n  - text: Đọc cấu trúc liên kết, đối chiếu thương hiệu hoặc tra cứu các ca lịch sử.\n  - group:\n    - tablist:\n      - tab \"Tổng quan\"\n      - tab \"Thương hiệu\"\n      - tab \"URL X-Ray\" [selected]\n      - tab \"Ca tương tự\"\n      - tab \"Chi tiết ML\"\n  - button \"Brand Detector & URL X-Ray\"\n  - button \"Tìm ca phishing tương tự\"\n  - heading \"Cấu trúc URL và thương hiệu\" [level=3]\n  - button \"Thu gọn Cấu trúc URL và thương hiệu\"\n  - text: Máy chủ phản hồi chậm. Vui lòng thử lại.\n  - button \"Thử phân tích lại\"\n  - text: Ảnh được đọc trong trình duyệt. Máy chủ chỉ nhận URL khi bạn yêu cầu phân tích. Hãy tránh gửi liên kết có mật khẩu hoặc mã riêng tư."
+    }
+  ],
+  "requests": [
+    {
+      "event": "request",
+      "at": 1796459416566,
+      "body": {
+        "url": "https://napas.com.vn/"
+      }
+    }
+  ],
+  "page_errors": [],
+  "js_sha256": "6b8800aab580804a589d5d909275b03ac2bc98e82128d46e709612142db98562",
+  "browser": "158.0.8127.18",
+  "passed": 0,
+  "failed": 1,
+  "status": "failed"
+}
