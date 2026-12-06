@@ -1,0 +1,20 @@
+--- kd_bronze_neural.py
++++ kd_bronze_neural.py
+@@ -179,7 +179,7 @@
+         yield indices
+ 
+ 
+-def fit_neural(family, profile, X, q, weights, seed):
++def fit_neural(family, profile, X, q, weights, seed, *, after_step=None):
+     """Fit a named Student with an equal update budget across target modes.
+ 
+     X is right-padded UTF-8 tokens for byte_cnn and CSR TF-IDF for sparse_mlp.
+@@ -220,6 +220,8 @@
+                 second_moment[name] *= 0.999
+                 second_moment[name] += 0.001 * gradient**2
+                 value -= step_size * first_moment[name] / (np.sqrt(second_moment[name]) + eps)
++            if after_step is not None:
++                after_step(model, step)
+     if any(not np.isfinite(value).all() for value in model.parameters.values()):
+         raise RuntimeError("Non-finite Student parameters after fixed budget.")
+     return model

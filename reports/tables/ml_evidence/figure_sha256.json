@@ -1,0 +1,21 @@
+{
+  "learning_curves/char_cnn.svg": "bab92df51afe8e4bdbbd176f65ad2e25e7e2b14d98677b3f61a61ec167961d24",
+  "learning_curves/fasttext_style.svg": "8b6d3306a157c4151f1d7daf8cbea2cf3865f0e1c7013864595b243bf443fd9e",
+  "learning_curves/ft_transformer.svg": "e33be17800b7f3cd32496014784e1fb3ced427c95268ac58bafac01fb031f165",
+  "learning_curves/mlp_e1.svg": "0dfd44ca2b917807dbdffbc5148cd0e0521c31f11e214cf7dfd3bf77e3fca259",
+  "learning_curves/mlp_e2_v0.svg": "6a8f946708664d451a22fcbd06635a429f94df8a4416faae4ac86d7b9dd8f42a",
+  "learning_curves/mlp_e2_v1.svg": "dde2c31a0cdd2fb89691904dfa6e486fe4895b43d3ffc51eb8eb7f446fa55e70",
+  "learning_curves/pretrained_url_transformer.svg": "16272d252fcb0d3aafbd23054692dbe6ebb546f6f6320e2bae1804ae6f19b30f",
+  "learning_curves/student_byte_cnn_large.svg": "fb23635bea7ace6441047e21f85f137e00401c3ca817177ac8f2debe36be7bca",
+  "learning_curves/student_byte_cnn_small.svg": "11d194355f61cc499ea7fcb18869379eb118a479b69fc08f21b171c219790571",
+  "learning_curves/student_mlp_core_kd.svg": "84d31250b609e11a61612b8ac16c2f1c80853bde5200e0edaa43484b0023bd0f",
+  "learning_curves/student_mlp_hard.svg": "7a1bf415bef880362fc9c28ed397b630e1d72ed4f1dc01eb85af672e38cdef2d",
+  "learning_curves/student_mlp_kd.svg": "1736078fe579f2cd98d2038702beb1c52ee9c01101b2c506bb8cbe6d91f62296",
+  "learning_curves/student_mlp_kd_release_vocab.svg": "210606719a779a51cc8d16e3a0ace67720af887dc804a7f2cb3bcb5353ec3528",
+  "learning_curves/terminal_cv_gaps.svg": "68c134f36f578ec9a946b08b27502892b293e29ed94f26186225160f753e514b",
+  "ml_evidence/architectures.svg": "5caff536394c60dab8dea0db09814fca3d601dc4407e6d55fbc0019ac7c9f330",
+  "official_test/confusion_matrices.svg": "9f4a4357aba7e7492831f9d0775bc8e64bed2a661207ddf88855024b12920aea",
+  "official_test/pr.svg": "1e6016ee45c77fd65e0aa0a09df302c320e1421bddddf705ae1df2c2dbc02ed0",
+  "official_test/roc.svg": "af4d9de4215820cfe7d2d0f564ac398b6d0f1e0637bb01071dbed0381b8fd04c",
+  "official_test/score_distribution.svg": "51162c557f24616ea4c0bd9ef99d247768933d43457916356977fd9b17964bd8"
+}

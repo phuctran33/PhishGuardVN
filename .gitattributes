@@ -72,3 +72,21 @@ mobile/packages/phishguard_features/assets/*.txt text eol=lf
 # Preserve reproducible Android Student data-package bytes.
 /artifacts/student_mlp_android/*.json text eol=lf
 /artifacts/student_mlp_android/*.gz -text
+
+# Research evidence records file and figure hashes across checkouts.
+/reports/tables/04_cv_summary.csv text eol=lf
+/reports/tables/learning_curves/*.csv text eol=lf
+/reports/tables/learning_curves/*.json text eol=lf
+/reports/tables/ml_evidence/*.csv text eol=lf
+/reports/tables/ml_evidence/*.json text eol=lf
+/reports/tables/official_test/*.csv text eol=lf
+/reports/tables/official_test/*.json text eol=lf
+/reports/tables/official_test/*.gz -text
+/reports/tables/student_kd/*.csv text eol=lf
+/reports/tables/student_kd/*.json text eol=lf
+/reports/tables/student_kd/*.gz -text
+/reports/figures/learning_curves/*.svg text eol=lf
+/reports/figures/ml_evidence/*.svg text eol=lf
+/reports/figures/official_test/*.svg text eol=lf
+/artifacts/official_test_controls/*.joblib -text
+/scripts/kd_bronze_observer.patch text eol=lf whitespace=-blank-at-eol

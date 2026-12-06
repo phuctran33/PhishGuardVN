@@ -1,0 +1,861 @@
+{
+  "scope": "diagnostic_replay",
+  "pinned_source_revision": "8389b371728d4aab8246c0cf9606eb788a8e0365",
+  "model_source_sha256": "b11232ba6e205726bb9470d6ef78fedd11df0fc7bae11812568d84e4e500cb43",
+  "observer_patch_sha256": "3e81875c30298d420b0935d4aa524e217c4067113fdd0e5cd9ed347cf54a7759",
+  "research_manifest_sha256": "c48a9580ec236e4de3a230d62a477b0773481e14694d76725fae0e1085032bb3",
+  "environment": {
+    "python": "3.11.17",
+    "platform": "macOS-14.6.1-arm64-arm-64bit",
+    "versions": {
+      "numpy": "2.4.6",
+      "scipy": "1.17.1",
+      "pandas": "3.1.0",
+      "scikit-learn": "1.9.1",
+      "threadpoolctl": "3.8.0"
+    }
+  },
+  "archived_outputs": {
+    "mlp_final_oof.csv.gz": "f37460bb02412f4a261f47aa57baaa7bcc69d5e7ae888a488f3e0a14c1e9cced",
+    "screen_oof.csv.gz": "a060df2d75b05b370e81aa4dc9bb0063bd01a199c4437305d379ff1f8905de0c",
+    "teacher_bronze_scores.csv.gz": "c4ad38d4c198d7359cbeababb4ef9bf6a18152298f1e96e6a880d98ec0f4985c",
+    "mlp_compression.csv": "b8c521f090795f0843a4f247cefe9e7e51a0f9a80c67516cfaea8084a2cd47ed",
+    "mlp_compression_oof.csv.gz": "367c8e46bbcb2b35d47df21b8df8e13a1a5ef39fc579d8a52a56a87b3f121c2c",
+    "mlp_final_paired_ap.csv": "9c259a9b84336db5e98509b050f5ef168bb57e259b955da797d11108591f1d4c"
+  },
+  "hard_classification_metrics": "BCE, accuracy and AP use hard labels on Core fitting or held rows.",
+  "training_objective": "Weighted BCE with q_core=(1-alpha)*hard+alpha*TeacherScore and q_bronze=TeacherScore. Bronze weights total 0.25 times Core weights. No Bronze hard labels are used.",
+  "monitor": "After actual optimizer steps 1, 32, 64, ..., 384. Train seconds elapsed between observations excluding diagnostic scoring. No stopping or threshold selection.",
+  "metrics_sha256": "46b703ae84d68fcf71df0544e460e9846a507362ee0d37528c63698e32c80ff3",
+  "runs": [
+    {
+      "model": "student_mlp_hard",
+      "context": "0",
+      "family": "sparse_mlp",
+      "profile": "large",
+      "seed": 49,
+      "alpha": 0.0,
+      "train_support": 8719,
+      "validation_support": 4359,
+      "bronze_rows": 0,
+      "train_phishing": 1383,
+      "validation_phishing": 691,
+      "core_ids_sha256": "9293a0db58db31c33ad75444eaa89cde10adc541d211f3888dc84edfd2493d88",
+      "validation_ids_sha256": "bb44209eab2405fb2391da47479f3d6016629a951bdf886433b98c8f3015b713",
+      "bronze_ids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "teacher_core_score_mean": null,
+      "teacher_bronze_score_mean": null,
+      "bronze_weight": null,
+      "monitoring_threshold": 0.5,
+      "input_width": 4096,
+      "total_parameters": 262273,
+      "parameter_shapes": {
+        "first_weight": [
+          4096,
+          64
+        ],
+        "first_bias": [
+          64
+        ],
+        "output_weight": [
+          64
+        ],
+        "output_bias": [
+          1
+        ]
+      },
+      "parameter_bytes": 1049092,
+      "train_seconds": 0.5657803350186441,
+      "steps": 384,
+      "batch_size": 128,
+      "learning_rate": 0.003,
+      "optimizer": "Adam",
+      "dropout": 0.0,
+      "end_score_max_abs_delta_vs_archive": 0.4139518439769745,
+      "historical_teacher_sha256": "0105248c8b6fb98bdde802aaf5c9689a9f6cec3379061465cb20d28ee67dfc68",
+      "historical_held_score_parity": 0.0
+    },
+    {
+      "model": "student_mlp_core_kd",
+      "context": "0",
+      "family": "sparse_mlp",
+      "profile": "large",
+      "seed": 49,
+      "alpha": 0.9,
+      "train_support": 8719,
+      "validation_support": 4359,
+      "bronze_rows": 0,
+      "train_phishing": 1383,
+      "validation_phishing": 691,
+      "core_ids_sha256": "9293a0db58db31c33ad75444eaa89cde10adc541d211f3888dc84edfd2493d88",
+      "validation_ids_sha256": "bb44209eab2405fb2391da47479f3d6016629a951bdf886433b98c8f3015b713",
+      "bronze_ids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "teacher_core_score_mean": 0.16457962620090333,
+      "teacher_bronze_score_mean": null,
+      "bronze_weight": null,
+      "monitoring_threshold": 0.5,
+      "input_width": 4096,
+      "total_parameters": 262273,
+      "parameter_shapes": {
+        "first_weight": [
+          4096,
+          64
+        ],
+        "first_bias": [
+          64
+        ],
+        "output_weight": [
+          64
+        ],
+        "output_bias": [
+          1
+        ]
+      },
+      "parameter_bytes": 1049092,
+      "train_seconds": 0.5569344989780802,
+      "steps": 384,
+      "batch_size": 128,
+      "learning_rate": 0.003,
+      "optimizer": "Adam",
+      "dropout": 0.0,
+      "end_score_max_abs_delta_vs_archive": 0.2819698452949524,
+      "historical_teacher_sha256": "0105248c8b6fb98bdde802aaf5c9689a9f6cec3379061465cb20d28ee67dfc68",
+      "historical_held_score_parity": 0.0
+    },
+    {
+      "model": "student_mlp_kd",
+      "context": "0",
+      "family": "sparse_mlp",
+      "profile": "large",
+      "seed": 49,
+      "alpha": 0.9,
+      "train_support": 8719,
+      "validation_support": 4359,
+      "bronze_rows": 8192,
+      "train_phishing": 1383,
+      "validation_phishing": 691,
+      "core_ids_sha256": "9293a0db58db31c33ad75444eaa89cde10adc541d211f3888dc84edfd2493d88",
+      "validation_ids_sha256": "bb44209eab2405fb2391da47479f3d6016629a951bdf886433b98c8f3015b713",
+      "bronze_ids_sha256": "9171862bcdac7cb1ad348d0ec56b751a74762b7d3468349f1f38fcd505c0b796",
+      "teacher_core_score_mean": 0.16457962620090333,
+      "teacher_bronze_score_mean": 0.6774785073913185,
+      "bronze_weight": 0.266082763671875,
+      "monitoring_threshold": 0.5,
+      "input_width": 4096,
+      "total_parameters": 262273,
+      "parameter_shapes": {
+        "first_weight": [
+          4096,
+          64
+        ],
+        "first_bias": [
+          64
+        ],
+        "output_weight": [
+          64
+        ],
+        "output_bias": [
+          1
+        ]
+      },
+      "parameter_bytes": 1049092,
+      "train_seconds": 0.5984846640203614,
+      "steps": 384,
+      "batch_size": 128,
+      "learning_rate": 0.003,
+      "optimizer": "Adam",
+      "dropout": 0.0,
+      "end_score_max_abs_delta_vs_archive": 0.22585929930210114,
+      "historical_teacher_sha256": "0105248c8b6fb98bdde802aaf5c9689a9f6cec3379061465cb20d28ee67dfc68",
+      "historical_held_score_parity": 0.0
+    },
+    {
+      "model": "student_byte_cnn_small",
+      "context": "0",
+      "family": "byte_cnn",
+      "profile": "small",
+      "seed": 42,
+      "alpha": 0.9,
+      "train_support": 8719,
+      "validation_support": 4359,
+      "bronze_rows": 2048,
+      "train_phishing": 1383,
+      "validation_phishing": 691,
+      "core_ids_sha256": "9293a0db58db31c33ad75444eaa89cde10adc541d211f3888dc84edfd2493d88",
+      "validation_ids_sha256": "bb44209eab2405fb2391da47479f3d6016629a951bdf886433b98c8f3015b713",
+      "bronze_ids_sha256": "7dda6445493b69729566c95ed6b2b8a57f9b3336a7e71524f0fc9ac6de06d4d9",
+      "teacher_core_score_mean": 0.16457962620090333,
+      "teacher_bronze_score_mean": 0.674508364515159,
+      "bronze_weight": 1.0643310546875,
+      "monitoring_threshold": 0.5,
+      "input_width": 128,
+      "total_parameters": 2055,
+      "parameter_shapes": {
+        "embedding": [
+          257,
+          6
+        ],
+        "kernel": [
+          30,
+          16
+        ],
+        "conv_bias": [
+          16
+        ],
+        "output_weight": [
+          16
+        ],
+        "output_bias": [
+          1
+        ]
+      },
+      "parameter_bytes": 8220,
+      "train_seconds": 0.6213796689698938,
+      "steps": 384,
+      "batch_size": 128,
+      "learning_rate": 0.003,
+      "optimizer": "Adam",
+      "dropout": 0.0,
+      "end_score_max_abs_delta_vs_archive": 3.2782554626464844e-07,
+      "historical_teacher_sha256": "0105248c8b6fb98bdde802aaf5c9689a9f6cec3379061465cb20d28ee67dfc68",
+      "historical_held_score_parity": 0.0
+    },
+    {
+      "model": "student_byte_cnn_large",
+      "context": "0",
+      "family": "byte_cnn",
+      "profile": "large",
+      "seed": 42,
+      "alpha": 0.9,
+      "train_support": 8719,
+      "validation_support": 4359,
+      "bronze_rows": 2048,
+      "train_phishing": 1383,
+      "validation_phishing": 691,
+      "core_ids_sha256": "9293a0db58db31c33ad75444eaa89cde10adc541d211f3888dc84edfd2493d88",
+      "validation_ids_sha256": "bb44209eab2405fb2391da47479f3d6016629a951bdf886433b98c8f3015b713",
+      "bronze_ids_sha256": "7dda6445493b69729566c95ed6b2b8a57f9b3336a7e71524f0fc9ac6de06d4d9",
+      "teacher_core_score_mean": 0.16457962620090333,
+      "teacher_bronze_score_mean": 0.674508364515159,
+      "bronze_weight": 1.0643310546875,
+      "monitoring_threshold": 0.5,
+      "input_width": 128,
+      "total_parameters": 3065,
+      "parameter_shapes": {
+        "embedding": [
+          257,
+          8
+        ],
+        "kernel": [
+          40,
+          24
+        ],
+        "conv_bias": [
+          24
+        ],
+        "output_weight": [
+          24
+        ],
+        "output_bias": [
+          1
+        ]
+      },
+      "parameter_bytes": 12260,
+      "train_seconds": 0.9557250429934356,
+      "steps": 384,
+      "batch_size": 128,
+      "learning_rate": 0.003,
+      "optimizer": "Adam",
+      "dropout": 0.0,
+      "end_score_max_abs_delta_vs_archive": 3.5762786865234375e-07,
+      "historical_teacher_sha256": "0105248c8b6fb98bdde802aaf5c9689a9f6cec3379061465cb20d28ee67dfc68",
+      "historical_held_score_parity": 0.0
+    },
+    {
+      "model": "student_mlp_hard",
+      "context": "1",
+      "family": "sparse_mlp",
+      "profile": "large",
+      "seed": 49,
+      "alpha": 0.0,
+      "train_support": 8719,
+      "validation_support": 4359,
+      "bronze_rows": 0,
+      "train_phishing": 1383,
+      "validation_phishing": 691,
+      "core_ids_sha256": "9a6646dde7bebce99bb876fe714a57cbeaa1815009007801f31d956d22aaaa58",
+      "validation_ids_sha256": "1b68df822f9fea3e67ce2be1f15e4ef1e368b9e0e36d53e68b4c93c3a8714736",
+      "bronze_ids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "teacher_core_score_mean": null,
+      "teacher_bronze_score_mean": null,
+      "bronze_weight": null,
+      "monitoring_threshold": 0.5,
+      "input_width": 4096,
+      "total_parameters": 262273,
+      "parameter_shapes": {
+        "first_weight": [
+          4096,
+          64
+        ],
+        "first_bias": [
+          64
+        ],
+        "output_weight": [
+          64
+        ],
+        "output_bias": [
+          1
+        ]
+      },
+      "parameter_bytes": 1049092,
+      "train_seconds": 0.5719250819529407,
+      "steps": 384,
+      "batch_size": 128,
+      "learning_rate": 0.003,
+      "optimizer": "Adam",
+      "dropout": 0.0,
+      "end_score_max_abs_delta_vs_archive": 0.8713146448135376,
+      "historical_teacher_sha256": "cceb4befb84eaf9207e9ac74acc27214b7ec4a189dfcd8d79a2533e86e1c0923",
+      "historical_held_score_parity": 0.0
+    },
+    {
+      "model": "student_mlp_core_kd",
+      "context": "1",
+      "family": "sparse_mlp",
+      "profile": "large",
+      "seed": 49,
+      "alpha": 0.9,
+      "train_support": 8719,
+      "validation_support": 4359,
+      "bronze_rows": 0,
+      "train_phishing": 1383,
+      "validation_phishing": 691,
+      "core_ids_sha256": "9a6646dde7bebce99bb876fe714a57cbeaa1815009007801f31d956d22aaaa58",
+      "validation_ids_sha256": "1b68df822f9fea3e67ce2be1f15e4ef1e368b9e0e36d53e68b4c93c3a8714736",
+      "bronze_ids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "teacher_core_score_mean": 0.16437948670516078,
+      "teacher_bronze_score_mean": null,
+      "bronze_weight": null,
+      "monitoring_threshold": 0.5,
+      "input_width": 4096,
+      "total_parameters": 262273,
+      "parameter_shapes": {
+        "first_weight": [
+          4096,
+          64
+        ],
+        "first_bias": [
+          64
+        ],
+        "output_weight": [
+          64
+        ],
+        "output_bias": [
+          1
+        ]
+      },
+      "parameter_bytes": 1049092,
+      "train_seconds": 0.5805402919650078,
+      "steps": 384,
+      "batch_size": 128,
+      "learning_rate": 0.003,
+      "optimizer": "Adam",
+      "dropout": 0.0,
+      "end_score_max_abs_delta_vs_archive": 0.6700430512428284,
+      "historical_teacher_sha256": "cceb4befb84eaf9207e9ac74acc27214b7ec4a189dfcd8d79a2533e86e1c0923",
+      "historical_held_score_parity": 0.0
+    },
+    {
+      "model": "student_mlp_kd",
+      "context": "1",
+      "family": "sparse_mlp",
+      "profile": "large",
+      "seed": 49,
+      "alpha": 0.9,
+      "train_support": 8719,
+      "validation_support": 4359,
+      "bronze_rows": 8192,
+      "train_phishing": 1383,
+      "validation_phishing": 691,
+      "core_ids_sha256": "9a6646dde7bebce99bb876fe714a57cbeaa1815009007801f31d956d22aaaa58",
+      "validation_ids_sha256": "1b68df822f9fea3e67ce2be1f15e4ef1e368b9e0e36d53e68b4c93c3a8714736",
+      "bronze_ids_sha256": "73c4d3e5e06a48fae3202178643a16b08eeddd9647ed42abd1ddedd26db75c2f",
+      "teacher_core_score_mean": 0.16437948670516078,
+      "teacher_bronze_score_mean": 0.6611515791714113,
+      "bronze_weight": 0.266082763671875,
+      "monitoring_threshold": 0.5,
+      "input_width": 4096,
+      "total_parameters": 262273,
+      "parameter_shapes": {
+        "first_weight": [
+          4096,
+          64
+        ],
+        "first_bias": [
+          64
+        ],
+        "output_weight": [
+          64
+        ],
+        "output_bias": [
+          1
+        ]
+      },
+      "parameter_bytes": 1049092,
+      "train_seconds": 0.6026231249852572,
+      "steps": 384,
+      "batch_size": 128,
+      "learning_rate": 0.003,
+      "optimizer": "Adam",
+      "dropout": 0.0,
+      "end_score_max_abs_delta_vs_archive": 0.7550114691257477,
+      "historical_teacher_sha256": "cceb4befb84eaf9207e9ac74acc27214b7ec4a189dfcd8d79a2533e86e1c0923",
+      "historical_held_score_parity": 0.0
+    },
+    {
+      "model": "student_byte_cnn_small",
+      "context": "1",
+      "family": "byte_cnn",
+      "profile": "small",
+      "seed": 42,
+      "alpha": 0.9,
+      "train_support": 8719,
+      "validation_support": 4359,
+      "bronze_rows": 2048,
+      "train_phishing": 1383,
+      "validation_phishing": 691,
+      "core_ids_sha256": "9a6646dde7bebce99bb876fe714a57cbeaa1815009007801f31d956d22aaaa58",
+      "validation_ids_sha256": "1b68df822f9fea3e67ce2be1f15e4ef1e368b9e0e36d53e68b4c93c3a8714736",
+      "bronze_ids_sha256": "b7e6b823a1686a15ee57263fff7d4cd3c01f971072afab9d74fa3f82c827e9ee",
+      "teacher_core_score_mean": 0.16437948670516078,
+      "teacher_bronze_score_mean": 0.6540280021007785,
+      "bronze_weight": 1.0643310546875,
+      "monitoring_threshold": 0.5,
+      "input_width": 128,
+      "total_parameters": 2055,
+      "parameter_shapes": {
+        "embedding": [
+          257,
+          6
+        ],
+        "kernel": [
+          30,
+          16
+        ],
+        "conv_bias": [
+          16
+        ],
+        "output_weight": [
+          16
+        ],
+        "output_bias": [
+          1
+        ]
+      },
+      "parameter_bytes": 8220,
+      "train_seconds": 0.5963854140718468,
+      "steps": 384,
+      "batch_size": 128,
+      "learning_rate": 0.003,
+      "optimizer": "Adam",
+      "dropout": 0.0,
+      "end_score_max_abs_delta_vs_archive": 3.5762786865234375e-07,
+      "historical_teacher_sha256": "cceb4befb84eaf9207e9ac74acc27214b7ec4a189dfcd8d79a2533e86e1c0923",
+      "historical_held_score_parity": 0.0
+    },
+    {
+      "model": "student_byte_cnn_large",
+      "context": "1",
+      "family": "byte_cnn",
+      "profile": "large",
+      "seed": 42,
+      "alpha": 0.9,
+      "train_support": 8719,
+      "validation_support": 4359,
+      "bronze_rows": 2048,
+      "train_phishing": 1383,
+      "validation_phishing": 691,
+      "core_ids_sha256": "9a6646dde7bebce99bb876fe714a57cbeaa1815009007801f31d956d22aaaa58",
+      "validation_ids_sha256": "1b68df822f9fea3e67ce2be1f15e4ef1e368b9e0e36d53e68b4c93c3a8714736",
+      "bronze_ids_sha256": "b7e6b823a1686a15ee57263fff7d4cd3c01f971072afab9d74fa3f82c827e9ee",
+      "teacher_core_score_mean": 0.16437948670516078,
+      "teacher_bronze_score_mean": 0.6540280021007785,
+      "bronze_weight": 1.0643310546875,
+      "monitoring_threshold": 0.5,
+      "input_width": 128,
+      "total_parameters": 3065,
+      "parameter_shapes": {
+        "embedding": [
+          257,
+          8
+        ],
+        "kernel": [
+          40,
+          24
+        ],
+        "conv_bias": [
+          24
+        ],
+        "output_weight": [
+          24
+        ],
+        "output_bias": [
+          1
+        ]
+      },
+      "parameter_bytes": 12260,
+      "train_seconds": 0.9583203750080429,
+      "steps": 384,
+      "batch_size": 128,
+      "learning_rate": 0.003,
+      "optimizer": "Adam",
+      "dropout": 0.0,
+      "end_score_max_abs_delta_vs_archive": 4.172325134277344e-07,
+      "historical_teacher_sha256": "cceb4befb84eaf9207e9ac74acc27214b7ec4a189dfcd8d79a2533e86e1c0923",
+      "historical_held_score_parity": 0.0
+    },
+    {
+      "model": "student_mlp_hard",
+      "context": "2",
+      "family": "sparse_mlp",
+      "profile": "large",
+      "seed": 49,
+      "alpha": 0.0,
+      "train_support": 8718,
+      "validation_support": 4360,
+      "bronze_rows": 0,
+      "train_phishing": 1382,
+      "validation_phishing": 692,
+      "core_ids_sha256": "2f88f1d159746a8388027a595e09d29837fc6d446d92c05562de6087543790fb",
+      "validation_ids_sha256": "4fa168f676caa97fd6b0c0e7b557b830245720d991199a4b8086abf3093a4b6e",
+      "bronze_ids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "teacher_core_score_mean": null,
+      "teacher_bronze_score_mean": null,
+      "bronze_weight": null,
+      "monitoring_threshold": 0.5,
+      "input_width": 4096,
+      "total_parameters": 262273,
+      "parameter_shapes": {
+        "first_weight": [
+          4096,
+          64
+        ],
+        "first_bias": [
+          64
+        ],
+        "output_weight": [
+          64
+        ],
+        "output_bias": [
+          1
+        ]
+      },
+      "parameter_bytes": 1049092,
+      "train_seconds": 0.5532184159383178,
+      "steps": 384,
+      "batch_size": 128,
+      "learning_rate": 0.003,
+      "optimizer": "Adam",
+      "dropout": 0.0,
+      "end_score_max_abs_delta_vs_archive": 0.6795831918716431,
+      "historical_teacher_sha256": "c500428a9b6f2d446d00c173dbf024dead774b69607cf91feec6ecd9d8f05563",
+      "historical_held_score_parity": 0.0
+    },
+    {
+      "model": "student_mlp_core_kd",
+      "context": "2",
+      "family": "sparse_mlp",
+      "profile": "large",
+      "seed": 49,
+      "alpha": 0.9,
+      "train_support": 8718,
+      "validation_support": 4360,
+      "bronze_rows": 0,
+      "train_phishing": 1382,
+      "validation_phishing": 692,
+      "core_ids_sha256": "2f88f1d159746a8388027a595e09d29837fc6d446d92c05562de6087543790fb",
+      "validation_ids_sha256": "4fa168f676caa97fd6b0c0e7b557b830245720d991199a4b8086abf3093a4b6e",
+      "bronze_ids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "teacher_core_score_mean": 0.16321719972088194,
+      "teacher_bronze_score_mean": null,
+      "bronze_weight": null,
+      "monitoring_threshold": 0.5,
+      "input_width": 4096,
+      "total_parameters": 262273,
+      "parameter_shapes": {
+        "first_weight": [
+          4096,
+          64
+        ],
+        "first_bias": [
+          64
+        ],
+        "output_weight": [
+          64
+        ],
+        "output_bias": [
+          1
+        ]
+      },
+      "parameter_bytes": 1049092,
+      "train_seconds": 0.5594614609435666,
+      "steps": 384,
+      "batch_size": 128,
+      "learning_rate": 0.003,
+      "optimizer": "Adam",
+      "dropout": 0.0,
+      "end_score_max_abs_delta_vs_archive": 0.5427415072917938,
+      "historical_teacher_sha256": "c500428a9b6f2d446d00c173dbf024dead774b69607cf91feec6ecd9d8f05563",
+      "historical_held_score_parity": 0.0
+    },
+    {
+      "model": "student_mlp_kd",
+      "context": "2",
+      "family": "sparse_mlp",
+      "profile": "large",
+      "seed": 49,
+      "alpha": 0.9,
+      "train_support": 8718,
+      "validation_support": 4360,
+      "bronze_rows": 8192,
+      "train_phishing": 1382,
+      "validation_phishing": 692,
+      "core_ids_sha256": "2f88f1d159746a8388027a595e09d29837fc6d446d92c05562de6087543790fb",
+      "validation_ids_sha256": "4fa168f676caa97fd6b0c0e7b557b830245720d991199a4b8086abf3093a4b6e",
+      "bronze_ids_sha256": "567d691b043f5b4b66666959994b36435c75db3c516eeb732191ad56574a2abd",
+      "teacher_core_score_mean": 0.16321719972088194,
+      "teacher_bronze_score_mean": 0.6876979364868343,
+      "bronze_weight": 0.26605224609375,
+      "monitoring_threshold": 0.5,
+      "input_width": 4096,
+      "total_parameters": 262273,
+      "parameter_shapes": {
+        "first_weight": [
+          4096,
+          64
+        ],
+        "first_bias": [
+          64
+        ],
+        "output_weight": [
+          64
+        ],
+        "output_bias": [
+          1
+        ]
+      },
+      "parameter_bytes": 1049092,
+      "train_seconds": 0.6126185420434922,
+      "steps": 384,
+      "batch_size": 128,
+      "learning_rate": 0.003,
+      "optimizer": "Adam",
+      "dropout": 0.0,
+      "end_score_max_abs_delta_vs_archive": 0.40296386182308197,
+      "historical_teacher_sha256": "c500428a9b6f2d446d00c173dbf024dead774b69607cf91feec6ecd9d8f05563",
+      "historical_held_score_parity": 0.0
+    },
+    {
+      "model": "student_byte_cnn_small",
+      "context": "2",
+      "family": "byte_cnn",
+      "profile": "small",
+      "seed": 42,
+      "alpha": 0.9,
+      "train_support": 8718,
+      "validation_support": 4360,
+      "bronze_rows": 2048,
+      "train_phishing": 1382,
+      "validation_phishing": 692,
+      "core_ids_sha256": "2f88f1d159746a8388027a595e09d29837fc6d446d92c05562de6087543790fb",
+      "validation_ids_sha256": "4fa168f676caa97fd6b0c0e7b557b830245720d991199a4b8086abf3093a4b6e",
+      "bronze_ids_sha256": "7be7f1b1e2bc84f8fdae0103935edf47d345d0793ed2d6e94abc8b8d20914f07",
+      "teacher_core_score_mean": 0.16321719972088194,
+      "teacher_bronze_score_mean": 0.6859791839997542,
+      "bronze_weight": 1.064208984375,
+      "monitoring_threshold": 0.5,
+      "input_width": 128,
+      "total_parameters": 2055,
+      "parameter_shapes": {
+        "embedding": [
+          257,
+          6
+        ],
+        "kernel": [
+          30,
+          16
+        ],
+        "conv_bias": [
+          16
+        ],
+        "output_weight": [
+          16
+        ],
+        "output_bias": [
+          1
+        ]
+      },
+      "parameter_bytes": 8220,
+      "train_seconds": 0.6151072090433445,
+      "steps": 384,
+      "batch_size": 128,
+      "learning_rate": 0.003,
+      "optimizer": "Adam",
+      "dropout": 0.0,
+      "end_score_max_abs_delta_vs_archive": 2.980232238769531e-07,
+      "historical_teacher_sha256": "c500428a9b6f2d446d00c173dbf024dead774b69607cf91feec6ecd9d8f05563",
+      "historical_held_score_parity": 0.0
+    },
+    {
+      "model": "student_byte_cnn_large",
+      "context": "2",
+      "family": "byte_cnn",
+      "profile": "large",
+      "seed": 42,
+      "alpha": 0.9,
+      "train_support": 8718,
+      "validation_support": 4360,
+      "bronze_rows": 2048,
+      "train_phishing": 1382,
+      "validation_phishing": 692,
+      "core_ids_sha256": "2f88f1d159746a8388027a595e09d29837fc6d446d92c05562de6087543790fb",
+      "validation_ids_sha256": "4fa168f676caa97fd6b0c0e7b557b830245720d991199a4b8086abf3093a4b6e",
+      "bronze_ids_sha256": "7be7f1b1e2bc84f8fdae0103935edf47d345d0793ed2d6e94abc8b8d20914f07",
+      "teacher_core_score_mean": 0.16321719972088194,
+      "teacher_bronze_score_mean": 0.6859791839997542,
+      "bronze_weight": 1.064208984375,
+      "monitoring_threshold": 0.5,
+      "input_width": 128,
+      "total_parameters": 3065,
+      "parameter_shapes": {
+        "embedding": [
+          257,
+          8
+        ],
+        "kernel": [
+          40,
+          24
+        ],
+        "conv_bias": [
+          24
+        ],
+        "output_weight": [
+          24
+        ],
+        "output_bias": [
+          1
+        ]
+      },
+      "parameter_bytes": 12260,
+      "train_seconds": 1.0099499170610216,
+      "steps": 384,
+      "batch_size": 128,
+      "learning_rate": 0.003,
+      "optimizer": "Adam",
+      "dropout": 0.0,
+      "end_score_max_abs_delta_vs_archive": 3.8743019104003906e-07,
+      "historical_teacher_sha256": "c500428a9b6f2d446d00c173dbf024dead774b69607cf91feec6ecd9d8f05563",
+      "historical_held_score_parity": 0.0
+    },
+    {
+      "model": "student_mlp_kd",
+      "context": "full_train",
+      "family": "sparse_mlp",
+      "profile": "large",
+      "seed": 49,
+      "alpha": 0.9,
+      "train_support": 13078,
+      "validation_support": 1585,
+      "bronze_rows": 8192,
+      "train_phishing": 2074,
+      "validation_phishing": 24,
+      "core_ids_sha256": "9a472631fa44a43c5ac7c30826985b72b46c39c0a8d98461ac488eb5bf335f65",
+      "validation_ids_sha256": "2df04402f6556aa316abdbfd815a5e9641c34839f86f69f9bcafb24aa9f2e04a",
+      "bronze_ids_sha256": "4670c299ba7fcb225fb0210923f7ac30f970d073fb796958678088b0d5e4f7ed",
+      "teacher_core_score_mean": 0.16309615293884022,
+      "teacher_bronze_score_mean": 0.6746393060408482,
+      "bronze_weight": 0.39910888671875,
+      "monitoring_threshold": 0.5,
+      "input_width": 4096,
+      "total_parameters": 262273,
+      "parameter_shapes": {
+        "first_weight": [
+          4096,
+          64
+        ],
+        "first_bias": [
+          64
+        ],
+        "output_weight": [
+          64
+        ],
+        "output_bias": [
+          1
+        ]
+      },
+      "parameter_bytes": 1049092,
+      "train_seconds": 0.43853474999195896,
+      "steps": 384,
+      "batch_size": 128,
+      "learning_rate": 0.003,
+      "optimizer": "Adam",
+      "dropout": 0.0,
+      "teacher": "released full-Train Teacher v2",
+      "vocabulary_scope": "refit_vocabulary",
+      "validation_bronze_domain_exclusions": 0
+    },
+    {
+      "model": "student_mlp_kd_release_vocab",
+      "context": "full_train",
+      "family": "sparse_mlp",
+      "profile": "large",
+      "seed": 49,
+      "alpha": 0.9,
+      "train_support": 13078,
+      "validation_support": 1585,
+      "bronze_rows": 8192,
+      "train_phishing": 2074,
+      "validation_phishing": 24,
+      "core_ids_sha256": "9a472631fa44a43c5ac7c30826985b72b46c39c0a8d98461ac488eb5bf335f65",
+      "validation_ids_sha256": "2df04402f6556aa316abdbfd815a5e9641c34839f86f69f9bcafb24aa9f2e04a",
+      "bronze_ids_sha256": "4670c299ba7fcb225fb0210923f7ac30f970d073fb796958678088b0d5e4f7ed",
+      "teacher_core_score_mean": 0.16309615293884022,
+      "teacher_bronze_score_mean": 0.6746393060408482,
+      "bronze_weight": 0.39910888671875,
+      "monitoring_threshold": 0.5,
+      "input_width": 4096,
+      "total_parameters": 262273,
+      "parameter_shapes": {
+        "first_weight": [
+          4096,
+          64
+        ],
+        "first_bias": [
+          64
+        ],
+        "output_weight": [
+          64
+        ],
+        "output_bias": [
+          1
+        ]
+      },
+      "parameter_bytes": 1049092,
+      "train_seconds": 0.46710758400149643,
+      "steps": 384,
+      "batch_size": 128,
+      "learning_rate": 0.003,
+      "optimizer": "Adam",
+      "dropout": 0.0,
+      "teacher": "released full-Train Teacher v2",
+      "vocabulary_scope": "frozen_release_vocabulary",
+      "validation_bronze_domain_exclusions": 0
+    }
+  ],
+  "derived_study_files_sha256": {
+    "historical_kd_effect.csv": "9c259a9b84336db5e98509b050f5ef168bb57e259b955da797d11108591f1d4c",
+    "quantization_oof.csv": "3fa73d13a71a89c5ecedbbbb205640ee7ba43986136a81a76233fea1c42ccff8",
+    "quantization_validation.json": "4e6b05c0aad58b4b35856dc2c6a062f8477596269eef934e086dbba4b9a94c39",
+    "quantization_validation_predictions.csv.gz": "162bd12cc6f5610ea606282d8940e84d0dc506a4b157e4131e06141965e19a87"
+  }
+}

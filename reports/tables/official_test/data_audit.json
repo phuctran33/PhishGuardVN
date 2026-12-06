@@ -1,0 +1,85 @@
+{
+  "rows": 8941,
+  "core_rows": 4332,
+  "scored_input_rows": 4332,
+  "disjoint_core_rows": 4332,
+  "actual_bronze_fit_rows": 8192,
+  "training_class_support": {
+    "benign": 11004,
+    "phishing": 2074
+  },
+  "validation_core_class_support": {
+    "benign": 1561,
+    "phishing": 24
+  },
+  "test_core_class_support": {
+    "benign": 3845,
+    "phishing": 487
+  },
+  "scorable_core_class_support": {
+    "benign": 3845,
+    "phishing": 487
+  },
+  "raw_test_tiers": {
+    "bronze": 4609,
+    "gold": 2673,
+    "silver": 1659
+  },
+  "raw_test_channels": {
+    "url": 8941
+  },
+  "duplicate_keys": {
+    "raw_split": {
+      "id": {
+        "values": 0,
+        "extra_rows": 0,
+        "rows": 0
+      },
+      "url": {
+        "values": 0,
+        "extra_rows": 0,
+        "rows": 0
+      },
+      "canonical": {
+        "values": 2,
+        "extra_rows": 2,
+        "rows": 4
+      },
+      "registrable_domain": {
+        "values": 2348,
+        "extra_rows": 4681,
+        "rows": 7029
+      }
+    },
+    "core": {
+      "id": {
+        "values": 0,
+        "extra_rows": 0,
+        "rows": 0
+      },
+      "url": {
+        "values": 0,
+        "extra_rows": 0,
+        "rows": 0
+      },
+      "canonical": {
+        "values": 2,
+        "extra_rows": 2,
+        "rows": 4
+      },
+      "registrable_domain": {
+        "values": 50,
+        "extra_rows": 2376,
+        "rows": 2426
+      }
+    }
+  },
+  "core_invalid_reasons": {},
+  "feature_coverage": {
+    "finite_e2_rows": 4332,
+    "e2_feature_count": 20,
+    "student_nonzero_tfidf_rows": 4323,
+    "student_zero_vector_rows": 9,
+    "rows_with_reference_signal": 189
+  }
+}

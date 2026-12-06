@@ -1,0 +1,533 @@
+{
+  "source_main": "16c9c24072bc73628eae905256021eb24dfb4aa4",
+  "evaluation_code_commit": "14fca92869c0cfb26b1ea071342ce08e413c3e35",
+  "frozen_at": "2026-12-06T13:31:59.934869+00:00",
+  "test_score_access_before_freeze": false,
+  "models": [
+    {
+      "model": "teacher_v2",
+      "version": "teacher-stacking-v2",
+      "artifact": {
+        "path": "models/teacher_v2_candidate.joblib",
+        "sha256": "63199c925b28492765019de84c178bd3f8b935a0031f6c960b5db6c31a57c4f1",
+        "bytes": 2130586
+      },
+      "threshold": 0.6945740700635259,
+      "decision_rule": "score >= threshold",
+      "score_kind": "probability",
+      "selected_by": "Released Train Group CV selection",
+      "preprocessing": "Canonical char TF-IDF (2–5), raw E2 v1, scaled two-score meta logistic regression",
+      "feature_schema": {
+        "text": "canonical-reference-v1 char TF-IDF",
+        "numeric": [
+          "url_len",
+          "dom_len",
+          "is_ip",
+          "subdom_cnt",
+          "letter_cnt",
+          "digit_cnt",
+          "dot_cnt",
+          "dash_cnt",
+          "under_cnt",
+          "slash_cnt",
+          "entropy",
+          "path_len",
+          "brand_in_domain",
+          "brand_in_subdomain",
+          "brand_in_path",
+          "brand_domain_mismatch",
+          "brand_typo_score",
+          "susp_token_cnt",
+          "idna_flag",
+          "homoglyph_brand_hit"
+        ],
+        "meta": [
+          "svm_margin",
+          "hist_positive_score"
+        ]
+      },
+      "hyperparameters": {
+        "svm": {
+          "C": 1,
+          "class_weight": null,
+          "dual": "auto",
+          "fit_intercept": true,
+          "intercept_scaling": 1,
+          "loss": "squared_hinge",
+          "max_iter": 30000,
+          "multi_class": "ovr",
+          "penalty": "l2",
+          "random_state": 42,
+          "tol": 0.0001,
+          "verbose": 0
+        },
+        "hist": {
+          "categorical_features": "from_dtype",
+          "class_weight": null,
+          "early_stopping": false,
+          "interaction_cst": null,
+          "l2_regularization": 0.0,
+          "learning_rate": 0.05,
+          "loss": "log_loss",
+          "max_bins": 255,
+          "max_depth": null,
+          "max_features": 1.0,
+          "max_iter": 300,
+          "max_leaf_nodes": 15,
+          "min_samples_leaf": 20,
+          "monotonic_cst": null,
+          "n_iter_no_change": 10,
+          "random_state": 42,
+          "scoring": "loss",
+          "tol": 1e-07,
+          "validation_fraction": 0.1,
+          "verbose": 0,
+          "warm_start": false
+        },
+        "meta": {
+          "C": 0.1,
+          "class_weight": null,
+          "dual": false,
+          "fit_intercept": true,
+          "intercept_scaling": 1,
+          "l1_ratio": 0.0,
+          "max_iter": 3000,
+          "n_jobs": null,
+          "penalty": "deprecated",
+          "random_state": 42,
+          "solver": "lbfgs",
+          "tol": 0.0001,
+          "verbose": 0,
+          "warm_start": false
+        },
+        "meta_scale": true
+      },
+      "operating_point_scope": "full_train_group_oof_fpr_target_0.01"
+    },
+    {
+      "model": "student_int8",
+      "version": "student-mlp-kd-int8-v1",
+      "artifact": {
+        "path": "artifacts/student_mlp_android/student_mlp.json.gz",
+        "sha256": "8d118ac5346543bdfa29b7970b48ae206305d5fe8992e0c4754aa070cc032341",
+        "bytes": 283334
+      },
+      "threshold": 0.72961075,
+      "decision_rule": "score >= threshold",
+      "score_kind": "uncalibrated_sigmoid",
+      "selected_by": "Released Student with OOF-selected int8 operating point",
+      "preprocessing": "Canonical text plus whitespace collapse, TF-IDF (3–5), int8 first weight",
+      "feature_schema": {
+        "tfidf_terms": 4096,
+        "hidden_units": 64
+      },
+      "hyperparameters": {
+        "recipe": "sparse_mlp_large_D_0.9_0.25_8192",
+        "seed": 49,
+        "core_rows": 13078,
+        "bronze_rows": 8192,
+        "train_source_sha256": "568e788eda4bdf62531adcddd093373ef6a1e97feec1354063ae337325367b61",
+        "core_ids_sha256": "9a472631fa44a43c5ac7c30826985b72b46c39c0a8d98461ac488eb5bf335f65",
+        "bronze_ids_sha256": "4670c299ba7fcb225fb0210923f7ac30f970d073fb796958678088b0d5e4f7ed",
+        "alpha": 0.9,
+        "bronze_weight": 0.25,
+        "training": {
+          "steps": 384,
+          "batch_size": 128,
+          "learning_rate": 0.003,
+          "optimizer": "Adam",
+          "dropout": 0.0
+        },
+        "fit_scope": "full_train"
+      },
+      "operating_point_scope": "pooled_train_group_oof_int8"
+    },
+    {
+      "model": "teacher_v1",
+      "version": "teacher-tfidf-svm-v1",
+      "artifact": {
+        "path": "models/teacher_tfidf_svm_v1.joblib",
+        "sha256": "5a6d9b500ee147ae2f6cc78f986ac3122658eab58dfd9ad636f11d0ba19494b5",
+        "bytes": 1560668
+      },
+      "threshold": 0,
+      "decision_rule": "estimator.predict",
+      "score_kind": "decision_function",
+      "selected_by": "Previous text-only Teacher release selected from Train Group CV",
+      "preprocessing": "Unmodified raw string, char TF-IDF (3–5), LinearSVC",
+      "feature_schema": {
+        "text": "raw-char-3-5-v1",
+        "vocabulary_size": 36946
+      },
+      "hyperparameters": {
+        "tfidf": {
+          "analyzer": "char",
+          "ngram_range": [
+            3,
+            5
+          ],
+          "min_df": 2,
+          "max_df": 1.0,
+          "max_features": 50000,
+          "lowercase": false,
+          "sublinear_tf": true,
+          "use_idf": true,
+          "smooth_idf": true,
+          "norm": "l2",
+          "binary": false,
+          "strip_accents": null
+        },
+        "svm": {
+          "C": 0.5,
+          "class_weight": null,
+          "dual": "auto",
+          "fit_intercept": true,
+          "intercept_scaling": 1,
+          "loss": "squared_hinge",
+          "max_iter": 10000,
+          "multi_class": "ovr",
+          "penalty": "l2",
+          "random_state": 42,
+          "tol": 0.0001,
+          "verbose": 0
+        }
+      },
+      "operating_point_scope": "fixed_core_protocol"
+    },
+    {
+      "model": "dummy_e1",
+      "version": "dummy_e1-train-refit-v1",
+      "artifact": {
+        "path": "artifacts/official_test_controls/dummy_e1.joblib",
+        "sha256": "0417adf7ded98eeb3cbfd614c4dfed32c7e46d1fb8bdf6add9eaad31c098cd8a",
+        "bytes": 573
+      },
+      "threshold": 0.5,
+      "decision_rule": "estimator.predict",
+      "score_kind": "probability",
+      "selected_by": "Week 4 fixed most-frequent reference",
+      "preprocessing": "E1 lexical features",
+      "feature_schema": [
+        "url_len",
+        "dom_len",
+        "is_ip",
+        "subdom_cnt",
+        "letter_cnt",
+        "digit_cnt",
+        "dot_cnt",
+        "dash_cnt",
+        "under_cnt",
+        "slash_cnt",
+        "entropy",
+        "path_len"
+      ],
+      "hyperparameters": {
+        "constant": null,
+        "random_state": null,
+        "strategy": "most_frequent"
+      },
+      "fit_seconds": 0.10233141700155102,
+      "fit_scope": "official_train_core",
+      "operating_point_scope": "historical_default"
+    },
+    {
+      "model": "lr_balanced_e1",
+      "version": "lr_balanced_e1-train-refit-v1",
+      "artifact": {
+        "path": "artifacts/official_test_controls/lr_balanced_e1.joblib",
+        "sha256": "021f1db2d23124520ae77541ad4fa02a9df47746414c77c1b449226e83c176ab",
+        "bytes": 1302
+      },
+      "threshold": 0.5,
+      "decision_rule": "estimator.predict",
+      "score_kind": "probability",
+      "selected_by": "Highest phishing F1 among Week 4 LR configurations on Train Group CV",
+      "preprocessing": "E1 lexical features, StandardScaler fitted on Train",
+      "feature_schema": [
+        "url_len",
+        "dom_len",
+        "is_ip",
+        "subdom_cnt",
+        "letter_cnt",
+        "digit_cnt",
+        "dot_cnt",
+        "dash_cnt",
+        "under_cnt",
+        "slash_cnt",
+        "entropy",
+        "path_len"
+      ],
+      "hyperparameters": {
+        "scaler": {
+          "copy": true,
+          "with_mean": true,
+          "with_std": true
+        },
+        "model": {
+          "C": 1.0,
+          "class_weight": "balanced",
+          "dual": false,
+          "fit_intercept": true,
+          "intercept_scaling": 1,
+          "l1_ratio": 0.0,
+          "max_iter": 2000,
+          "n_jobs": null,
+          "penalty": "deprecated",
+          "random_state": 42,
+          "solver": "lbfgs",
+          "tol": 0.0001,
+          "verbose": 0,
+          "warm_start": false
+        }
+      },
+      "fit_seconds": 0.03278079198207706,
+      "fit_scope": "official_train_core",
+      "operating_point_scope": "historical_default"
+    },
+    {
+      "model": "catboost_e2",
+      "version": "catboost_e2-train-refit-v1",
+      "artifact": {
+        "path": "artifacts/official_test_controls/catboost_e2.joblib",
+        "sha256": "b1cd1c605492d68a75c222c378bc712037b7bb83c4c20a961f2650df333a581c",
+        "bytes": 66714
+      },
+      "threshold": 0.5,
+      "decision_rule": "estimator.predict",
+      "score_kind": "probability",
+      "selected_by": "Highest mean AP among Week 6 E2 models on Train Group CV, full-Train depth from Group CV",
+      "preprocessing": "Raw URL to E2 v1 with the frozen brand reference",
+      "feature_schema": [
+        "url_len",
+        "dom_len",
+        "is_ip",
+        "subdom_cnt",
+        "letter_cnt",
+        "digit_cnt",
+        "dot_cnt",
+        "dash_cnt",
+        "under_cnt",
+        "slash_cnt",
+        "entropy",
+        "path_len",
+        "brand_in_domain",
+        "brand_in_subdomain",
+        "brand_in_path",
+        "brand_domain_mismatch",
+        "brand_typo_score",
+        "susp_token_cnt",
+        "idna_flag",
+        "homoglyph_brand_hit"
+      ],
+      "hyperparameters": {
+        "iterations": 200,
+        "learning_rate": 0.05,
+        "depth": 6,
+        "l2_leaf_reg": 3.0,
+        "loss_function": "Logloss",
+        "thread_count": 1,
+        "random_seed": 42,
+        "use_best_model": false,
+        "verbose": false,
+        "allow_writing_files": false
+      },
+      "fit_seconds": 0.8588942920032423,
+      "fit_scope": "official_train_core",
+      "operating_point_scope": "historical_default",
+      "validation_score_max_abs_delta_vs_archive": 6.106226635438361e-16,
+      "validation_label_disagreements_vs_archive": 0
+    }
+  ],
+  "inputs": [
+    {
+      "path": "data/splits/url_train.csv",
+      "sha256": "568e788eda4bdf62531adcddd093373ef6a1e97feec1354063ae337325367b61",
+      "bytes": 7826219
+    },
+    {
+      "path": "data/splits/url_val.csv",
+      "sha256": "d9ef64d29df6639af698ef228e5af5ec6f8ae44c8f1a1dd1367f9ba6d073d81f",
+      "bytes": 1476590
+    },
+    {
+      "path": "data/splits/url_test.csv",
+      "sha256": "b692882e8ae26b2c0b217c090e92d3a19307a26acbfb3c8c89692db26d409bc9",
+      "bytes": 1961206
+    },
+    {
+      "path": "configs/teacher_lock.json",
+      "sha256": "781e1670a96df52b830bc40eb40af046d47db5f0a1b963bd2d42195c740db96c",
+      "bytes": 757
+    },
+    {
+      "path": "configs/week6_teacher_lock.json",
+      "sha256": "82a1d95fa7650208a5d94d57b379ec5b32907ad003e6e3e36e8f16020f5fdb29",
+      "bytes": 650
+    },
+    {
+      "path": "configs/teacher_v2_candidate_lock.json",
+      "sha256": "e393942a6001f4fab55967c9d34bd09c92e37bff5b1dc134caf57d272de5652b",
+      "bytes": 2032
+    },
+    {
+      "path": "configs/baseline.toml",
+      "sha256": "0db33eb42a86c9ee82939e88c6aff9f6742c9fe8fe5b95f35228a5024e24b0d2",
+      "bytes": 1105
+    },
+    {
+      "path": "artifacts/student_mlp_android/manifest.json",
+      "sha256": "96044c0e024dabba64071c134d053fb1ff3fbceeb043bbb485be2bd347009277",
+      "bytes": 2100
+    },
+    {
+      "path": "reports/tables/04_cv_summary.csv",
+      "sha256": "bf66dbb52a50b0757bb3e3e0b8456bb71daa3a2ff7e1ba6ce5d32dd1cf1114ab",
+      "bytes": 890
+    },
+    {
+      "path": "reports/tables/stacking/train_ids.csv.gz",
+      "sha256": "f1661eddef65fe7e86ffce75f5a0ce3ffa2cf7f42860346fdac5e9f5a8d6f29c",
+      "bytes": 371375
+    },
+    {
+      "path": "reports/tables/week6/comparison.csv",
+      "sha256": "6be44f82a63aec3e641b3cda9c489a7eb6985e22042aeaa9ca953e0d2917a8cd",
+      "bytes": 4879
+    },
+    {
+      "path": "reports/tables/week6/parameters.csv",
+      "sha256": "f1509e0e5d03d67a05fc9b86c535d0851bb16220c24d0a74049e2cb5bdf43533",
+      "bytes": 2116
+    },
+    {
+      "path": "reports/tables/week6/teacher_selection.json",
+      "sha256": "dac57ee83d081d616e9f2a06bd105b04d7855699816ad5d51fd9ca17918c5819",
+      "bytes": 10553
+    },
+    {
+      "path": "reports/tables/week6/validation_predictions.csv.gz",
+      "sha256": "8f5212f14c0f0114f7b49bf6490c90c29bd7ec7a8b080924e996fb5e765605b0",
+      "bytes": 587544
+    },
+    {
+      "path": "reports/tables/stacking/candidate/metadata.json",
+      "sha256": "009959fc5cedacdc0b44d2af11abaa4fe1420679de7d6e963ff26786ef19b52e",
+      "bytes": 4410
+    },
+    {
+      "path": "reports/tables/teacher_release/metadata.json",
+      "sha256": "999d03349d7ca879fbdeed6e8afab0fdd533f853706ef78c9def74c0bd2095e7",
+      "bytes": 3333
+    },
+    {
+      "path": "src/phishguard_vn/resources/brand_reference_v1.csv",
+      "sha256": "6d434533e479f0f2e1d2602af72f54a1d15677961540684834536ae5d94fbee6",
+      "bytes": 11032
+    },
+    {
+      "path": "scripts/evaluate_official_test.py",
+      "sha256": "1f550917e5c3e3d526ea1574fc05590dc71a422ba5d450ebc5959ed1c9d95925",
+      "bytes": 24997
+    },
+    {
+      "path": "scripts/prepare_android_mlp.py",
+      "sha256": "ee987e02d891d469bf222f20ff27a4a3f860e64e4b6e7c07619b1369b4a41d2d",
+      "bytes": 16137
+    },
+    {
+      "path": "scripts/ml_evidence_data.py",
+      "sha256": "d901ad8a8155a74824232c68cd93acc2b14c7f0e78e13f1087ee5b5b0cd9265b",
+      "bytes": 4151
+    },
+    {
+      "path": "src/phishguard_vn/teacher.py",
+      "sha256": "5b3643622d79b1b3d81102cf2924db8df55fe657eeeb69f298133096e02e200f",
+      "bytes": 5973
+    },
+    {
+      "path": "src/phishguard_vn/released_teacher.py",
+      "sha256": "e1fee5523b8522f8d0f66e17f40f08d2db72bcd96ed09dd97f3a648e6ef2e2b7",
+      "bytes": 1781
+    },
+    {
+      "path": "src/phishguard_vn/stacking_candidate.py",
+      "sha256": "dff87fa09cca1e775f869747453aa25d079993f80876e42dc1fa7befd7125cd7",
+      "bytes": 5765
+    },
+    {
+      "path": "src/phishguard_vn/stacking.py",
+      "sha256": "56267dd25c773a564f5bd441847179e34ec5c2e24c4466f266d01d6fb29f5431",
+      "bytes": 8771
+    },
+    {
+      "path": "src/phishguard_vn/brand_features.py",
+      "sha256": "c44f8258afe482394a2030ef10dc29946a12c579f08b29f23083422680b7439b",
+      "bytes": 20373
+    },
+    {
+      "path": "src/phishguard_vn/features.py",
+      "sha256": "bb9dffd255a968d536b18d8e585e23c11a4a6322d53ea095256067aea6c9b001",
+      "bytes": 2906
+    },
+    {
+      "path": "src/phishguard_vn/url_parser.py",
+      "sha256": "626164dcf5bdeedda8357218922db1a00729f35d6ce7a19a1cd3b5f0bd8277a8",
+      "bytes": 4798
+    },
+    {
+      "path": "src/phishguard_vn/modeling.py",
+      "sha256": "524c603c952b68a16a369e8965ea0c0b7253baec3bebbe359dbc71203b62feb0",
+      "bytes": 14504
+    },
+    {
+      "path": "src/phishguard_vn/data.py",
+      "sha256": "bc6902d84c5f281b57fd25ef84d020e5c9bd2e7e25c63f52317f4e23e240165c",
+      "bytes": 4794
+    }
+  ],
+  "class_mapping": {
+    "benign": 0,
+    "phishing": 1
+  },
+  "metrics": [
+    "accuracy",
+    "balanced_accuracy",
+    "precision",
+    "recall",
+    "f1",
+    "specificity",
+    "average_precision",
+    "roc_auc",
+    "fpr",
+    "fnr",
+    "tp",
+    "tn",
+    "fp",
+    "fn",
+    "prediction_coverage",
+    "class_support"
+  ],
+  "environment": {
+    "python": "3.11.17",
+    "platform": "macOS-14.6.1-arm64-arm-64bit",
+    "versions": {
+      "scikit-learn": "1.9.1",
+      "numpy": "2.4.6",
+      "scipy": "1.17.1",
+      "pandas": "3.1.0",
+      "joblib": "1.6.0",
+      "catboost": "1.2.10",
+      "tldextract": "5.4.0",
+      "idna": "3.20"
+    }
+  },
+  "train_core_ids_sha256": "9a472631fa44a43c5ac7c30826985b72b46c39c0a8d98461ac488eb5bf335f65",
+  "brand_reference_sha256": "6d434533e479f0f2e1d2602af72f54a1d15677961540684834536ae5d94fbee6",
+  "student_bronze_ids_sha256": "4670c299ba7fcb225fb0210923f7ac30f970d073fb796958678088b0d5e4f7ed",
+  "student_research_revision": "8389b371728d4aab8246c0cf9606eb788a8e0365",
+  "evaluation_cohort": "All official Test gold/silver rows with known labels. Keep invalid rows in the coverage denominator, never assign a prediction.",
+  "excluded_tier": "Bronze labels are outside the benchmark protocol; retain their counts in the cohort audit.",
+  "invalid_policy": "Apply the same released URL validator and require a registrable domain. Canonicalization must succeed and all E2 features must be finite. Keep reasons by row. Unexpected scorer failures invalidate the evaluation run.",
+  "overlap_policy": "Keep the official cohort. If fitting Core, validation Core or Student's actual Bronze overlap by ID, raw URL, canonical URL, or registrable domain, also calculate all metrics on the common pre-specified disjoint subset. Report both scopes.",
+  "tie_policy": "Use native model decision rules recorded above. AP is average_precision_score, the precision weighted by increments of recall. ROC/PR use real scores."
+}
