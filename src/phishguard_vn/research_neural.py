@@ -2,10 +2,12 @@
 from collections import Counter
 import hashlib
 from pathlib import Path
+from time import perf_counter
 import numpy as np
 import torch
 from torch import nn
 from sklearn.base import BaseEstimator, ClassifierMixin
+from sklearn.metrics import average_precision_score
 from sklearn.preprocessing import StandardScaler
 from phishguard_vn.brand_features import E2_FEATURES
 from phishguard_vn.research_preprocessing import regex_tokens
@@ -86,7 +88,8 @@ class NeuralURLClassifier(ClassifierMixin, BaseEstimator):
         encoded = self.tokenizer_(urls,padding="max_length",truncation=True,max_length=64,
                                    return_tensors="np",return_token_type_ids=False)
         return np.stack([encoded["input_ids"],encoded["attention_mask"]],axis=1).astype("int64")
-    def fit(self, X, y):
+    def fit(self, X, y, *, diagnostic_validation=None):
+        """Optionally observe a holdout after each epoch without using it to fit."""
         torch.set_num_threads(2)
         torch.manual_seed(42)
         torch.use_deterministic_algorithms(True)
@@ -124,9 +127,17 @@ class NeuralURLClassifier(ClassifierMixin, BaseEstimator):
         optimizer = torch.optim.AdamW(self.model_.parameters(),lr=self.learning_rate,weight_decay=0.01)
         criterion = nn.BCEWithLogitsLoss()
         self.loss_history_ = []
+        self.diagnostic_history_ = []
+        if diagnostic_validation is not None:
+            X_val, y_val = diagnostic_validation
+            val_values = torch.from_numpy(self._encode(X_val))
+            val_labels = torch.from_numpy(np.asarray(y_val, dtype=np.float32))
+            if not len(val_labels) or len(val_values) != len(val_labels):
+                raise ValueError("Diagnostic validation needs one label per row")
         self.model_.train()
         generator = torch.Generator().manual_seed(42)
         for epoch in range(self.epochs):
+            started = perf_counter()
             order = torch.randperm(len(values),generator=generator)
             total = 0.0
             for start in range(0,len(values),batch):
@@ -139,9 +150,33 @@ class NeuralURLClassifier(ClassifierMixin, BaseEstimator):
                 optimizer.step()
                 total += float(loss.detach())*len(ids)
             self.loss_history_.append(total/len(values))
+            if diagnostic_validation is not None:
+                train_seconds = perf_counter() - started
+                self.model_.eval()
+                train_metrics = self._diagnostic_metrics(values, labels, batch)
+                val_metrics = self._diagnostic_metrics(val_values, val_labels, batch)
+                self.diagnostic_history_.append(dict(
+                    epoch=epoch + 1,
+                    optimizer_loss=self.loss_history_[-1],
+                    learning_rate=optimizer.param_groups[0]["lr"],
+                    train_seconds=train_seconds,
+                    **{"train_" + key: value for key, value in train_metrics.items()},
+                    **{"validation_" + key: value for key, value in val_metrics.items()},
+                ))
+                self.model_.train()
         self.model_.eval()
         self.n_iter_ = self.epochs  # budget completed, NOT a convergence assertion
         return self
+
+    @torch.no_grad()
+    def _diagnostic_metrics(self, values, labels, batch):
+        logits = torch.cat([self.model_(chunk) for chunk in values.split(batch)])
+        scores = torch.sigmoid(logits)
+        return {
+            "loss": nn.functional.binary_cross_entropy_with_logits(logits, labels).item(),
+            "accuracy": (scores.ge(0.5) == labels.bool()).float().mean().item(),
+            "ap": float(average_precision_score(labels.numpy(), scores.numpy())),
+        }
     def predict_proba(self, X):
         values = torch.from_numpy(self._encode(X))
         self.model_.eval()

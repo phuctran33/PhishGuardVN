@@ -1,0 +1,71 @@
+{
+  "scope": "Diagnostic full-Train replays against eligible Official Validation rows. The fixed-vocabulary replay uses the already released Train-fitted vocabulary to diagnose cross-platform reproducibility. The release artifact is never rewritten.",
+  "threshold": 0.72961075,
+  "validation_bronze_domain_exclusions": 0,
+  "int8_first_weight_bytes": 262144,
+  "released_gzip_bytes": 283334,
+  "runs": [
+    {
+      "vocabulary_scope": "refit_vocabulary",
+      "replay_vs_release": {
+        "model_payload_identical": false,
+        "gzip_byte_identical": false,
+        "vocabulary_identical": false,
+        "vocabulary_terms_symmetric_difference": 78,
+        "quantized_weight_codes_identical": false,
+        "score_max_abs_difference": 0.24221764123880168,
+        "decision_differences": 2
+      },
+      "float32_parameter_bytes": 1049092,
+      "replay_gzip_bytes": 282949,
+      "rows": 1585,
+      "mean_abs_score_error": 0.00010437395702734128,
+      "max_abs_score_error": 0.0015996365461692363,
+      "p95_abs_score_error": 0.0005540062942124113,
+      "decision_differences": 0,
+      "decision_agreement": 1.0,
+      "float32_tn": 1540,
+      "float32_fp": 21,
+      "float32_fn": 14,
+      "float32_tp": 10,
+      "float32_ap": 0.3202831117864573,
+      "int8_tn": 1540,
+      "int8_fp": 21,
+      "int8_fn": 14,
+      "int8_tp": 10,
+      "int8_ap": 0.3200286431999065,
+      "ap_delta_int8_minus_float32": -0.0002544685865508156
+    },
+    {
+      "vocabulary_scope": "frozen_release_vocabulary",
+      "replay_vs_release": {
+        "model_payload_identical": false,
+        "gzip_byte_identical": false,
+        "vocabulary_identical": true,
+        "vocabulary_terms_symmetric_difference": 0,
+        "quantized_weight_codes_identical": false,
+        "score_max_abs_difference": 0.0007300800904927046,
+        "decision_differences": 0
+      },
+      "float32_parameter_bytes": 1049092,
+      "replay_gzip_bytes": 283322,
+      "rows": 1585,
+      "mean_abs_score_error": 9.795207000643682e-05,
+      "max_abs_score_error": 0.0014892162408537413,
+      "p95_abs_score_error": 0.0004820458943791683,
+      "decision_differences": 0,
+      "decision_agreement": 1.0,
+      "float32_tn": 1540,
+      "float32_fp": 21,
+      "float32_fn": 14,
+      "float32_tp": 10,
+      "float32_ap": 0.29440960219040596,
+      "int8_tn": 1540,
+      "int8_fp": 21,
+      "int8_fn": 14,
+      "int8_tp": 10,
+      "int8_ap": 0.294735270657957,
+      "ap_delta_int8_minus_float32": 0.0003256684675510546
+    }
+  ]
+}

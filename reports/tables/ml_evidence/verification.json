@@ -1,0 +1,31 @@
+{
+  "official_test": {
+    "cohort_rows": 8941,
+    "core_rows": 4332,
+    "evaluated_models": 6,
+    "prediction_rows": 25992,
+    "overlap_against_fitting_or_val": {
+      "id": 0,
+      "url": 0,
+      "registrable_domain": 0,
+      "canonical": 0
+    },
+    "freeze_commit": "c589c441657b02d0c848468635f4893d01e26bd3",
+    "test_inference_repeated": false
+  },
+  "historical": {
+    "e1_e2": 30,
+    "week6": 39,
+    "url_research_outer_folds": 63,
+    "stacking_outer_folds": 33
+  },
+  "learning_curves": {
+    "fit_runs": 41,
+    "metric_observations": 3762
+  },
+  "quantization": {
+    "validation_rows": 1585,
+    "validation_replays": 2
+  },
+  "figures_verified": 19
+}

@@ -1,0 +1,17 @@
+{
+  "official_test_evaluated": true,
+  "started": "2026-12-06T13:32:28.982364+00:00",
+  "finished": "2026-12-06T13:32:38.067333+00:00",
+  "freeze_sha256": "e90d672fec1c1a9526e364f72baad80d9b3df9132421bce70dba836918e45107",
+  "output_sha256": {
+    "cohort.csv.gz": "5322bf9dcaf2bd3eacf71cfbdc8bfc848212e1acae8edd40f62a832c9fdc515a",
+    "data_audit.json": "79fef31d6b20a01104568d7dd33eefd1b002cca6b39999068cb6b2526ad8039e",
+    "metrics.csv": "b74f64606d78fcb379b934580034bd6a49ddef263f6ecf9ad6dc84486296d558",
+    "overlap.csv": "25dedc8f3b6fcf2b19ecc12841ffe55359c90b3654d23ae4d932279ea35208bf",
+    "pr_points.csv.gz": "f5657d5e7419f3f1d34d6b1d231a72ed5fc21c839d210602d65e79c4f5b97914",
+    "predictions.csv.gz": "a0b57c6b3f829ff203ed57793b1a161f8f4aa0b76a00974a88f7ef4ebadd7742",
+    "roc_points.csv.gz": "51fcf9617f713806b39f381553cf9ea4e596ff2c1675d05c095c3066f06ce9ef"
+  },
+  "gold_silver_scope_independent_of_recorded_fit_and_validation_domains": true,
+  "scored_scope": "Official Test, offline Python reference inference"
+}

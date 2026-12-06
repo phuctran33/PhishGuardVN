@@ -22,6 +22,22 @@ def fixture_frame(n=120):
     X["url"]=[f"https://g{i//2}.example/"+("verify-login" if t else "about-home") for i,t in enumerate(y)]
     return X,y
 
+
+@pytest.mark.parametrize("kind", ["char_cnn", "fasttext_style", "ft_transformer"])
+def test_epoch_observer_preserves_fit(kind):
+    X, y = fixture_frame()
+    train, held = X.iloc[:80], X.iloc[80:]
+    normal = NeuralURLClassifier(kind, epochs=3).fit(train, y[:80])
+    monitored = NeuralURLClassifier(kind, epochs=3).fit(
+        train, y[:80], diagnostic_validation=(held, y[80:]))
+    np.testing.assert_array_equal(monitored.loss_history_, normal.loss_history_)
+    np.testing.assert_array_equal(monitored.predict_proba(held), normal.predict_proba(held))
+    assert [row["epoch"] for row in monitored.diagnostic_history_] == [1, 2, 3]
+    last = monitored.diagnostic_history_[-1]
+    assert last["validation_accuracy"] == pytest.approx(np.mean(monitored.predict(held) == y[80:]))
+    assert all(np.isfinite(last[key]) for key in ["train_loss", "validation_loss", "train_ap", "validation_ap"])
+
+
 def test_normalization_rules_and_loss_are_explicit():
     value="http://ExAmPle.COM:80/Case%2FPath?Q=UP#part"
     assert normalize_url(value,"raw")==value
