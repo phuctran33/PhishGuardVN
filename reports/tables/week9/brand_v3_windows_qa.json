@@ -1,0 +1,1620 @@
+{
+  "platform": "Windows-10-10.0.26200-SP0",
+  "protocol": "synthetic held-out URL evidence, not Teacher evaluation or independently labeled field data",
+  "holdout_sha256": "3a0bbea44dcb972788ee551f61ce94231c3c3c644bcf69cfe91f120090569272",
+  "catalog_sha256": "a5eadd7721543d831a6a8849b173d156b1491652a8aadfee0f17bd9be3043511",
+  "catalog": {
+    "brands": 1976,
+    "domains": 1988,
+    "aliases": 283,
+    "brands_with_aliases": 245,
+    "approximate_aliases": 238,
+    "approximate_brands": 221,
+    "categories": [
+      "automotive",
+      "aviation",
+      "bank",
+      "construction",
+      "consumer_goods",
+      "cosmetics",
+      "delivery",
+      "ecommerce",
+      "education",
+      "employment",
+      "entertainment",
+      "ewallet",
+      "fashion",
+      "financial_services",
+      "food",
+      "gov",
+      "gov_local",
+      "healthcare",
+      "hospitality",
+      "insurance",
+      "investment",
+      "media",
+      "payments",
+      "pharmacy",
+      "real_estate",
+      "retail",
+      "securities",
+      "social",
+      "software",
+      "technology",
+      "telecom",
+      "transport",
+      "travel",
+      "utility"
+    ],
+    "vietnam_scopes": [
+      "international_operating_in_vietnam",
+      "international_popular_in_vietnam",
+      "vietnamese"
+    ]
+  },
+  "v2_index_ms": 419.4054,
+  "v3_incremental_index_ms": 146.8328,
+  "candidate_lookup_ms": {
+    "samples": 283,
+    "p50": 0.0104,
+    "p95": 0.12795,
+    "p99": 0.240334
+  },
+  "ru_maxrss_bytes": null,
+  "historical_review": {
+    "E77": [],
+    "E81": [
+      [
+        "apple",
+        "contextual_mention"
+      ]
+    ],
+    "E82": [
+      [
+        "bao_minh",
+        "contextual_mention"
+      ]
+    ],
+    "E83": [
+      [
+        "vtv",
+        "contextual_mention"
+      ]
+    ],
+    "E84": [
+      [
+        "vietnamairlines",
+        "contextual_mention"
+      ]
+    ],
+    "E85": [
+      [
+        "grab",
+        "contextual_mention"
+      ]
+    ]
+  },
+  "results": {
+    "reference_v1": {
+      "cases": 132,
+      "identity_pairs": {
+        "tp": 24,
+        "fp": 6,
+        "fn": 73
+      },
+      "precision": 0.8,
+      "recall": 0.24742268041237114,
+      "f1": 0.3779527559055118,
+      "all_evidence_correct": 55,
+      "correct_evidence_by_type": {
+        "reference_domain_match": 8,
+        "hostname_brand_mismatch": 4,
+        "contextual_mention": 8,
+        "possible_lookalike": 4
+      },
+      "groups": {
+        "reference": {
+          "cases": 14,
+          "identity_correct": 4,
+          "all_evidence_correct": 4,
+          "wrong_association": 0
+        },
+        "reference_subdomain": {
+          "cases": 14,
+          "identity_correct": 4,
+          "all_evidence_correct": 4,
+          "wrong_association": 0
+        },
+        "hostname": {
+          "cases": 15,
+          "identity_correct": 4,
+          "all_evidence_correct": 4,
+          "wrong_association": 0
+        },
+        "content": {
+          "cases": 15,
+          "identity_correct": 4,
+          "all_evidence_correct": 4,
+          "wrong_association": 0
+        },
+        "encoded": {
+          "cases": 15,
+          "identity_correct": 4,
+          "all_evidence_correct": 4,
+          "wrong_association": 0
+        },
+        "typo": {
+          "cases": 13,
+          "identity_correct": 4,
+          "all_evidence_correct": 4,
+          "wrong_association": 0
+        },
+        "hard_negative": {
+          "cases": 24,
+          "identity_correct": 18,
+          "all_evidence_correct": 18,
+          "wrong_association": 6
+        },
+        "context_boundary": {
+          "cases": 7,
+          "identity_correct": 0,
+          "all_evidence_correct": 0,
+          "wrong_association": 0
+        },
+        "shared_hosting": {
+          "cases": 4,
+          "identity_correct": 4,
+          "all_evidence_correct": 4,
+          "wrong_association": 0
+        },
+        "idn_and_ip": {
+          "cases": 4,
+          "identity_correct": 4,
+          "all_evidence_correct": 4,
+          "wrong_association": 0
+        },
+        "unicode_skeleton": {
+          "cases": 2,
+          "identity_correct": 0,
+          "all_evidence_correct": 0,
+          "wrong_association": 0
+        },
+        "invalid": {
+          "cases": 5,
+          "identity_correct": 5,
+          "all_evidence_correct": 5,
+          "wrong_association": 0
+        }
+      },
+      "differences": [
+        {
+          "case_id": "H009",
+          "group": "reference",
+          "missing": [
+            [
+              "napas",
+              "reference_domain_match"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H010",
+          "group": "reference_subdomain",
+          "missing": [
+            [
+              "napas",
+              "reference_domain_match"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H011",
+          "group": "reference",
+          "missing": [
+            [
+              "onepay",
+              "reference_domain_match"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H012",
+          "group": "reference_subdomain",
+          "missing": [
+            [
+              "onepay",
+              "reference_domain_match"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H013",
+          "group": "reference",
+          "missing": [
+            [
+              "payoo",
+              "reference_domain_match"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H014",
+          "group": "reference_subdomain",
+          "missing": [
+            [
+              "payoo",
+              "reference_domain_match"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H015",
+          "group": "reference",
+          "missing": [
+            [
+              "paypal",
+              "reference_domain_match"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H016",
+          "group": "reference_subdomain",
+          "missing": [
+            [
+              "paypal",
+              "reference_domain_match"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H017",
+          "group": "reference",
+          "missing": [
+            [
+              "careerlink",
+              "reference_domain_match"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H018",
+          "group": "reference_subdomain",
+          "missing": [
+            [
+              "careerlink",
+              "reference_domain_match"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H019",
+          "group": "reference",
+          "missing": [
+            [
+              "glints",
+              "reference_domain_match"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H020",
+          "group": "reference_subdomain",
+          "missing": [
+            [
+              "glints",
+              "reference_domain_match"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H021",
+          "group": "reference",
+          "missing": [
+            [
+              "vietravel",
+              "reference_domain_match"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H022",
+          "group": "reference_subdomain",
+          "missing": [
+            [
+              "vietravel",
+              "reference_domain_match"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H023",
+          "group": "reference",
+          "missing": [
+            [
+              "traveloka",
+              "reference_domain_match"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H024",
+          "group": "reference_subdomain",
+          "missing": [
+            [
+              "traveloka",
+              "reference_domain_match"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H025",
+          "group": "reference",
+          "missing": [
+            [
+              "google",
+              "reference_domain_match"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H026",
+          "group": "reference_subdomain",
+          "missing": [
+            [
+              "google",
+              "reference_domain_match"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H027",
+          "group": "reference",
+          "missing": [
+            [
+              "apple",
+              "reference_domain_match"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H028",
+          "group": "reference_subdomain",
+          "missing": [
+            [
+              "apple",
+              "reference_domain_match"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H045",
+          "group": "hostname",
+          "missing": [
+            [
+              "napas",
+              "hostname_brand_mismatch"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H046",
+          "group": "content",
+          "missing": [
+            [
+              "napas",
+              "contextual_mention"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H047",
+          "group": "encoded",
+          "missing": [
+            [
+              "napas",
+              "contextual_mention"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H048",
+          "group": "hostname",
+          "missing": [
+            [
+              "onepay",
+              "hostname_brand_mismatch"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H049",
+          "group": "content",
+          "missing": [
+            [
+              "onepay",
+              "contextual_mention"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H050",
+          "group": "encoded",
+          "missing": [
+            [
+              "onepay",
+              "contextual_mention"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H051",
+          "group": "typo",
+          "missing": [
+            [
+              "onepay",
+              "possible_lookalike"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H052",
+          "group": "hostname",
+          "missing": [
+            [
+              "payoo",
+              "hostname_brand_mismatch"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H053",
+          "group": "content",
+          "missing": [
+            [
+              "payoo",
+              "contextual_mention"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H054",
+          "group": "encoded",
+          "missing": [
+            [
+              "payoo",
+              "contextual_mention"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H055",
+          "group": "hostname",
+          "missing": [
+            [
+              "paypal",
+              "hostname_brand_mismatch"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H056",
+          "group": "content",
+          "missing": [
+            [
+              "paypal",
+              "contextual_mention"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H057",
+          "group": "encoded",
+          "missing": [
+            [
+              "paypal",
+              "contextual_mention"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H058",
+          "group": "typo",
+          "missing": [
+            [
+              "paypal",
+              "possible_lookalike"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H059",
+          "group": "hostname",
+          "missing": [
+            [
+              "careerlink",
+              "hostname_brand_mismatch"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H060",
+          "group": "content",
+          "missing": [
+            [
+              "careerlink",
+              "contextual_mention"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H061",
+          "group": "encoded",
+          "missing": [
+            [
+              "careerlink",
+              "contextual_mention"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H062",
+          "group": "typo",
+          "missing": [
+            [
+              "careerlink",
+              "possible_lookalike"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H063",
+          "group": "hostname",
+          "missing": [
+            [
+              "glints",
+              "hostname_brand_mismatch"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H064",
+          "group": "content",
+          "missing": [
+            [
+              "glints",
+              "contextual_mention"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H065",
+          "group": "encoded",
+          "missing": [
+            [
+              "glints",
+              "contextual_mention"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H066",
+          "group": "typo",
+          "missing": [
+            [
+              "glints",
+              "possible_lookalike"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H067",
+          "group": "hostname",
+          "missing": [
+            [
+              "vietravel",
+              "hostname_brand_mismatch"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H068",
+          "group": "content",
+          "missing": [
+            [
+              "vietravel",
+              "contextual_mention"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H069",
+          "group": "encoded",
+          "missing": [
+            [
+              "vietravel",
+              "contextual_mention"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H070",
+          "group": "typo",
+          "missing": [
+            [
+              "vietravel",
+              "possible_lookalike"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H071",
+          "group": "hostname",
+          "missing": [
+            [
+              "traveloka",
+              "hostname_brand_mismatch"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H072",
+          "group": "content",
+          "missing": [
+            [
+              "traveloka",
+              "contextual_mention"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H073",
+          "group": "encoded",
+          "missing": [
+            [
+              "traveloka",
+              "contextual_mention"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H074",
+          "group": "typo",
+          "missing": [
+            [
+              "traveloka",
+              "possible_lookalike"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H075",
+          "group": "hostname",
+          "missing": [
+            [
+              "vietcap",
+              "hostname_brand_mismatch"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H076",
+          "group": "content",
+          "missing": [
+            [
+              "vietcap",
+              "contextual_mention"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H077",
+          "group": "encoded",
+          "missing": [
+            [
+              "vietcap",
+              "contextual_mention"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H078",
+          "group": "typo",
+          "missing": [
+            [
+              "vietcap",
+              "possible_lookalike"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H079",
+          "group": "hostname",
+          "missing": [
+            [
+              "saigontourist",
+              "hostname_brand_mismatch"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H080",
+          "group": "content",
+          "missing": [
+            [
+              "saigontourist",
+              "contextual_mention"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H081",
+          "group": "encoded",
+          "missing": [
+            [
+              "saigontourist",
+              "contextual_mention"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H082",
+          "group": "typo",
+          "missing": [
+            [
+              "saigontourist",
+              "possible_lookalike"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H083",
+          "group": "hostname",
+          "missing": [
+            [
+              "vinacapital",
+              "hostname_brand_mismatch"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H084",
+          "group": "content",
+          "missing": [
+            [
+              "vinacapital",
+              "contextual_mention"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H085",
+          "group": "encoded",
+          "missing": [
+            [
+              "vinacapital",
+              "contextual_mention"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H086",
+          "group": "typo",
+          "missing": [
+            [
+              "vinacapital",
+              "possible_lookalike"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H088",
+          "group": "hard_negative",
+          "missing": [],
+          "extra": [
+            [
+              "tiki",
+              "contextual_mention"
+            ]
+          ],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H091",
+          "group": "hard_negative",
+          "missing": [],
+          "extra": [
+            [
+              "mbbank",
+              "contextual_mention"
+            ]
+          ],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H096",
+          "group": "hard_negative",
+          "missing": [],
+          "extra": [
+            [
+              "tiki",
+              "contextual_mention"
+            ]
+          ],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H099",
+          "group": "hard_negative",
+          "missing": [],
+          "extra": [
+            [
+              "mbbank",
+              "contextual_mention"
+            ]
+          ],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H104",
+          "group": "hard_negative",
+          "missing": [],
+          "extra": [
+            [
+              "tiki",
+              "contextual_mention"
+            ]
+          ],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H107",
+          "group": "hard_negative",
+          "missing": [],
+          "extra": [
+            [
+              "mbbank",
+              "contextual_mention"
+            ]
+          ],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H111",
+          "group": "context_boundary",
+          "missing": [
+            [
+              "google",
+              "reference_domain_match"
+            ],
+            [
+              "google_youtube",
+              "contextual_mention"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H112",
+          "group": "context_boundary",
+          "missing": [
+            [
+              "napas",
+              "reference_domain_match"
+            ],
+            [
+              "paypal",
+              "hostname_brand_mismatch"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H113",
+          "group": "context_boundary",
+          "missing": [
+            [
+              "bao_minh",
+              "contextual_mention"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H114",
+          "group": "context_boundary",
+          "missing": [
+            [
+              "vietnamairlines",
+              "contextual_mention"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H115",
+          "group": "context_boundary",
+          "missing": [
+            [
+              "apple",
+              "contextual_mention"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H116",
+          "group": "context_boundary",
+          "missing": [
+            [
+              "apple",
+              "ambiguous_match"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H117",
+          "group": "context_boundary",
+          "missing": [
+            [
+              "grab",
+              "ambiguous_match"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H126",
+          "group": "unicode_skeleton",
+          "missing": [
+            [
+              "napas",
+              "possible_lookalike"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H127",
+          "group": "unicode_skeleton",
+          "missing": [
+            [
+              "paypal",
+              "possible_lookalike"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        }
+      ],
+      "latency_ms": {
+        "samples": 127,
+        "p50": 0.3158,
+        "p95": 0.60863,
+        "p99": 1.3507260000000003
+      }
+    },
+    "inspection_v2": {
+      "cases": 132,
+      "identity_pairs": {
+        "tp": 83,
+        "fp": 7,
+        "fn": 14
+      },
+      "precision": 0.9222222222222223,
+      "recall": 0.8556701030927835,
+      "f1": 0.8877005347593583,
+      "all_evidence_correct": 110,
+      "correct_evidence_by_type": {
+        "reference_domain_match": 30,
+        "hostname_brand_mismatch": 16,
+        "contextual_mention": 32,
+        "possible_lookalike": 4
+      },
+      "groups": {
+        "reference": {
+          "cases": 14,
+          "identity_correct": 14,
+          "all_evidence_correct": 14,
+          "wrong_association": 0
+        },
+        "reference_subdomain": {
+          "cases": 14,
+          "identity_correct": 14,
+          "all_evidence_correct": 14,
+          "wrong_association": 0
+        },
+        "hostname": {
+          "cases": 15,
+          "identity_correct": 15,
+          "all_evidence_correct": 15,
+          "wrong_association": 0
+        },
+        "content": {
+          "cases": 15,
+          "identity_correct": 15,
+          "all_evidence_correct": 15,
+          "wrong_association": 0
+        },
+        "encoded": {
+          "cases": 15,
+          "identity_correct": 15,
+          "all_evidence_correct": 15,
+          "wrong_association": 0
+        },
+        "typo": {
+          "cases": 13,
+          "identity_correct": 4,
+          "all_evidence_correct": 4,
+          "wrong_association": 0
+        },
+        "hard_negative": {
+          "cases": 24,
+          "identity_correct": 18,
+          "all_evidence_correct": 18,
+          "wrong_association": 6
+        },
+        "context_boundary": {
+          "cases": 7,
+          "identity_correct": 3,
+          "all_evidence_correct": 3,
+          "wrong_association": 0
+        },
+        "shared_hosting": {
+          "cases": 4,
+          "identity_correct": 3,
+          "all_evidence_correct": 3,
+          "wrong_association": 1
+        },
+        "idn_and_ip": {
+          "cases": 4,
+          "identity_correct": 4,
+          "all_evidence_correct": 4,
+          "wrong_association": 0
+        },
+        "unicode_skeleton": {
+          "cases": 2,
+          "identity_correct": 1,
+          "all_evidence_correct": 0,
+          "wrong_association": 0
+        },
+        "invalid": {
+          "cases": 5,
+          "identity_correct": 5,
+          "all_evidence_correct": 5,
+          "wrong_association": 0
+        }
+      },
+      "differences": [
+        {
+          "case_id": "H051",
+          "group": "typo",
+          "missing": [
+            [
+              "onepay",
+              "possible_lookalike"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H058",
+          "group": "typo",
+          "missing": [
+            [
+              "paypal",
+              "possible_lookalike"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H062",
+          "group": "typo",
+          "missing": [
+            [
+              "careerlink",
+              "possible_lookalike"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H066",
+          "group": "typo",
+          "missing": [
+            [
+              "glints",
+              "possible_lookalike"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H070",
+          "group": "typo",
+          "missing": [
+            [
+              "vietravel",
+              "possible_lookalike"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H074",
+          "group": "typo",
+          "missing": [
+            [
+              "traveloka",
+              "possible_lookalike"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H078",
+          "group": "typo",
+          "missing": [
+            [
+              "vietcap",
+              "possible_lookalike"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H082",
+          "group": "typo",
+          "missing": [
+            [
+              "saigontourist",
+              "possible_lookalike"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H086",
+          "group": "typo",
+          "missing": [
+            [
+              "vinacapital",
+              "possible_lookalike"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H088",
+          "group": "hard_negative",
+          "missing": [],
+          "extra": [
+            [
+              "tiki",
+              "contextual_mention"
+            ]
+          ],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H091",
+          "group": "hard_negative",
+          "missing": [],
+          "extra": [
+            [
+              "mbbank",
+              "contextual_mention"
+            ]
+          ],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H096",
+          "group": "hard_negative",
+          "missing": [],
+          "extra": [
+            [
+              "tiki",
+              "contextual_mention"
+            ]
+          ],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H099",
+          "group": "hard_negative",
+          "missing": [],
+          "extra": [
+            [
+              "mbbank",
+              "contextual_mention"
+            ]
+          ],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H104",
+          "group": "hard_negative",
+          "missing": [],
+          "extra": [
+            [
+              "tiki",
+              "contextual_mention"
+            ]
+          ],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H107",
+          "group": "hard_negative",
+          "missing": [],
+          "extra": [
+            [
+              "mbbank",
+              "contextual_mention"
+            ]
+          ],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H113",
+          "group": "context_boundary",
+          "missing": [
+            [
+              "bao_minh",
+              "contextual_mention"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H115",
+          "group": "context_boundary",
+          "missing": [
+            [
+              "apple",
+              "contextual_mention"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H116",
+          "group": "context_boundary",
+          "missing": [
+            [
+              "apple",
+              "ambiguous_match"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H117",
+          "group": "context_boundary",
+          "missing": [
+            [
+              "grab",
+              "ambiguous_match"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H118",
+          "group": "shared_hosting",
+          "missing": [],
+          "extra": [
+            [
+              "github",
+              "hostname_brand_mismatch"
+            ]
+          ],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H126",
+          "group": "unicode_skeleton",
+          "missing": [
+            [
+              "napas",
+              "possible_lookalike"
+            ]
+          ],
+          "extra": [],
+          "validation_ok": true
+        },
+        {
+          "case_id": "H127",
+          "group": "unicode_skeleton",
+          "missing": [
+            [
+              "paypal",
+              "possible_lookalike"
+            ]
+          ],
+          "extra": [
+            [
+              "paypal",
+              "hostname_brand_mismatch"
+            ]
+          ],
+          "validation_ok": true
+        }
+      ],
+      "latency_ms": {
+        "samples": 127,
+        "p50": 0.3273,
+        "p95": 0.41823,
+        "p99": 0.553476
+      }
+    },
+    "inspection_v3": {
+      "cases": 132,
+      "identity_pairs": {
+        "tp": 97,
+        "fp": 0,
+        "fn": 0
+      },
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "all_evidence_correct": 131,
+      "correct_evidence_by_type": {
+        "reference_domain_match": 30,
+        "hostname_brand_mismatch": 16,
+        "contextual_mention": 34,
+        "possible_lookalike": 14,
+        "ambiguous_match": 2
+      },
+      "groups": {
+        "reference": {
+          "cases": 14,
+          "identity_correct": 14,
+          "all_evidence_correct": 14,
+          "wrong_association": 0
+        },
+        "reference_subdomain": {
+          "cases": 14,
+          "identity_correct": 14,
+          "all_evidence_correct": 14,
+          "wrong_association": 0
+        },
+        "hostname": {
+          "cases": 15,
+          "identity_correct": 15,
+          "all_evidence_correct": 15,
+          "wrong_association": 0
+        },
+        "content": {
+          "cases": 15,
+          "identity_correct": 15,
+          "all_evidence_correct": 15,
+          "wrong_association": 0
+        },
+        "encoded": {
+          "cases": 15,
+          "identity_correct": 15,
+          "all_evidence_correct": 15,
+          "wrong_association": 0
+        },
+        "typo": {
+          "cases": 13,
+          "identity_correct": 13,
+          "all_evidence_correct": 13,
+          "wrong_association": 0
+        },
+        "hard_negative": {
+          "cases": 24,
+          "identity_correct": 24,
+          "all_evidence_correct": 24,
+          "wrong_association": 0
+        },
+        "context_boundary": {
+          "cases": 7,
+          "identity_correct": 7,
+          "all_evidence_correct": 7,
+          "wrong_association": 0
+        },
+        "shared_hosting": {
+          "cases": 4,
+          "identity_correct": 4,
+          "all_evidence_correct": 4,
+          "wrong_association": 0
+        },
+        "idn_and_ip": {
+          "cases": 4,
+          "identity_correct": 4,
+          "all_evidence_correct": 4,
+          "wrong_association": 0
+        },
+        "unicode_skeleton": {
+          "cases": 2,
+          "identity_correct": 2,
+          "all_evidence_correct": 1,
+          "wrong_association": 0
+        },
+        "invalid": {
+          "cases": 5,
+          "identity_correct": 5,
+          "all_evidence_correct": 5,
+          "wrong_association": 0
+        }
+      },
+      "differences": [
+        {
+          "case_id": "H127",
+          "group": "unicode_skeleton",
+          "missing": [
+            [
+              "paypal",
+              "possible_lookalike"
+            ]
+          ],
+          "extra": [
+            [
+              "paypal",
+              "hostname_brand_mismatch"
+            ]
+          ],
+          "validation_ok": true
+        }
+      ],
+      "latency_ms": {
+        "samples": 127,
+        "p50": 0.1454,
+        "p95": 0.2627,
+        "p99": 0.32205600000000006
+      }
+    }
+  },
+  "ru_maxrss_note": "Not measured on Windows; null is not a zero measurement.",
+  "qa_rounds": 1
+}

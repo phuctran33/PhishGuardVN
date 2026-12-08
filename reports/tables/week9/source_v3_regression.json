@@ -1,0 +1,25 @@
+{
+  "recorded_date": "2026-12-04",
+  "source_revision": "399fd55d907904541df889b95dde357fdff978ae",
+  "web_source_reported": "7ca604c43b612e166c342cba698523153624d5b1",
+  "platform": "Windows x64",
+  "python": "3.11.14",
+  "flutter": "3.47.9",
+  "dart": "3.13.7",
+  "scope": "Manual summary of local command results; not a raw test-run log",
+  "python_focused": {"passed": 127, "failed": 0, "skipped": 0},
+  "python_full": {
+    "passed": 696,
+    "failed": 0,
+    "skipped": 2,
+    "deselected": 1,
+    "warnings": 4,
+    "skip_reasons": ["empty brand regression parameter set", "notebook real-data handoffs not generated"],
+    "deselected_reason": "external parity excluded by explicit -k filter"
+  },
+  "flutter_web": {"tests_passed": 74, "analyze": "No issues found"},
+  "v3_inspection_pytest": {"passed": 12, "failed": 0, "skipped": 0},
+  "build_main_js_sha256": "6b8800aab580804a589d5d909275b03ac2bc98e82128d46e709612142db98562",
+  "public_main_js_sha256": "6b8800aab580804a589d5d909275b03ac2bc98e82128d46e709612142db98562",
+  "windows_upstream_benchmark": "blocked: Python resource module unavailable on Windows; separate QA adapter records peak RSS as null"
+}

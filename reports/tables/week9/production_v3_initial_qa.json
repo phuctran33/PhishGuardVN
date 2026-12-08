@@ -1,0 +1,78 @@
+{
+  "web": "https://phishguardvn-demo.vercel.app",
+  "api": "https://phishguardvn-api.onrender.com",
+  "started_at_utc": "2026-12-04T15:53:47.796Z",
+  "platform": "win32 x64",
+  "expected_source": "7ca604c43b612e166c342cba698523153624d5b1",
+  "expected_js_sha256": "6b8800aab580804a589d5d909275b03ac2bc98e82128d46e709612142db98562",
+  "source_verification": "public main.dart.js SHA-256; source identity also requires a verified local build",
+  "checks": [
+    {
+      "name": "Web JavaScript hash matches handed-over release",
+      "status": "pass"
+    },
+    {
+      "name": "Teacher UI uses real API label, model and threshold",
+      "status": "pass"
+    },
+    {
+      "name": "Brand and X-Ray show official NAPAS domain",
+      "status": "fail",
+      "error": "Missing UI text: Domain đăng ký thực tế: napas.com.vn"
+    },
+    {
+      "name": "Web X-Ray matches recorded Android X-Ray example",
+      "status": "fail",
+      "error": "Missing UI text: Domain đăng ký thực tế: example.com"
+    },
+    {
+      "name": "Similar cases render API sources and defanged plain text",
+      "status": "fail",
+      "error": "locator.scrollIntoViewIfNeeded: Element is not attached to the DOM\nCall log:\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n"
+    },
+    {
+      "name": "Similar cases empty result",
+      "status": "pass"
+    },
+    {
+      "name": "Similar cases invalid port is rejected",
+      "status": "fail",
+      "error": "locator.scrollIntoViewIfNeeded: Element is not attached to the DOM\nCall log:\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n"
+    },
+    {
+      "name": "Simulated Similar Cases outage shows error and retries",
+      "status": "pass"
+    },
+    {
+      "name": "QR corrupt image reports error",
+      "status": "pass"
+    },
+    {
+      "name": "Image without QR reports error",
+      "status": "pass"
+    },
+    {
+      "name": "QR with non-URL text is rejected",
+      "status": "pass"
+    },
+    {
+      "name": "QR URL requires confirmation before real prediction",
+      "status": "pass"
+    },
+    {
+      "name": "Mobile 375px has no horizontal overflow",
+      "status": "pass"
+    },
+    {
+      "name": "No page errors or requests to inspected sites",
+      "status": "pass"
+    }
+  ],
+  "page_errors": [],
+  "unexpected_origins": [],
+  "js_sha256": "6b8800aab580804a589d5d909275b03ac2bc98e82128d46e709612142db98562",
+  "browser": "158.0.8127.18",
+  "passed": 10,
+  "failed": 4,
+  "status": "fail"
+}

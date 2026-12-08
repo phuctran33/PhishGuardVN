@@ -1,0 +1,147 @@
+{
+  "schema": "issue39-pr41-similar-qa-v1",
+  "date": "2026-11-28",
+  "environment": {
+    "os": "Windows 11",
+    "python": "3.11.14",
+    "flutter": "3.47.9",
+    "dart": "3.13.7",
+    "browser": "158.0.8127.18"
+  },
+  "backend_handoff_revision": "89adbc89eeed3a6b4e3b86e2ba663e4d58877347",
+  "web_handoff_revision": "4ef609ee3a6842a57b7bf7f561cc4335074b27c0",
+  "integration": "Temporary uncommitted merge of PR41 into PR40; not a release/demo commit.",
+  "test_results": {
+    "backend_upstream": {
+      "passed": 81,
+      "failed": 0,
+      "skipped": 0
+    },
+    "backend_independent": {
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0,
+      "also_passed_on_temporary_integration": true
+    },
+    "integrated_backend": {
+      "passed": 114,
+      "failed": 0,
+      "skipped": 0
+    },
+    "flutter_similar_widgets": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "browser": {
+      "status": "passed",
+      "web_revision": "4ef609ee3a6842a57b7bf7f561cc4335074b27c0",
+      "backend_revision": "89adbc89eeed3a6b4e3b86e2ba663e4d58877347",
+      "corpus": "tests/week8/fixtures/similar_cases_synthetic.json",
+      "checks": [
+        {
+          "name": "two historical cases reflect API source and text",
+          "status": "passed"
+        },
+        {
+          "name": "empty case shown",
+          "status": "passed"
+        },
+        {
+          "name": "invalid port displays input error",
+          "status": "passed"
+        },
+        {
+          "name": "missing corpus shows retryable error",
+          "status": "passed"
+        }
+      ],
+      "responses": {
+        "found": {
+          "status": 200,
+          "body": {
+            "status": "ok",
+            "cases": [
+              {
+                "case_id": "fixture-001",
+                "display_url": "hxxps://customer-support-1[.]example[.]org",
+                "source": "feed_a",
+                "cosine_similarity": 0.8627308763190252,
+                "highlights": [
+                  {
+                    "start": 8,
+                    "end": 24
+                  },
+                  {
+                    "start": 29,
+                    "end": 36
+                  }
+                ]
+              },
+              {
+                "case_id": "fixture-002",
+                "display_url": "hxxps://customer-support-2[.]example[.]org",
+                "source": "feed_b",
+                "cosine_similarity": 0.8627308763190252,
+                "highlights": [
+                  {
+                    "start": 8,
+                    "end": 24
+                  },
+                  {
+                    "start": 29,
+                    "end": 36
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "empty": {
+          "status": 200,
+          "body": {
+            "status": "empty",
+            "cases": []
+          }
+        },
+        "invalid": {
+          "status": 422,
+          "body": {
+            "error": {
+              "code": "INVALID_URL",
+              "message": "URL không hợp lệ hoặc tên miền không được parser hỗ trợ.",
+              "reason": "invalid_port"
+            }
+          }
+        },
+        "unavailable": {
+          "status": 503,
+          "body": {
+            "error": {
+              "code": "SIMILAR_CASES_UNAVAILABLE",
+              "message": "Danh mục ca phishing chưa sẵn sàng.",
+              "reason": "catalogue_unavailable"
+            }
+          }
+        }
+      },
+      "page_errors": [],
+      "external_requests": [],
+      "prediction_mocking": false,
+      "browser": "158.0.8127.18",
+      "passed": 4,
+      "failed": 0
+    }
+  },
+  "scope_and_limits": [
+    "Browser uses synthetic corpus and real API; Teacher was not configured, so no Teacher prediction E2E claimed.",
+    "UI highlighted text visible in screenshot; Flutter widget tests assert text span offsets using synthetic fixtures. Browser did not automatically compare rendered span styling pixel by pixel.",
+    "Duplicate catalogue ID and hostname rejected by API; duplicate response behavior covered by upstream Flutter fixture tests, not produced by valid backend corpus.",
+    "Extension, Android Share/default Student, expanded brand and final SHA demo are outside this handoff and not accepted here."
+  ],
+  "evidence": {
+    "browser_screenshot": "reports/figures/week8/similar_cases_web.png",
+    "synthetic_corpus": "tests/week8/fixtures/similar_cases_synthetic.json",
+    "screenshot_sha256": "9dae9896ef9fce077a8cf898849fbbfca03f7445ba1e8b84b3d6b9ea307c4530"
+  }
+}
