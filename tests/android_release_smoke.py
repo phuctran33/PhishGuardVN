@@ -24,18 +24,21 @@ def smoke(serial: str, apk: Path, output: Path):
         adb("shell", "uiautomator", "dump", "/sdcard/pgvn-smoke.xml")
         return ElementTree.fromstring(adb("shell", "cat", "/sdcard/pgvn-smoke.xml"))
 
-    def wait_for(label, *, tap=False, scroll=False):
+    def wait_for(label, *, tap=False, scroll=False, exact=False):
+        def contains_label(node):
+            names = (node.get("text", ""), node.get("content-desc", ""))
+            if exact:
+                return label in names
+            return any(label.casefold() in name.casefold() for name in names)
+
         for attempt in range(7):
             tree = hierarchy()
-            matches = [
-                node for node in tree.iter("node")
-                if label.casefold() in (node.get("text", "") + "\n" + node.get("content-desc", "")).casefold()
-            ]
+            matches = [node for node in tree.iter("node") if contains_label(node)]
             if matches:
                 if tap:
-                    exact = [node for node in matches if label in (node.get("text"), node.get("content-desc"))]
-                    node = next((entry for entry in exact if entry.get("clickable") == "true"),
-                                (exact or matches)[0])
+                    exact_matches = [node for node in matches if label in (node.get("text"), node.get("content-desc"))]
+                    node = next((entry for entry in exact_matches if entry.get("clickable") == "true"),
+                                (exact_matches or matches)[0])
                     x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.attrib["bounds"]))
                     adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
                 return tree
@@ -45,6 +48,8 @@ def smoke(serial: str, apk: Path, output: Path):
                 adb("shell", "input", "swipe", str(width // 2), str(height * 3 // 4),
                     str(width // 2), str(height // 3), "400")
             time.sleep(0.4)
+        ElementTree.ElementTree(tree).write(output / "android-failure.xml", encoding="utf-8")
+        screenshot("android-failure")
         raise AssertionError(f"Missing Android UI label {label!r}")
 
     def screenshot(name):
@@ -80,15 +85,15 @@ def smoke(serial: str, apk: Path, output: Path):
         adb("shell", "am", "force-stop", PACKAGE)
         launch_share("https://example.org/offline-check")
         wait_for("Đã nhận URL từ chia sẻ")
-        wait_for("Phân tích URL", tap=True, scroll=True)
+        wait_for("Phân tích URL", tap=True, scroll=True, exact=True)
         wait_for("Hostname đã kiểm tra", scroll=True)
-        wait_for("example.org")
+        wait_for("example.org", scroll=True, exact=True)
         screenshot("android-offline-result")
         invalid = "https://example.org:65536/"
         launch_share(invalid)
         wait_for("Đã nhận URL từ chia sẻ")
-        wait_for(invalid)
-        wait_for("Phân tích URL", tap=True, scroll=True)
+        wait_for(invalid, scroll=True, exact=True)
+        wait_for("Phân tích URL", tap=True, scroll=True, exact=True)
         wait_for("Không phân loại được", scroll=True)
         screenshot("android-invalid-url")
     finally:
