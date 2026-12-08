@@ -69,6 +69,24 @@ void main() {
     expect(requests, 0);
   });
 
+  testWidgets('a malformed port preserves the URL and returns focus', (
+    tester,
+  ) async {
+    var requests = 0;
+    await start(tester, (_) async {
+      requests++;
+      return jsonResponse(predictionFixture());
+    });
+    const url = 'https://example.org:65536/';
+    final input = find.byKey(const Key('url-input'));
+    await tester.enterText(input, url);
+    await check(tester);
+    expect(find.text('Cổng (port) không hợp lệ.'), findsOneWidget);
+    expect(tester.widget<TextFormField>(input).controller!.text, url);
+    expect(urlFocused(tester), isTrue);
+    expect(requests, 0);
+  });
+
   testWidgets('paste fills the field, Enter scans and clear drops the result', (
     tester,
   ) async {

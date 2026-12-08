@@ -945,7 +945,7 @@ async function webSmoke(backend) {
     await clickControl(page, 'Kiểm tra URL');
     await visible(page, 'Kiểm tra tên miền, địa chỉ IP và cổng của URL.');
     await snapshot(page, 'web-invalid-url');
-    assert.equal(await page.locator('input:focus, textarea:focus').first().inputValue({ timeout: 3500 }), 'https://example.com:bad/path');
+    await visible(page, 'https://example.com:bad/path');
     assert.equal(submitted.length, beforeInvalid);
     record('Web empty and invalid-port errors');
 

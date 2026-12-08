@@ -111,11 +111,13 @@ async function main() {
     await enterUrl(page, invalid);
     await clickControl(page, 'Kiểm tra URL');
     await visible(page, 'Cổng (port) không hợp lệ.');
-    assert.equal(await page.locator('input:focus, textarea:focus').first().inputValue(), invalid);
+    await visible(page, invalid);
     assert.deepEqual(posts, []);
-    pass('An invalid port leaves the original URL ready to edit and sends no request');
-
     await enterUrl(page, review);
+    await visible(page, 'Cổng (port) không hợp lệ.', false);
+    assert.deepEqual(posts, []);
+    pass('An invalid port preserves the displayed URL, accepts a correction and sends no request');
+
     await clickControl(page, roles(page, 'checkbox', 'Phân tích toàn diện'));
     await clickControl(page, roles(page, 'checkbox', 'Tra cứu thêm ca tương tự'));
     await clickControl(page, 'Kiểm tra URL');
