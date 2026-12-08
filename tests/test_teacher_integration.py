@@ -154,6 +154,20 @@ def teacher_api(teacher_root, teacher_lock):
 
 
 @pytest.mark.teacher_api
+def test_release_readiness_requires_released_resources(teacher_api, teacher_root, tmp_path):
+    from phishguard_vn.api import create_app
+
+    ready = teacher_api.get("/ready")
+    assert ready.status_code == 204 and not ready.content
+    assert ready.headers["cache-control"] == "no-store"
+    with TestClient(create_app(bundle_format="teacher", teacher_root=teacher_root,
+                               similar_cases_path=tmp_path / "missing.json")) as degraded:
+        assert degraded.get("/health").json()["model_ready"] is True
+        assert degraded.get("/ready").status_code == 503
+        assert degraded.post("/predict", json={"url": "example.org"}).status_code == 200
+
+
+@pytest.mark.teacher_api
 @pytest.mark.parametrize("index", range(13))
 def test_api_matches_released_python_and_cli(teacher_api, real_teacher, teacher_urls, teacher_lock, index):
     url = teacher_urls[index]

@@ -90,3 +90,16 @@ mobile/packages/phishguard_features/assets/*.txt text eol=lf
 /reports/figures/official_test/*.svg text eol=lf
 /artifacts/official_test_controls/*.joblib -text
 /scripts/kd_bronze_observer.patch text eol=lf whitespace=-blank-at-eol
+
+# Inspection catalog manifest has stable checkout bytes.
+/src/phishguard_vn/resources/brand_catalog_v2.manifest.json text eol=lf
+/src/phishguard_vn/resources/brand_catalog_v3.manifest.json text eol=lf
+# Preserve byte-exact upstream Unicode tables, including incidental whitespace.
+/src/phishguard_vn/resources/inspection_*_16.txt -text whitespace=-blank-at-eol,-blank-at-eof
+/tests/fixtures/brand_catalog_eval.csv text eol=lf
+/tests/fixtures/brand_inspection_v3_holdout.json text eol=lf
+/reports/tables/week8_9/*.csv text eol=lf
+/reports/tables/week8_9/*.json text eol=lf
+
+# Preserve published OCR asset bytes for SHA256SUMS on Windows checkouts.
+/apps/web/web/ocr/*.js -text

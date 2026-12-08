@@ -15,7 +15,7 @@ import joblib
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, StrictStr, field_validator, model_validator
 from sklearn.exceptions import InconsistentVersionWarning
 from starlette.exceptions import HTTPException
@@ -23,10 +23,16 @@ from threadpoolctl import threadpool_limits
 
 from phishguard_vn.features import CANDIDATE_FEATURES
 from phishguard_vn.prediction import predict_url
+from phishguard_vn.similar_cases import CORPUS_PATH, SimilarCasesIndex
 from phishguard_vn.url_parser import SCHEME_RE, parse_url
-from phishguard_vn.url_inspection import inspect_url
+from phishguard_vn.inspection_catalog import active_catalog
+from phishguard_vn.inspection_catalog_v3 import active_catalog_v3
+from phishguard_vn.url_inspection import inspect_with_catalog
+from phishguard_vn.url_inspection_v3 import inspect_url_v3
 
 MAX_URL_LENGTH = 4096
+# Covers a maximum-length URL even when all code points use JSON surrogate escapes.
+MAX_BODY_BYTES = 64 * 1024
 
 
 class PredictRequest(BaseModel):
@@ -78,6 +84,14 @@ class BrandMatch(BaseModel):
     text: str
     value: FiniteFloat
     distance: int | None = None
+    zone: Literal["domain", "subdomain", "path", "query"] | None = None
+    official_domains: list[str]
+
+
+class OfficialBrand(BaseModel):
+    brand_id: str
+    brand_name: str
+    official_domains: list[str]
 
 
 class InspectionResponse(BaseModel):
@@ -90,10 +104,95 @@ class InspectionResponse(BaseModel):
     scheme_was_added: bool
     reference_sha256: str
     reference_brands: int
+    catalog_version: str
+    catalog_status: Literal["expanded", "fallback_v1"]
     official_brand_ids: list[str]
+    official_brands: list[OfficialBrand]
     features: dict[str, FiniteFloat]
     matches: list[BrandMatch]
     limitations: list[str]
+
+
+class BrandEvidenceV3(BaseModel):
+    type: Literal["reference_domain_match", "hostname_brand_mismatch", "possible_lookalike",
+                  "contextual_mention", "ambiguous_match"]
+    zone: Literal["domain", "subdomain", "tenant", "path", "query"]
+    rule_id: str
+    attention: Literal["info", "review"]
+    explanation: str
+    alias: str | None = None
+    observed: str | None = None
+    distance: int | None = None
+    scripts: list[str] | None = None
+    relationship_source: str | None = None
+
+
+class BrandFindingV3(BaseModel):
+    brand_id: str
+    name: str
+    reference_domains: list[str]
+    evidence: list[BrandEvidenceV3]
+
+
+class AnatomyV3(BaseModel):
+    hostname: str
+    unicode_hostname: str
+    registrable_domain: str | None
+    subdomain: str
+    public_suffix: str | None
+    site_domain: str | None
+    tenant_domain: str | None
+    provider_suffix: str | None
+    private_suffix: bool
+    is_ip: bool
+    scheme: Literal["http", "https"]
+    scheme_was_added: bool
+    port: int | None
+    path_present: bool
+    query_present: bool
+    fragment_present: bool
+    userinfo_present: bool
+    script_groups: list[str]
+
+
+class InspectionV3Response(BaseModel):
+    scope: Literal["rule_based_url_inspection_v3"]
+    inspection_engine_version: str
+    catalog_version: str
+    catalog_sha256: str
+    reference_brands: int
+    official_brand_ids: list[str]
+    status: Literal["ok", "no_identifiable_brand"]
+    findings_truncated: bool
+    findings: list[BrandFindingV3]
+    anatomy: AnatomyV3
+    limitations: list[str]
+
+
+class BrandDirectoryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    query: StrictStr = Field(default="", max_length=120)
+    category: StrictStr = Field(default="", max_length=64)
+    vietnam_scope: StrictStr = Field(default="", max_length=64)
+    page: int = Field(default=1, ge=1, le=120, strict=True)
+
+
+class SimilarCaseHighlight(BaseModel):
+    start: int
+    end: int
+
+
+class SimilarCaseResult(BaseModel):
+    case_id: str
+    display_url: str
+    source: str
+    cosine_similarity: FiniteFloat = Field(ge=0, le=1)
+    highlights: list[SimilarCaseHighlight]
+
+
+class SimilarCasesResponse(BaseModel):
+    status: Literal["ok", "empty"]
+    cases: list[SimilarCaseResult]
 
 
 class ErrorResponse(BaseModel):
@@ -113,6 +212,44 @@ class HealthResponse(BaseModel):
 def error(status: int, code: str, message: str, reason: str, headers=None):
     return JSONResponse(status_code=status, content={"error": {
         "code": code, "message": message, "reason": reason}}, headers=headers)
+
+
+class LimitPostBody:
+    """Bound JSON bodies before FastAPI reads them, including streamed requests."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] != "POST":
+            await self.app(scope, receive, send)
+            return
+
+        body = bytearray()
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            chunk = message.get("body", b"")
+            if len(body) + len(chunk) > MAX_BODY_BYTES:
+                response = error(413, "REQUEST_TOO_LARGE", "Nội dung yêu cầu quá lớn.", "body_too_large")
+                await response(scope, receive, send)
+                return
+            body.extend(chunk)
+            if not message.get("more_body", False):
+                break
+
+        payload = bytes(body)
+
+        async def replay():
+            nonlocal payload
+            if payload is None:
+                return await receive()
+            message = {"type": "http.request", "body": payload, "more_body": False}
+            payload = None
+            return message
+
+        await self.app(scope, replay, send)
 
 
 def _validated_url(value: str):
@@ -279,7 +416,8 @@ def _load(app: FastAPI, bundle_path, bundle_format, model_name, expected_sha256,
 def create_app(*, bundle_path: str | Path | None = None, bundle_format: str = "v2",
                model_name: str | None = None, expected_sha256: str | None = None,
                teacher_root: str | Path = Path(__file__).resolve().parents[2],
-               cors_origins: tuple[str, ...] | list[str] = ()) -> FastAPI:
+               cors_origins: tuple[str, ...] | list[str] = (),
+               similar_cases_path: Path = CORPUS_PATH) -> FastAPI:
     """Explicit factory for TestClient; module-level app below reads environment."""
     origins = [origin.strip().rstrip("/") for origin in cors_origins if origin.strip()]
     for origin in origins:
@@ -290,26 +428,38 @@ def create_app(*, bundle_path: str | Path | None = None, bundle_format: str = "v
 
     @asynccontextmanager
     async def lifespan(app):
+        try:
+            app.state.similar_cases = SimilarCasesIndex.load(similar_cases_path)
+        except (OSError, TypeError, ValueError):
+            app.state.similar_cases = None
         _load(app, bundle_path, bundle_format, model_name, expected_sha256, teacher_root)
+        app.state.inspection_catalog_ready = active_catalog() is not None
         yield
         app.state.bundle = None
         app.state.teacher = None
 
     app = FastAPI(title="PhishGuardVN API", version="1.0.0", lifespan=lifespan,
                   description="Offline URL classification; benign is not a safety guarantee.")
+    app.add_middleware(LimitPostBody)
 
     @app.middleware("http")
     async def safe_exception_boundary(request, call_next):
         try:
-            return await call_next(request)
+            response = await call_next(request)
         except Exception:
             # No exception text, request body or raw URL in logs/responses.
-            return error(500, "INTERNAL_ERROR", "Lỗi máy chủ ngoài dự kiến.", "internal_error")
+            response = error(500, "INTERNAL_ERROR", "Lỗi máy chủ ngoài dự kiến.", "internal_error")
+        if request.method == "POST" or request.scope["path"] in {"/health", "/ready"}:
+            response.headers["Cache-Control"] = "no-store"
+        return response
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request, exc):
         reason = "invalid_json" if any(e["type"] == "json_invalid" for e in exc.errors()) else "schema_validation"
-        return error(422, "INVALID_REQUEST", "Body phải gồm duy nhất url là chuỗi 1–4096 ký tự, không chỉ khoảng trắng.", reason)
+        message = ("Kiểm tra từ khóa, bộ lọc danh mục và số trang."
+                   if request.scope["path"] == "/brand-directory" else
+                   "Body phải gồm duy nhất url là chuỗi 1–4096 ký tự, không chỉ khoảng trắng.")
+        return error(422, "INVALID_REQUEST", message, reason)
 
     @app.exception_handler(HTTPException)
     async def http_error(request, exc):
@@ -326,8 +476,15 @@ def create_app(*, bundle_path: str | Path | None = None, bundle_format: str = "v
                 "protocol": bundle["protocol"] if bundle else None,
                 "artifact_sha256": app.state.artifact_sha256, "model_error": app.state.model_error}
 
+    @app.get("/ready", status_code=204, response_class=Response,
+             responses={503: {"description": "A required demo resource is unavailable"}})
+    def readiness():
+        ready = (app.state.teacher is not None and app.state.inspection_catalog_ready
+                 and app.state.similar_cases is not None)
+        return Response(status_code=204 if ready else 503)
+
     @app.post("/predict", response_model=PredictionResponse, response_model_exclude_none=True,
-              responses={status: {"model": ErrorResponse} for status in (422, 503, 500)})
+              responses={status: {"model": ErrorResponse} for status in (413, 422, 503, 500)})
     def predict(payload: PredictRequest):
         url, failure = _validated_url(payload.url)
         if failure is not None:
@@ -344,15 +501,49 @@ def create_app(*, bundle_path: str | Path | None = None, bundle_format: str = "v
             return error(500, "INFERENCE_FAILED", "Không thể thực hiện suy luận.", "prediction_failed")
 
     @app.post("/inspect", response_model=InspectionResponse, response_model_exclude_none=True,
-              responses={status: {"model": ErrorResponse} for status in (422, 503)})
+              responses={status: {"model": ErrorResponse} for status in (413, 422, 503)})
     def inspect(payload: PredictRequest):
         url, failure = _validated_url(payload.url)
         if failure is not None:
             return failure
         try:
-            return InspectionResponse.model_validate(inspect_url(url))
+            return InspectionResponse.model_validate(inspect_with_catalog(url))
         except Exception:
             return error(503, "INSPECTION_UNAVAILABLE", "Chưa thể phân tích quy tắc URL. Vui lòng thử lại.", "reference_unavailable")
+
+    @app.post("/inspect/v3", response_model=InspectionV3Response,
+              responses={status: {"model": ErrorResponse} for status in (413, 422, 503)})
+    def inspect_v3(payload: PredictRequest):
+        url, failure = _validated_url(payload.url)
+        if failure is not None:
+            return failure
+        index = active_catalog_v3()
+        if index is None:
+            return error(503, "INSPECTION_UNAVAILABLE", "Danh mục thương hiệu v3 chưa sẵn sàng.", "reference_unavailable")
+        try:
+            return inspect_url_v3(url, index)
+        except ValueError:
+            return error(422, "INVALID_URL", "URL không hợp lệ để đọc cấu trúc.", "invalid_url")
+
+    @app.post("/brand-directory", responses={status: {"model": ErrorResponse} for status in (413, 422, 503)})
+    def brand_directory(payload: BrandDirectoryRequest):
+        index = active_catalog_v3()
+        if index is None:
+            return error(503, "INSPECTION_UNAVAILABLE", "Danh mục thương hiệu v3 chưa sẵn sàng.", "reference_unavailable")
+        return index.directory(payload.query, payload.category, payload.vietnam_scope, payload.page)
+
+    @app.post("/similar-cases", response_model=SimilarCasesResponse,
+              responses={status: {"model": ErrorResponse} for status in (413, 422, 503)})
+    def similar_cases(payload: PredictRequest):
+        url, failure = _validated_url(payload.url)
+        if failure is not None:
+            return failure
+        index = app.state.similar_cases
+        if index is None:
+            return error(503, "SIMILAR_CASES_UNAVAILABLE",
+                         "Danh mục ca phishing chưa sẵn sàng.", "catalogue_unavailable")
+        cases = index.search(url)
+        return {"status": "ok" if cases else "empty", "cases": cases}
 
     # Outermost middleware also attaches CORS headers to sanitized error responses.
     app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=False,

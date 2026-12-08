@@ -27,13 +27,27 @@ Thứ tự pip ở trên giữ đúng versions Teacher; không nâng hàng loạ
 
 `configs/teacher_lock.json` là release pointer, chỉ đọc. Loader `load_teacher(repo_root)` xác minh candidate lock hash, bundle SHA, Python/library versions, source/preprocessing/E2/reference và release status. Không deserialize file do caller chọn. API warm-up thật một lần/startup; sau đó tái sử dụng object, không train/tune, upload hoặc hot-reload. Đổi config cần restart.
 
-- `/health` luôn 200 khi process sống; phải kiểm `model_ready` cho readiness.
-- Ready: model là released `model_version`, feature_set là preprocessing version, protocol là lock operating_point_scope, artifact_sha256 là bundle trong lock.
+- `/health` luôn 200 khi tiến trình sống. Kiểm `model_ready`, `model` và `artifact_sha256` để xác nhận Teacher khớp release lock.
+- `/ready` trả 204 khi Teacher, catalog mở rộng và chỉ mục Similar Cases cùng sẵn sàng, hoặc 503 khi thiếu tài nguyên. Endpoint đọc trạng thái startup và không chạy inference.
 - Thiếu release lock/bundle: degraded / artifact_missing. Hash/runtime/metadata/reference/warm-up sai: degraded / artifact_incompatible; POST URL hợp lệ trả 503. Không trả path/traceback/exception hoặc fallback E1/v1.
 - `MODEL_BUNDLE`/`MODEL_NAME` không được dùng chung mode teacher. Optional `MODEL_SHA256` là pin bổ sung của đúng release lock; không hardcode candidate cũ.
 - Mặc định format vẫn `v2` để giữ tương thích cũ; không cấu hình artifact thì not_configured/503. Không nhận Teacher thành công chỉ vì `/health` HTTP 200.
 
 Xem [release guide của Phúc](teacher_v2_release.md) cho runtime, bundle và nguồn lock. Không đổi tên `teacher_v2_candidate.joblib`; release status thuộc lock/loader chính thức. API giữ nhãn, score và threshold do adapter trả, dùng `score >= threshold`; không gọi default classifier.predict ở ngưỡng .5.
+
+## Demo Web và API cùng origin
+
+Chạy từ thư mục gốc. Docker build Flutter Web với API base tương đối và đóng gói
+Teacher đã phát hành cùng runtime CPython 3.11. API và Web dùng chung một origin.
+
+```sh
+docker build --target fullstack -t phishguardvn-demo .
+docker run --rm -p 127.0.0.1:8000:10000 phishguardvn-demo
+```
+
+Mở `http://127.0.0.1:8000/`. Image `fullstack` kiểm tra các file Web lúc khởi động.
+Target mặc định `backend` chạy API riêng, đọc `$PORT` và allowlist từ `PHISHGUARD_CORS_ORIGINS`.
+[Deploy, kiểm tra và rollback](deployment.md).
 
 ## E1/E2 cũ — cấu hình tường minh, không fallback
 
@@ -62,3 +76,22 @@ Xem [API contract](api_contract.md#post-inspect--week-7-brand-detector--url-x-ra
 Focused tests: `python -m pytest tests/test_url_inspection.py tests/test_api.py tests/test_api_teacher.py -q`.
 Full QA theo `tests/README.md`; không chấm lại external để nghiệm thu Web.
 QR decode nằm hoàn toàn trong Flutter; backend không nhận ảnh hoặc truy cập URL.
+
+
+## Brand Detector và Chrome Extension
+
+FastAPI nạp và đối chiếu checksum danh mục mở rộng đóng gói lúc startup. Xem
+`catalog_status`, `catalog_version` và `reference_brands` trong `/inspect`.
+Nếu CSV hoặc manifest thiếu/sai, endpoint ghi rõ `fallback_v1`. Sau khi thay
+tệp đã xác minh, khởi động lại backend để nạp danh mục. Nếu reference gốc
+cũng lỗi, `/inspect` trả 503. Teacher dùng release lock để kiểm readiness và
+inference theo contract đã đóng băng.
+
+```sh
+python scripts/verify_brand_catalog.py
+python scripts/benchmark_brand_catalog.py
+```
+
+Chrome Extension gọi `/predict` từ trang của extension với quyền theo origin.
+Web vẫn dùng CORS allowlist HTTP(S) của backend. Dùng [hướng dẫn Extension](../apps/extension/README.md)
+và [API contract](api_contract.md) khi cấu hình demo.
