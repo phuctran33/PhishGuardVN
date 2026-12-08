@@ -69,6 +69,6 @@ Official Test Gold/Silver có 4.332 URL, trong đó 487 là phishing.
 | Teacher Stacking v2 | `0.6945740700635259` | 0,9506 | 0,7738 | 34,91% | 0,62% |
 | Student MLP KD int8 | `0.72961075` | 0,9383 | 0,7137 | 32,44% | 0,70% |
 
-Teacher bỏ sót 317 và Student bỏ sót 329 trong 487 mẫu phishing tại các ngưỡng trên. Điểm mô hình chưa được hiệu chuẩn thành xác suất an toàn. Chất lượng có thể khác theo nguồn và định dạng URL. [Cách tái lập](docs/ml_evidence_handoff.md) · [Metric của sáu mô hình](reports/tables/official_test/metrics.csv) · [Nguồn dữ liệu](docs/data_sources.md)
+Teacher bỏ sót 317 và Student bỏ sót 329 trong 487 mẫu phishing tại các ngưỡng trên. Cả 487 mẫu phishing chỉ có hostname và đến từ cùng một nguồn, nên tập kiểm thử này chưa đo khả năng phát hiện URL phishing có đường dẫn hoặc tham số. Điểm mô hình chưa được hiệu chuẩn thành xác suất an toàn. [Cách tái lập](docs/ml_evidence_handoff.md) · [Metric của sáu mô hình](reports/tables/official_test/metrics.csv) · [Nguồn dữ liệu](docs/data_sources.md)
 
 [Tài liệu lịch sử](docs/project/history.md) · [Trích dẫn dữ liệu](CITATION.cff) · [Giấy phép](LICENSE)

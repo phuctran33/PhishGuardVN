@@ -302,7 +302,7 @@ class PredictionApi {
         unawaited(cancellation._signal.future.then((_) => stop()));
       }
       try {
-        return await _request(() async {
+        final response = await _request(() async {
           final request =
               http.AbortableRequest(
                   'POST',
@@ -316,6 +316,13 @@ class PredictionApi {
                 ..body = jsonEncode(body);
           return http.Response.fromStream(await _client.send(request));
         });
+        if (response.statusCode == 429) {
+          throw const ApiFailure(
+            'SERVICE_BUSY',
+            'Máy chủ đang xử lý yêu cầu khác. Hãy thử lại.',
+          );
+        }
+        return response;
       } on ApiFailure {
         if (cancellation?.cancelled == true) throw cancelled;
         if (abort.isCompleted) {

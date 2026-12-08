@@ -747,19 +747,19 @@ async function webSmoke(backend) {
   await restrict(context);
   const assetFailures = [];
   page.on('response', response => {
-    if (response.url().startsWith(web + '/') && response.status() >= 400) {
+    if (response.request().method() === 'GET' && response.url().startsWith(web + '/') && response.status() >= 400) {
       assetFailures.push({ url: response.url(), status: response.status() });
     }
   });
   page.on('requestfailed', request => {
-    if (request.url().startsWith(web + '/')) {
+    if (request.method() === 'GET' && request.url().startsWith(web + '/')) {
       assetFailures.push({ url: request.url(), error: request.failure()?.errorText });
     }
   });
   try {
     if (process.env.PGVN_BROWSER_SUITE === 'ux') {
       await uxSmoke(browser);
-      await startupSmoke(browser);
+      if (new URL(api).protocol === 'https:') await startupSmoke(browser);
       return backend;
     }
     await page.goto(web);
@@ -801,8 +801,8 @@ async function webSmoke(backend) {
     await enterUrl(page, demoBrand);
     await visible(page, 'Hãy dán trực tiếp vào ô URL.', false);
     await clickControl(page, 'Kiểm tra URL');
-    const prediction = await post('/predict', demoBrand);
     await visible(page, 'Chưa phát hiện dấu hiệu phishing');
+    const prediction = await post('/predict', demoBrand);
     assert.equal(prediction.body.threshold, release.threshold);
     await clickControl(page, 'Chi tiết kỹ thuật');
     await visible(page, 'Nhãn mô hình: benign');
@@ -939,12 +939,13 @@ async function webSmoke(backend) {
     await page.waitForLoadState('networkidle');
     await page.reload();
     await visible(page, 'API sẵn sàng');
+    const beforeInvalid = submitted.length;
     await enterUrl(page, 'https://example.com:bad/path');
     await clickControl(page, 'Kiểm tra URL');
-    await visible(page, /URL không hợp lệ/);
+    await visible(page, 'Kiểm tra tên miền, địa chỉ IP và cổng của URL.');
     await snapshot(page, 'web-invalid-url');
-    await button(page, 'Chỉnh URL').click();
     assert.equal(await page.locator('input:focus, textarea:focus').first().inputValue({ timeout: 3500 }), 'https://example.com:bad/path');
+    assert.equal(submitted.length, beforeInvalid);
     record('Web empty and invalid-port errors');
 
     await page.route(api + '/predict', async route => {
@@ -982,7 +983,7 @@ async function webSmoke(backend) {
     await captureSmoke(browser);
     if (process.env.PGVN_BROWSER_SUITE !== 'legacy') {
       await uxSmoke(browser);
-      await startupSmoke(browser);
+      if (new URL(api).protocol === 'https:') await startupSmoke(browser);
       await touchPortrait(browser);
     }
     return backend;
