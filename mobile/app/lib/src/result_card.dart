@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:phishguard_features/risk_policy.dart';
 
 import 'app_theme.dart';
 import 'engine.dart';
@@ -13,11 +14,13 @@ class EngineResultView extends StatelessWidget {
     required this.outcome,
     this.hostname,
     this.parserReason,
+    this.inspection,
   });
 
   final AnalysisEngine engine;
   final ClassificationOutcome outcome;
   final String? hostname, parserReason;
+  final InspectionSignal? inspection;
 
   @override
   Widget build(BuildContext context) {
@@ -25,37 +28,72 @@ class EngineResultView extends StatelessWidget {
     return switch (outcome) {
       Classified result => _classified(context, colors, result),
       InvalidInput(:final issue) => _error(
-          colors,
-          'result_invalid',
-          'Đầu vào không hợp lệ',
-          describeInputIssue(issue),
-        ),
+        colors,
+        'result_invalid',
+        'Đầu vào không hợp lệ',
+        describeInputIssue(issue),
+      ),
       Unclassifiable(:final reasonCode, :final message) => _error(
-          colors,
-          'result_invalid',
-          'Không phân loại được',
-          message ?? describeError(parserReason ?? reasonCode),
-        ),
+        colors,
+        'result_invalid',
+        'Không phân loại được',
+        message ?? describeError(parserReason ?? reasonCode),
+      ),
       InferenceFailure() => _error(
-          colors,
-          'result_error',
-          'Lỗi khi chạy mô hình',
-          'Hãy thử lại hoặc chọn mô hình khác trong ô phân tích.',
-        ),
+        colors,
+        'result_error',
+        'Lỗi khi chạy mô hình',
+        'Hãy thử lại hoặc chọn mô hình khác trong ô phân tích.',
+      ),
     };
   }
 
   Widget _classified(BuildContext context, PgColors colors, Classified result) {
-    final flagged = result.phishing;
-    final accent = flagged ? colors.danger : colors.teal;
-    final title =
-        flagged ? 'Có dấu hiệu lừa đảo' : 'Chưa phát hiện dấu hiệu lừa đảo';
+    final risk = assessRisk(
+      ModelSignal(
+        result.modelVersion,
+        result.phishing,
+        result.score,
+        result.threshold,
+      ),
+      inspection,
+      hostname: hostname,
+      experimentalBrand: const bool.fromEnvironment(
+        'PHISHGUARD_EXPERIMENTAL_BRAND_WARNING',
+      ),
+    );
+    final (accent, surface, border, icon) = switch (risk.level) {
+      RiskLevel.high => (
+        colors.danger,
+        colors.dangerSurface,
+        colors.dangerBorder,
+        Icons.warning_amber_rounded,
+      ),
+      RiskLevel.caution => (
+        colors.warning,
+        colors.warningSurface,
+        colors.warning,
+        Icons.report_problem_outlined,
+      ),
+      RiskLevel.noClearSignal => (
+        colors.teal,
+        colors.benignSurface,
+        colors.tealBorder,
+        Icons.manage_search_rounded,
+      ),
+      RiskLevel.inconclusive => (
+        colors.info,
+        colors.infoSurface,
+        colors.info,
+        Icons.info_outline_rounded,
+      ),
+    };
     return PgPanel(
-      key: Key(engine == AnalysisEngine.teacher
-          ? 'result_teacher'
-          : 'result_student'),
-      color: flagged ? colors.dangerSurface : colors.benignSurface,
-      borderColor: flagged ? colors.dangerBorder : colors.tealBorder,
+      key: Key(
+        engine == AnalysisEngine.teacher ? 'result_teacher' : 'result_student',
+      ),
+      color: surface,
+      borderColor: border,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -65,36 +103,39 @@ class EngineResultView extends StatelessWidget {
             child: Row(
               children: [
                 PgIconTile(
-                  icon: flagged
-                      ? Icons.warning_amber_rounded
-                      : Icons.manage_search_rounded,
+                  icon: icon,
                   color: accent,
-                  background: flagged ? colors.dangerTile : colors.tealTile,
+                  background: surface,
                   borderColor: Colors.transparent,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                    child: Text(title,
-                        style: TextStyle(
-                          color: accent,
-                          fontSize: 19,
-                          fontWeight: FontWeight.w700,
-                        ))),
+                  child: Text(
+                    risk.level.title,
+                    style: TextStyle(
+                      color: accent,
+                      fontSize: 19,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
           if (hostname case final host? when host.isNotEmpty) ...[
             const SizedBox(height: 14),
             const Text('Hostname đã kiểm tra'),
-            SelectableText(host,
-                style: Theme.of(context).textTheme.titleMedium),
+            SelectableText(
+              host,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
           ],
           const SizedBox(height: 12),
-          Text(
-            flagged
-                ? 'Dừng trước khi mở. Xác minh người gửi qua một kênh chính thức.'
-                : 'Kết quả này không bảo đảm website an toàn. Hãy xác minh nguồn gửi trước khi mở.',
-          ),
+          if (risk.reasons.isNotEmpty) Text(risk.reasonLabels.first),
+          const SizedBox(height: 6),
+          Text(risk.level.action),
+          const SizedBox(height: 6),
+          Text(risk.inspectionNote),
           ExpansionTile(
             key: const Key('decision_details'),
             tilePadding: EdgeInsets.zero,
@@ -104,11 +145,20 @@ class EngineResultView extends StatelessWidget {
             children: [
               SelectableText('${engine.label} · ${result.modelVersion}'),
               SelectableText(
-                  'Điểm mô hình · ${result.score.toStringAsFixed(6)}'),
+                'Điểm mô hình · ${result.score.toStringAsFixed(6)}',
+              ),
               SelectableText('Ngưỡng · ${result.threshold}'),
               SelectableText('Quy tắc · ${result.decisionRule}'),
+              Text('Nhãn mô hình · ${result.phishing ? 'phishing' : 'benign'}'),
+              Text('Chính sách · ${risk.policyVersion}'),
+              if (risk.inspectionEngineVersion case final version?)
+                Text('Bộ kiểm tra · $version'),
+              Text('Phạm vi · ${risk.capabilities.join(', ')}'),
+              if (risk.scopeLimits.isNotEmpty)
+                Text('Giới hạn · ${risk.scopeLimits.join(', ')}'),
               const Text(
-                  'Điểm mô hình chưa được hiệu chuẩn thành xác suất an toàn.'),
+                'Điểm mô hình chưa được hiệu chuẩn thành xác suất an toàn.',
+              ),
             ],
           ),
         ],
@@ -121,15 +171,20 @@ class EngineResultView extends StatelessWidget {
         liveRegion: true,
         child: PgPanel(
           key: Key(key),
-          color: colors.dangerSurface,
-          borderColor: colors.dangerBorder,
+          color: colors.infoSurface,
+          borderColor: colors.info,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title,
-                  style: TextStyle(
-                      color: colors.danger, fontWeight: FontWeight.bold)),
+              Text(
+                RiskLevel.inconclusive.title,
+                style: TextStyle(
+                  color: colors.info,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
               const SizedBox(height: 8),
+              Text(title),
               Text(message),
             ],
           ),

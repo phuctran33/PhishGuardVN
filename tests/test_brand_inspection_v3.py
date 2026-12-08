@@ -115,7 +115,9 @@ def test_api_versioning_bounds_and_degraded_response(monkeypatch):
         assert response.status_code == 200
         assert response.headers["access-control-allow-origin"] == "https://web.example.org"
         assert response.headers["cache-control"] == "no-store"
-        assert response.json()["inspection_engine_version"] == "brand-inspection-v3.1.0"
+        assert response.json()["inspection_engine_version"] == "brand-inspection-v3.2.0"
+        assert response.json()["inspection_complete"]
+        assert response.json()["scope_limits"] == []
         assert "private-value" not in response.text
         assert client.post("/brand-directory", json={"page": 999}).status_code == 422
         assert client.post("/inspect/v3", json={"url": "ftp://example.org"}).status_code == 422
@@ -153,3 +155,26 @@ def test_unicode_compatibility_mapping_uses_glyph_evidence(catalog):
     assert result["anatomy"]["hostname"] == "paypal.example.org"
     assert ("paypal", "possible_lookalike", "subdomain") in signals(result)
     assert not result["official_brand_ids"]
+
+
+QUALITY_CASES = json.loads((Path(__file__).with_name("fixtures") / "brand_quality_cases.json")
+                           .read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("case", QUALITY_CASES, ids=lambda case: case["id"])
+def test_brand_quality_fixture(catalog, case):
+    result = inspect_url_v3(case["url"], catalog)
+    assert signals(result) == {tuple(signal) for signal in case["expected"]}
+    assert result["credential_brand_ids"] == case["credential_brands"]
+    assert result["scope_limits"] == case["scope_limits"]
+    assert result["inspection_complete"] is (not case["scope_limits"])
+
+
+def test_scan_limit_and_output_limit_are_distinct(catalog):
+    fields = "&".join(f"x={key}" for key in list(catalog.aliases)[:30])
+    complete = inspect_url_v3(f"https://example.org/?{fields}", catalog)
+    assert complete["inspection_complete"]
+    assert complete["findings_truncated"]
+    incomplete = inspect_url_v3("https://example.org/" + "x" * 513, catalog)
+    assert incomplete["scope_limits"] == ["component_length"]
+    assert not incomplete["findings_truncated"]

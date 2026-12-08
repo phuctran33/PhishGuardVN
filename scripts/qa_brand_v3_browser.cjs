@@ -121,7 +121,7 @@ async function main() {
     await clickControl(page, roles(page, 'checkbox', 'Phân tích toàn diện'));
     await clickControl(page, roles(page, 'checkbox', 'Tra cứu thêm ca tương tự'));
     await clickControl(page, 'Kiểm tra URL');
-    await visible(page, /Chưa phát hiện dấu hiệu phishing|Có dấu hiệu phishing/);
+    await visible(page, /Chưa phát hiện dấu hiệu rõ ràng|Nguy cơ cao/);
     await visible(page, /Thương hiệu và cấu trúc · Có kết quả/);
     await visible(page, /Ca tương tự · [0-9]+ ca/);
     assert.deepEqual(names().sort(), ['/inspect/v3', '/predict', '/similar-cases']);
@@ -159,7 +159,7 @@ async function main() {
     await visible(page, 'Dòng cần sửa: 3');
     assert.equal(posts.length, 3);
     let injected = 0;
-    await page.route(api + '/predict', async route => {
+    await page.route(api + '/predict?assessment=v1', async route => {
       if (route.request().method() !== 'POST' || route.request().postDataJSON().url !== failed) return route.continue();
       injected++;
       return route.fulfill({ status: 503, headers: { 'Access-Control-Allow-Origin': web },
@@ -170,7 +170,7 @@ async function main() {
     await visible(page, 'Thử lại ca lỗi');
     assert.deepEqual(posts.slice(3), [['/predict', { url: benign }], ['/predict', { url: failed }]]);
     assert.equal(injected, 1);
-    await page.unroute(api + '/predict');
+    await page.unroute(api + '/predict?assessment=v1');
     await clickControl(page, 'Thử lại ca lỗi');
     await visible(page, 'Thử lại ca lỗi', false);
     assert.deepEqual(posts.at(-1), ['/predict', { url: failed }]);
@@ -186,7 +186,7 @@ async function main() {
     await clickControl(page, 'Xem danh sách');
     let releaseFirst;
     const firstResponse = new Promise(resolve => { releaseFirst = resolve; });
-    await page.route(api + '/predict', async route => {
+    await page.route(api + '/predict?assessment=v1', async route => {
       if (route.request().method() === 'POST' && route.request().postDataJSON().url === first) {
         await firstResponse;
       }
@@ -201,7 +201,7 @@ async function main() {
     }
     await visible(page, '1/2 đã có phản hồi');
     assert.deepEqual(posts.slice(requestsBeforeStop), [['/predict', { url: first }]]);
-    await page.unroute(api + '/predict');
+    await page.unroute(api + '/predict?assessment=v1');
     pass('Batch stops the queued URL while completing the already submitted Teacher request');
 
     await choose(page, 'So sánh');
@@ -213,7 +213,7 @@ async function main() {
     await visible(page, 'Tên thương hiệu trên domain khác');
     assert.deepEqual(names().slice(compareAt), ['/inspect/v3', '/inspect/v3']);
     await clickControl(page, 'Chạy Teacher cho URL B');
-    await visible(page, /Chưa phát hiện dấu hiệu phishing|Có dấu hiệu phishing/);
+    await visible(page, /Chưa phát hiện dấu hiệu rõ ràng|Nguy cơ cao/);
     assert.deepEqual(posts.at(-1), ['/predict', { url: review }]);
     await snapshot(page, 'v3-compare');
     pass('Compare shows structural differences and requests Teacher only for side B');
@@ -288,7 +288,7 @@ async function main() {
     await enterUrl(page, benign);
     let releaseFocusCheck;
     const delayFocusCheck = new Promise(resolve => { releaseFocusCheck = resolve; });
-    await page.route(api + '/predict', async route => {
+    await page.route(api + '/predict?assessment=v1', async route => {
       if (route.request().method() === 'POST') await delayFocusCheck;
       return route.continue();
     });
@@ -299,9 +299,9 @@ async function main() {
     } finally {
       releaseFocusCheck();
     }
-    await visible(page, 'Chưa phát hiện dấu hiệu phishing');
+    await visible(page, 'Chưa phát hiện dấu hiệu rõ ràng');
     assert.equal(await page.locator('input:focus, textarea:focus').first().inputValue(), benign);
-    await page.unroute(api + '/predict');
+    await page.unroute(api + '/predict?assessment=v1');
     pass('A delayed Teacher result preserves an input the user reopened');
 
     await page.setViewportSize({ width: 390, height: 844 });

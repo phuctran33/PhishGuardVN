@@ -220,9 +220,31 @@ curl -s http://127.0.0.1:8000/inspect -H 'Content-Type: application/json' \
 Ví dụ trên trả NAPAS theo domain tham chiếu, đồng thời có tín hiệu từ chuỗi
 Vietcombank ở path. [Danh mục và fixture QA](../reports/week8_9_hung_verification.md)
 
+## POST /predict?assessment=v1 — Đánh giá rủi ro sản phẩm
+
+Body và các trường ML giống `POST /predict`. Tham số truy vấn `assessment=v1`
+yêu cầu thêm đối tượng `risk`. Teacher Stacking v2 sử dụng score gốc và ngưỡng
+chính thức `0.6945740700635259`. Cờ `PHISHGUARD_EXPERIMENTAL_BRAND_WARNING=1`
+dành cho môi trường đánh giá. [Báo cáo và ngưỡng nghiên cứu](../reports/detection_quality.md)
+
+| Trường trong `risk` | Ý nghĩa |
+|---|---|
+| `risk_level` | `high_risk`, `caution`, `no_clear_signal` hoặc `inconclusive`. |
+| `risk_reasons` | Mã lý do có thứ tự. `model_threshold`, `brand_credential_cue` và `inspection_partial` có thể đồng thời xuất hiện. |
+| `hostname` | Hostname ASCII được parser kiểm tra. |
+| `policy_version`, `model_version`, `inspection_engine_version` | Phiên bản từng lớp đã sử dụng. |
+| `inspection_complete`, `scope_limits` | Tình trạng hoàn tất và những giới hạn đã gặp. |
+| `capabilities`, `brand_ids` | Các lớp đã chạy và danh tính catalog liên quan đến dấu hiệu xác thực trên tên miền khác. |
+
+Ứng dụng hiển thị `inconclusive` khi đầu vào bị từ chối hoặc API trả lỗi.
+`/predict` tiếp tục dùng mã HTTP và schema lỗi hiện tại. Khi Teacher trả kết
+quả nhưng phần catalog bị lỗi, assessment giữ cảnh báo model đạt ngưỡng và
+báo tình trạng kiểm tra thiếu. `/ready` yêu cầu Teacher, hai catalog và corpus
+Similar Cases.
+
 ## POST /inspect/v3 — Bằng chứng theo thương hiệu
 
-Request dùng cùng schema như `/inspect`. Phiên bản `brand-inspection-v3.1.0`
+Request dùng cùng schema như `/inspect`. Phiên bản `brand-inspection-v3.2.0`
 đọc hostname và nội dung theo vùng, đối chiếu từng brand với domain tham chiếu,
 và phân biệt site/tenant dưới private Public Suffix List. Teacher chạy độc lập.
 
@@ -231,6 +253,8 @@ và phân biệt site/tenant dưới private Public Suffix List. Teacher chạy 
 | `scope`, `inspection_engine_version` | `rule_based_url_inspection_v3` và phiên bản rule engine. |
 | `catalog_version`, `catalog_sha256`, `reference_brands` | Phiên bản `brand-catalog-v3`, hash manifest cùng số thương hiệu. |
 | `status`, `findings_truncated` | `ok` hoặc `no_identifiable_brand`, kèm cờ cắt bớt kết quả. |
+| `inspection_complete`, `scope_limits` | Độ bao phủ. Có thể quét xong nhưng chỉ trả một phần bằng chứng. |
+| `credential_brand_ids` | Alias đặc trưng hoặc skeleton khớp trong nhãn domain/tenant có từ chỉ xác thực cùng nhãn. |
 | `official_brand_ids` | Các thương hiệu có domain khớp chính xác bằng ranh giới suffix. |
 | `anatomy` | Hostname ASCII/Unicode, registrable domain, subdomain, scheme, cổng, site, tenant, suffix và script. Path, query, fragment và userinfo chỉ có cờ hiện diện. |
 | `findings` | Tối đa 16 nhóm brand. Mỗi nhóm có tên, ID, domain tham chiếu và tối đa 5 bằng chứng gồm `type`, `zone`, `rule_id`, `attention`, giải thích, cùng dữ kiện tùy loại. |
@@ -240,8 +264,9 @@ Các loại bằng chứng gồm `reference_domain_match`, `hostname_brand_misma
 path/query chỉ xuất tên chuẩn trong catalog và vùng xuất hiện. Chuỗi quan sát
 trong bằng chứng hostname tối đa 63 ký tự. Lỗi validation trả 422 đã làm sạch.
 Catalog v3 thiếu hoặc sai hash trả 503 `INSPECTION_UNAVAILABLE`. Web thử
-`/inspect` khi máy chủ cũ trả 404 hoặc 405. `/ready` tiếp tục phản ánh Teacher,
-catalog cũ và Similar Cases. Dùng POST smoke riêng để xác minh catalog v3.
+`/inspect` khi máy chủ cũ trả 404 hoặc 405. Hạn mức mỗi URL gồm 32 nhãn
+hostname, 32 path segment có nội dung, 32 query field và 24 token mỗi vùng.
+Các vùng vượt giới hạn hoặc có mã hóa lỗi được báo trong `scope_limits`.
 
 ## POST /brand-directory — Danh mục tra cứu
 

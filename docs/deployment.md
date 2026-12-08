@@ -22,6 +22,17 @@ commit `c197ca5199e9ee5661e865596c9c07294dfab51c`.
 Web và Extension dùng chung contract Teacher. Web dùng thêm inspection v3
 và directory. [Biên bản phát hành v3](../reports/brand_inspection_v3.md#e-phát-hành).
 
+Ứng viên `url-risk-v1` dùng `POST /predict?assessment=v1`. Kiểm cùng SHA của
+backend, Web và ZIP Extension trước khi promote. Dành cờ
+`PHISHGUARD_EXPERIMENTAL_BRAND_WARNING` cho môi trường nghiên cứu. Holdout
+của đợt này chưa đạt tiêu chí phát hành. Bảng trên ghi các mốc demo đã có.
+[Kết quả kiểm định](../reports/detection_quality.md)
+
+Ngày 08/12/2026, đối chiếu production cho backend Render `dep-dcbvfi7lk1mc73fqt83g`
+và Web Vercel `dpl_52x1YMuQqxHwtedGCvdUaZQGdhFy`. Cả mã nguồn backend
+và metadata source SHA của Web trỏ đến `cce694634ba78829a12c4d43957fdf3ac6278505`.
+Smoke public của bản này đạt tại API và origin Web đã khai báo.
+
 ## Backend Render
 
 1. Chạy workflow **Release checks** trên SHA phát hành. Kiểm tra image tại chỗ bằng `docker build --target backend -t phishguardvn-api .`.

@@ -108,6 +108,16 @@ jobs:
           trap 'kill "$!" 2>/dev/null || true' EXIT
           curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 1 "$PGVN_API_URL/ready"
           node scripts/qa_brand_v3_browser.cjs
+      - name: Browser acceptance of Extension against Teacher
+        env:
+          PGVN_BROWSER_SUITE: extension
+          PGVN_EVIDENCE_DIR: ${{ github.workspace }}/test-results/browser/extension
+          PGVN_PYTHON: python
+          OMP_NUM_THREADS: "1"
+          OPENBLAS_NUM_THREADS: "1"
+        run: |
+          export NODE_PATH="$PWD/tests/week7/node_modules"
+          node scripts/qa_week8_browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -213,6 +223,24 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: python3 tests/android_release_smoke.py test-results/android/phishguard-ci.apk --output test-results/android
+      - name: Build and sign the ARM64 QA candidate
+        env:
+          PGVN_QA_PASS: local-ephemeral-test-key
+        run: |
+          (cd mobile/app && flutter build apk --release --target-platform android-arm64 --no-pub)
+          mkdir -p test-results/android-arm64
+          android_tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$android_tools/apksigner" sign --ks "$RUNNER_TEMP/qa.p12" --ks-pass env:PGVN_QA_PASS \
+            --out test-results/android-arm64/phishguard-arm64-qa.apk \
+            mobile/app/build/app/outputs/flutter-apk/app-release.apk
+          "$android_tools/apksigner" verify --print-certs test-results/android-arm64/phishguard-arm64-qa.apk
+          git rev-parse HEAD > test-results/android-arm64/source.txt
+          (cd test-results/android-arm64 && sha256sum phishguard-arm64-qa.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-arm64-candidate
+          path: test-results/android-arm64/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:

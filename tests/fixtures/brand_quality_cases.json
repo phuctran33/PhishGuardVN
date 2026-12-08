@@ -1,0 +1,255 @@
+[
+  {
+    "id": "four-context-terms",
+    "url": "https://secureloginpaypalverifysupport.example.org/",
+    "group": "synthetic",
+    "expected": [
+      [
+        "paypal",
+        "hostname_brand_mismatch",
+        "subdomain"
+      ]
+    ],
+    "credential_brands": [],
+    "scope_limits": []
+  },
+  {
+    "id": "standalone-compound",
+    "url": "https://paypallogin.example.org/",
+    "group": "synthetic",
+    "expected": [
+      [
+        "paypal",
+        "hostname_brand_mismatch",
+        "subdomain"
+      ]
+    ],
+    "credential_brands": [],
+    "scope_limits": []
+  },
+  {
+    "id": "ambiguous-direct-and-typo",
+    "url": "https://apple-npaas.example.org/",
+    "group": "synthetic",
+    "expected": [
+      [
+        "apple",
+        "ambiguous_match",
+        "subdomain"
+      ],
+      [
+        "napas",
+        "possible_lookalike",
+        "subdomain"
+      ]
+    ],
+    "credential_brands": [],
+    "scope_limits": []
+  },
+  {
+    "id": "ambiguous-direct-and-confusable",
+    "url": "https://apple-nаpas.example.org/",
+    "group": "synthetic",
+    "expected": [
+      [
+        "apple",
+        "ambiguous_match",
+        "subdomain"
+      ],
+      [
+        "napas",
+        "possible_lookalike",
+        "subdomain"
+      ]
+    ],
+    "credential_brands": [],
+    "scope_limits": []
+  },
+  {
+    "id": "same-confusable-punycode",
+    "url": "https://xn--apple-npas-5qi.example.org/",
+    "group": "synthetic",
+    "expected": [
+      [
+        "apple",
+        "ambiguous_match",
+        "subdomain"
+      ],
+      [
+        "napas",
+        "possible_lookalike",
+        "subdomain"
+      ]
+    ],
+    "credential_brands": [],
+    "scope_limits": []
+  },
+  {
+    "id": "direct-and-typo",
+    "url": "https://paypal-npaas.example.org/",
+    "group": "synthetic",
+    "expected": [
+      [
+        "paypal",
+        "hostname_brand_mismatch",
+        "subdomain"
+      ],
+      [
+        "napas",
+        "possible_lookalike",
+        "subdomain"
+      ]
+    ],
+    "credential_brands": [],
+    "scope_limits": []
+  },
+  {
+    "id": "tenant-credential",
+    "url": "https://secureloginpaypalverify.github.io/",
+    "group": "synthetic",
+    "expected": [
+      [
+        "paypal",
+        "hostname_brand_mismatch",
+        "tenant"
+      ]
+    ],
+    "credential_brands": [
+      "paypal"
+    ],
+    "scope_limits": []
+  },
+  {
+    "id": "government-short-name",
+    "url": "https://securedvcqglogin.example.org/",
+    "group": "synthetic",
+    "expected": [
+      [
+        "dvcquocgia",
+        "hostname_brand_mismatch",
+        "subdomain"
+      ]
+    ],
+    "credential_brands": [],
+    "scope_limits": []
+  },
+  {
+    "id": "tax-mobile",
+    "url": "https://loginetaxmobileverify.example.org/",
+    "group": "synthetic",
+    "expected": [
+      [
+        "thuedientu",
+        "hostname_brand_mismatch",
+        "subdomain"
+      ]
+    ],
+    "credential_brands": [],
+    "scope_limits": []
+  },
+  {
+    "id": "delivery-english-name",
+    "url": "https://securevietnampostverify.example.org/",
+    "group": "synthetic",
+    "expected": [
+      [
+        "vnpost",
+        "hostname_brand_mismatch",
+        "subdomain"
+      ]
+    ],
+    "credential_brands": [],
+    "scope_limits": []
+  },
+  {
+    "id": "ordinary-company",
+    "url": "https://applebank.com/",
+    "group": "hard_negative",
+    "expected": [],
+    "credential_brands": [],
+    "scope_limits": []
+  },
+  {
+    "id": "ordinary-idn",
+    "url": "https://bücher.de/",
+    "group": "hard_negative",
+    "expected": [],
+    "credential_brands": [],
+    "scope_limits": []
+  },
+  {
+    "id": "official-government",
+    "url": "https://vpcp.dichvucong.gov.vn/p/home/dvc-gioi-thieu.html",
+    "group": "reference",
+    "expected": [
+      [
+        "dvcquocgia",
+        "reference_domain_match",
+        "domain"
+      ]
+    ],
+    "credential_brands": [],
+    "scope_limits": []
+  },
+  {
+    "id": "verified-third-party-mention",
+    "url": "https://support.google.com/youtube/",
+    "group": "reference",
+    "expected": [
+      [
+        "google",
+        "reference_domain_match",
+        "domain"
+      ],
+      [
+        "google_youtube",
+        "contextual_mention",
+        "path"
+      ]
+    ],
+    "credential_brands": [],
+    "scope_limits": []
+  },
+  {
+    "id": "name-in-query",
+    "url": "https://example.org/pricing?recommendation=paypal",
+    "group": "hard_negative",
+    "expected": [
+      [
+        "paypal",
+        "contextual_mention",
+        "query"
+      ]
+    ],
+    "credential_brands": [],
+    "scope_limits": []
+  },
+  {
+    "id": "unrelated-prefix-boundary",
+    "url": "https://unverifiedpaypal.example.org/",
+    "group": "hard_negative",
+    "expected": [],
+    "credential_brands": [],
+    "scope_limits": []
+  },
+  {
+    "id": "too-many-components",
+    "url": "https://example.org/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x",
+    "group": "synthetic",
+    "expected": [],
+    "credential_brands": [],
+    "scope_limits": [
+      "path_segments"
+    ]
+  },
+  {
+    "id": "bad-content-encoding",
+    "url": "https://example.org/?x=%ff",
+    "group": "synthetic",
+    "expected": [],
+    "credential_brands": [],
+    "scope_limits": [
+      "component_encoding"
+    ]
+  }
+]

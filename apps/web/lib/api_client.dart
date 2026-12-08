@@ -3,6 +3,7 @@ import 'dart:collection';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:phishguard_features/risk_policy.dart';
 
 import 'inspection_models.dart';
 import 'similar_cases.dart';
@@ -23,6 +24,7 @@ class Prediction {
     required this.protocol,
     required this.decisionRule,
     this.threshold,
+    this.assessment,
   });
   final String label;
   final String model;
@@ -32,6 +34,17 @@ class Prediction {
   final String protocol;
   final String decisionRule;
   final double? threshold;
+  final RiskAssessment? assessment;
+
+  // Older backends can still provide a confirmed Teacher warning.
+  RiskAssessment get risk =>
+      assessment ??
+      assessRisk(
+        model == 'teacher-stacking-v2' && threshold != null
+            ? ModelSignal(model, label == 'phishing', score, threshold!)
+            : null,
+        null,
+      );
 
   factory Prediction.fromJson(Map<String, dynamic> json) {
     final label = json['label'];
@@ -57,6 +70,22 @@ class Prediction {
         (rule == 'estimator.predict' && threshold != null)) {
       throw const FormatException('Unexpected prediction schema');
     }
+    final risk = json['risk'];
+    if (risk != null && risk is! Map<String, dynamic>) {
+      throw const FormatException('Unexpected risk schema');
+    }
+    final assessment = risk == null
+        ? null
+        : RiskAssessment.fromJson(risk as Map<String, dynamic>);
+    if (assessment != null &&
+        ((assessment.modelVersion != null &&
+                assessment.modelVersion != json['model']) ||
+            (assessment.level == RiskLevel.high && label != 'phishing') ||
+            (assessment.modelVersion != null &&
+                label == 'phishing' &&
+                assessment.level != RiskLevel.high))) {
+      throw const FormatException('Prediction and risk assessment disagree');
+    }
     return Prediction(
       label: label as String,
       model: json['model'] as String,
@@ -66,6 +95,7 @@ class Prediction {
       protocol: json['protocol'] as String,
       decisionRule: rule as String,
       threshold: (threshold as num?)?.toDouble(),
+      assessment: assessment,
     );
   }
 }
@@ -158,7 +188,9 @@ class PredictionApi {
     String url, {
     RequestCancellation? cancellation,
   }) async {
-    final response = await _post('/predict', {'url': url}, cancellation);
+    final response = await _post('/predict?assessment=v1', {
+      'url': url,
+    }, cancellation);
     final body = _decode(response);
     if (response.statusCode != 200) {
       final error = body['error'];
@@ -399,6 +431,8 @@ class Inspection {
     this.engineVersion,
     this.findings = const [],
     this.truncated = false,
+    this.inspectionComplete,
+    this.scopeLimits = const [],
   });
   final String hostname, subdomain, path, referenceSha;
   final String? domain;
@@ -413,6 +447,8 @@ class Inspection {
   final String? engineVersion;
   final List<BrandFinding> findings;
   final bool truncated;
+  final bool? inspectionComplete;
+  final List<String> scopeLimits;
 
   factory Inspection.fromV3(Map<String, dynamic> json) {
     final anatomy = InspectionAnatomy.fromJson(
@@ -453,6 +489,8 @@ class Inspection {
       engineVersion: json['inspection_engine_version'] as String,
       findings: groups,
       truncated: json['findings_truncated'] as bool,
+      inspectionComplete: json['inspection_complete'] as bool?,
+      scopeLimits: List<String>.from(json['scope_limits'] as List? ?? const []),
     );
   }
   factory Inspection.fromJson(Map<String, dynamic> j) {

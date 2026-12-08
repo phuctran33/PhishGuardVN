@@ -102,6 +102,16 @@ def smoke(base, origin, *, inspection_v3=False):
         assert {"/inspect/v3", "/brand-directory"} <= schema["paths"].keys()
         v3_manifest = json.loads((root / "src/phishguard_vn/resources/brand_catalog_v3.manifest.json")
                                  .read_text(encoding="utf-8"))
+        assessed = json.loads(request("/predict?assessment=v1", payload="https://www.vietcombank.com.vn/")[0])
+        assert assessed["score"] == predictions["benign"]
+        assert assessed["risk"]["policy_version"] == "url-risk-v1"
+        assert assessed["risk"]["inspection_complete"]
+        assert assessed["risk"]["risk_level"] == "no_clear_signal"
+        partial_url = "https://example.org/" + "a" * 513
+        partial = json.loads(request("/predict?assessment=v1", payload=partial_url)[0])["risk"]
+        assert partial["risk_level"] in {"inconclusive", "high_risk"}
+        assert partial["inspection_complete"] is False
+        assert partial["scope_limits"] == ["component_length"]
         rejected, _ = request("/inspect/v3", payload="https://reader@example.org/", status=422)
         assert json.loads(rejected)["error"]["reason"] == "invalid_authority"
         raw, _ = request("/inspect/v3", payload=("https://napas.example.org/"

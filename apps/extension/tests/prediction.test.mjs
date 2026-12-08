@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { backendOrigin, CheckError, DEFAULT_BACKEND, hostPermission, parsePrediction, predict, selectedHostname, waitForBackend } from '../prediction.mjs';
+import { backendOrigin, CheckError, DEFAULT_BACKEND, hostPermission, parsePrediction, predict, riskForPrediction, selectedHostname, waitForBackend } from '../prediction.mjs';
 
 const testResponse = {
   label: 'phishing',
@@ -37,7 +37,7 @@ test('backend URL is an HTTPS origin or HTTP loopback', () => {
 test('source URL is never visited and is passed unmodified only in POST JSON', async () => {
   const raw = 'https://EXAMPLE.com:443/A%2Fa?temp=private';
   const send = async (url, options) => {
-    assert.equal(url, DEFAULT_BACKEND + '/predict');
+    assert.equal(url, DEFAULT_BACKEND + '/predict?assessment=v1');
     assert.deepEqual(JSON.parse(options.body), { url: raw });
     assert.equal(options.credentials, 'omit');
     assert.equal(options.cache, 'no-store');
@@ -61,6 +61,31 @@ test('prediction display follows API label and uses the API threshold', () => {
   ]) {
     assert.throws(() => parsePrediction({ ...testResponse, ...patch }), { code: 'INVALID_RESPONSE' });
   }
+});
+
+test('product caution keeps the model label and requires a valid assessment', async () => {
+  const risk = {
+    risk_level: 'caution',
+    risk_reasons: ['brand_credential_cue'],
+    hostname: 'example.com',
+    inspection_complete: true,
+    policy_version: 'url-risk-v1+brand-preview',
+    model_version: testResponse.model,
+    inspection_engine_version: 'brand-inspection-v3.2.0',
+    capabilities: ['model', 'brand_direct'],
+    scope_limits: [],
+    brand_ids: ['paypal'],
+  };
+  const raw = { ...testResponse, label: 'benign', score: 0.3 };
+  const prediction = parsePrediction({ ...raw, risk });
+  assert.equal(prediction.label, 'benign');
+  assert.equal(riskForPrediction(prediction).risk_level, 'caution');
+  assert.equal(riskForPrediction(parsePrediction(raw)).risk_level, 'inconclusive');
+  assert.throws(() => parsePrediction({ ...raw, risk: {
+    ...risk, risk_level: 'no_clear_signal', inspection_complete: false,
+  } }), { code: 'INVALID_RESPONSE' });
+  const send = async () => Response.json({ ...raw, risk: { ...risk, hostname: 'example.org' } });
+  await assert.rejects(predict('https://example.com/', DEFAULT_BACKEND, { send }), { code: 'INVALID_RESPONSE' });
 });
 
 for (const [status, code] of [[422, 'INVALID_URL'], [503, 'MODEL_UNAVAILABLE'], [500, 'INFERENCE_FAILED']]) {

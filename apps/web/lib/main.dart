@@ -1,4 +1,5 @@
 import 'package:phishguard_features/url_input.dart';
+import 'package:phishguard_features/risk_policy.dart';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -763,9 +764,11 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
     if (_warmingUp && (_busy || _failure == null)) return ScanPhase.waking;
     if (_busy || !_healthChecked) return ScanPhase.connecting;
     if (_prediction case final prediction?) {
-      return prediction.label == 'phishing'
-          ? ScanPhase.phishing
-          : ScanPhase.benign;
+      return switch (prediction.risk.level) {
+        RiskLevel.high => ScanPhase.phishing,
+        RiskLevel.caution || RiskLevel.inconclusive => ScanPhase.error,
+        RiskLevel.noClearSignal => ScanPhase.benign,
+      };
     }
     if (_failure != null || _ready == null) return ScanPhase.error;
     return _ready == true ? ScanPhase.ready : ScanPhase.idle;
@@ -1608,11 +1611,32 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
   );
 
   Widget _result(Prediction prediction, GuardPalette palette) {
-    final flagged = prediction.label == 'phishing';
-    final color = flagged ? palette.danger : palette.signal;
+    final risk = prediction.risk;
+    final (color, surface, icon) = switch (risk.level) {
+      RiskLevel.high => (
+        palette.danger,
+        palette.dangerSurface,
+        Icons.warning_amber_rounded,
+      ),
+      RiskLevel.caution => (
+        palette.warning,
+        palette.warningSurface,
+        Icons.report_problem_outlined,
+      ),
+      RiskLevel.inconclusive => (
+        palette.info,
+        palette.infoSurface,
+        Icons.info_outline_rounded,
+      ),
+      RiskLevel.noClearSignal => (
+        palette.signal,
+        palette.signalSurface,
+        Icons.manage_search_rounded,
+      ),
+    };
     return WorkspaceCard(
       key: const Key('prediction-result'),
-      background: flagged ? palette.dangerSurface : palette.signalSurface,
+      background: surface,
       border: color.withValues(alpha: .5),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1622,13 +1646,7 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
-                  flagged
-                      ? Icons.warning_amber_rounded
-                      : Icons.manage_search_rounded,
-                  color: color,
-                  size: 26,
-                ),
+                Icon(icon, color: color, size: 26),
                 const SizedBox(width: 10),
                 Expanded(
                   child: SectionTitle(
@@ -1645,7 +1663,17 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
             ),
           ),
           const SizedBox(height: 9),
-          Text(flagged ? phishingAction : benignReminder),
+          if (_summary case final summary?)
+            Text(
+              _private
+                  ? 'Hostname đã ẩn'
+                  : 'Đã phân tích · ${summary.hostname}',
+            ),
+          for (final reason in risk.reasonLabels) Text(reason),
+          const SizedBox(height: 6),
+          Text(risk.level.action),
+          const SizedBox(height: 6),
+          Text(risk.inspectionNote, style: TextStyle(color: palette.muted)),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -1680,8 +1708,6 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
               ),
             ],
           ),
-          if (_summary case final summary? when !_private)
-            Text('Đã phân tích · ${summary.hostname}'),
         ],
       ),
     );
@@ -1713,6 +1739,12 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
         const Text('Decision margin · không phải xác suất'),
       if (p.threshold != null) Text('Quy tắc backend: score ≥ ${p.threshold}'),
       Text('Quy trình · ${p.protocol}'),
+      Text('Chính sách · ${p.risk.policyVersion}'),
+      if (p.risk.inspectionEngineVersion case final version?)
+        Text('Bộ kiểm tra · $version'),
+      Text('Phạm vi · ${p.risk.capabilities.join(', ')}'),
+      if (p.risk.scopeLimits.isNotEmpty)
+        Text('Giới hạn · ${p.risk.scopeLimits.join(', ')}'),
       const SizedBox(height: 8),
       Wrap(
         spacing: 9,
@@ -1735,21 +1767,21 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
     liveRegion: true,
     child: WorkspaceCard(
       key: const Key('prediction-error'),
-      background: palette.dangerSurface,
-      border: palette.danger.withValues(alpha: .5),
+      background: palette.infoSurface,
+      border: palette.info.withValues(alpha: .5),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.error_outline, color: palette.danger, size: 24),
+              Icon(Icons.info_outline, color: palette.info, size: 24),
               const SizedBox(width: 8),
               Expanded(
                 child: SectionTitle(
-                  'Chưa thể kiểm tra đường dẫn',
+                  RiskLevel.inconclusive.title,
                   style: TextStyle(
-                    color: palette.danger,
+                    color: palette.info,
                     fontSize: 19,
                     fontWeight: FontWeight.w700,
                   ),
@@ -1889,6 +1921,14 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        if (_prediction == null && _failure == null)
+                          const Text(
+                            'Chưa thể đánh giá đầy đủ. Hãy chạy kiểm tra URL để xem mức cảnh báo.',
+                          ),
+                        if (_inspection!.inspectionComplete == false)
+                          const Text(
+                            'Mới quét một phần URL do giới hạn phân tích.',
+                          ),
                         if (_resultPane == _ResultPane.anatomy ||
                             _inspection!.engineVersion == null)
                           UrlXray(

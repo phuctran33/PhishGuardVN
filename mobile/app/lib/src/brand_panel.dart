@@ -24,21 +24,20 @@ enum BrandPanelStatus {
 
 /// Brand Detector offline: tín hiệu thương hiệu theo quy tắc từ brand reference đóng gói sẵn.
 ///
-/// Đây là bằng chứng theo quy tắc, hoàn toàn tách biệt với nhãn phishing/benign của Student hoặc
-/// Teacher: khối này không đọc, không ảnh hưởng và không trộn với kết quả của engine nào.
+/// Bằng chứng từ các vùng URL và miền tham chiếu trong danh mục offline.
 class BrandPanel extends StatelessWidget {
   const BrandPanel({
     super.key,
     this.status = BrandPanelStatus.idle,
     this.inspection,
     this.catalog,
-    this.parsed,
+    this.catalogInspection,
   }) : assert(status != BrandPanelStatus.ready || inspection != null);
 
   final BrandPanelStatus status;
   final UrlInspection? inspection;
   final OfflineBrandCatalog? catalog;
-  final ParsedUrl? parsed;
+  final CatalogInspection? catalogInspection;
 
   @override
   Widget build(BuildContext context) {
@@ -66,8 +65,8 @@ class BrandPanel extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          if (catalog != null && parsed?.isValid == true)
-            ..._catalogBody(context, catalog!, parsed!)
+          if (catalog != null && catalogInspection != null)
+            ..._catalogBody(context, catalog!, catalogInspection!)
           else
             ..._body(colors),
         ],
@@ -78,28 +77,35 @@ class BrandPanel extends StatelessWidget {
   List<Widget> _catalogBody(
     BuildContext context,
     OfflineBrandCatalog catalog,
-    ParsedUrl parsed,
+    CatalogInspection inspection,
   ) {
-    final evidence = catalog.inspect(parsed);
+    final evidence = inspection.signals;
     return [
-      if (evidence.isEmpty)
+      if (!inspection.scope.complete)
+        const Text('Mới quét một phần URL do giới hạn phân tích.'),
+      if (evidence.isEmpty && inspection.scope.complete)
         const Text('Chưa nhận diện được tín hiệu thương hiệu.'),
-      for (final entry in evidence.take(12))
+      for (final entry in evidence)
         Padding(
           key: Key('brand_catalog_${entry.id}_${entry.kind}_${entry.zone}'),
           padding: const EdgeInsets.only(bottom: 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(entry.brand.name,
-                  style: Theme.of(context).textTheme.titleSmall),
+              Text(
+                entry.brand.name,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
               Text('${entry.kind} · ${entry.zone}'),
-              Text(entry.brand.domains.join(', '),
-                  style: Theme.of(context).textTheme.bodySmall),
+              Text(
+                entry.brand.domains.join(', '),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ],
           ),
         ),
-      const Text('Miền khớp danh mục vẫn cần xác minh trước khi mở.'),
+      if (inspection.findingsTruncated)
+        const Text('Một số mục bằng chứng vượt giới hạn hiển thị.'),
       ExpansionTile(
         key: const Key('brand_catalog_details'),
         tilePadding: EdgeInsets.zero,
@@ -107,10 +113,12 @@ class BrandPanel extends StatelessWidget {
         expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-              '${catalog.version} · ${catalog.brands.length} thương hiệu · offline'),
+            '${catalog.version} · ${catalog.brands.length} thương hiệu · offline',
+          ),
           SelectableText('SHA-256 danh mục · ${catalog.sha256}'),
           const Text(
-              'Đối chiếu tên và miền trực tiếp. Tìm gần đúng nâng cao có trên Web.'),
+            'Đối chiếu tên, từ ghép, lỗi gõ và ký tự dễ nhầm trong URL.',
+          ),
         ],
       ),
     ];
@@ -164,8 +172,11 @@ class BrandPanel extends StatelessWidget {
       const SizedBox(height: 10),
       ..._officialLines(colors, official),
       if (r.matches.isEmpty && official.isEmpty)
-        _line('Chưa nhận diện được tín hiệu thương hiệu.',
-            color: colors.ink, size: 14),
+        _line(
+          'Chưa nhận diện được tín hiệu thương hiệu.',
+          color: colors.ink,
+          size: 14,
+        ),
       for (var i = 0; i < r.matches.length; i++)
         _match(colors, i, r.matches[i]),
       const SizedBox(height: 10),
@@ -241,7 +252,9 @@ class BrandPanel extends StatelessWidget {
             _detail(colors, 'Khoảng cách chỉnh sửa: ${m.distance}'),
           if (m.rule == 'brand_domain_mismatch' && m.officialDomains.isNotEmpty)
             _detail(
-                colors, 'Domain tham chiếu: ${m.officialDomains.join(', ')}'),
+              colors,
+              'Domain tham chiếu: ${m.officialDomains.join(', ')}',
+            ),
         ],
       ),
     );
@@ -255,21 +268,20 @@ class BrandPanel extends StatelessWidget {
     Color? color,
     double size = 12,
     bool bold = false,
-  }) =>
-      Text(
-        text,
-        style: TextStyle(
-          color: color,
-          fontSize: size,
-          height: 1.5,
-          fontWeight: bold ? FontWeight.w700 : FontWeight.normal,
-        ),
-      );
+  }) => Text(
+    text,
+    style: TextStyle(
+      color: color,
+      fontSize: size,
+      height: 1.5,
+      fontWeight: bold ? FontWeight.w700 : FontWeight.normal,
+    ),
+  );
 
   static Widget _detail(PgColors colors, String text) => Text(
-        text,
-        style: TextStyle(color: colors.muted, fontSize: 13, height: 1.5),
-      );
+    text,
+    style: TextStyle(color: colors.muted, fontSize: 13, height: 1.5),
+  );
 
   /// Tên hiển thị của quy tắc, cùng thuật ngữ với Web.
   static String _ruleLabel(String rule) {

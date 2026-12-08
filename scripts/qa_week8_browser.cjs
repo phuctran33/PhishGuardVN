@@ -219,7 +219,7 @@ async function touchLandscape(browser) {
     await enterUrl(page, good);
     await scrollToControl(page, button(page, 'Kiểm tra URL'));
     await button(page, 'Kiểm tra URL').tap();
-    await visible(page, 'Chưa phát hiện dấu hiệu phishing');
+    await visible(page, 'Chưa phát hiện dấu hiệu rõ ràng');
     const layout = await page.evaluate(() => [window.innerWidth, document.documentElement.scrollWidth]);
     assert.deepEqual(layout, [844, 844]);
     assert.deepEqual(desktopArtRequests, []);
@@ -243,7 +243,7 @@ async function touchPortrait(browser) {
   const page = await context.newPage();
   const requests = [];
   page.on('request', request => {
-    if (request.method() === 'POST' && request.url() === api + '/predict') requests.push(request.postDataJSON());
+    if (request.method() === 'POST' && request.url() === api + '/predict?assessment=v1') requests.push(request.postDataJSON());
   });
   async function tap(control) {
     const locator = typeof control === 'string' ? button(page, control) : control;
@@ -259,7 +259,7 @@ async function touchPortrait(browser) {
     await visible(page, 'URL đọc từ QR — chưa gửi phân tích');
     assert.deepEqual(requests, []);
     await tap('Xác nhận và phân tích');
-    await visible(page, /(?:Chưa phát hiện dấu hiệu phishing|Có dấu hiệu phishing)/);
+    await visible(page, /(?:Chưa phát hiện dấu hiệu rõ ràng|Nguy cơ cao)/);
     assert.equal(requests.length, 1);
     await tap('Chi tiết kỹ thuật');
     await visible(page, 'Quy tắc backend: score ≥ ' + release.threshold);
@@ -316,7 +316,7 @@ async function captureSmoke(browser) {
     await page.getByRole('dialog').waitFor({ state: 'detached' });
     assert.deepEqual(writes, []);
     await clickControl(page, 'Kiểm tra URL');
-    await visible(page, 'Chưa phát hiện dấu hiệu phishing');
+    await visible(page, 'Chưa phát hiện dấu hiệu rõ ràng');
     assert.deepEqual(writes, [{ path: '/predict', body: { url: demoBrand } }]);
     record('Web message highlights candidate links and submits only the selected URL');
 
@@ -365,7 +365,7 @@ async function captureSmoke(browser) {
     assert.equal(writes.length, 1);
     const expected = await post('/predict', qrUrl);
     await clickControl(page, 'Kiểm tra URL');
-    await visible(page, expected.body.label === 'phishing' ? 'Có dấu hiệu phishing' : 'Chưa phát hiện dấu hiệu phishing');
+    await visible(page, expected.body.label === 'phishing' ? 'Nguy cơ cao' : 'Chưa phát hiện dấu hiệu rõ ràng');
     await clickControl(page, 'Brand Detector & URL X-Ray');
     await visible(page, 'Brand Detector đối chiếu URL theo quy tắc danh mục.');
     await resultTab(page, 'URL X-Ray');
@@ -492,7 +492,7 @@ async function uxSmoke(browser) {
 
     let resumePrediction;
     const gate = new Promise(resolve => { resumePrediction = resolve; });
-    await page.route(api + '/predict', async route => {
+    await page.route(api + '/predict?assessment=v1', async route => {
       if (route.request().method() === 'POST') await gate;
       return route.continue().catch(error => {
         if (!String(error).includes('Target page, context or browser has been closed')) throw error;
@@ -509,8 +509,8 @@ async function uxSmoke(browser) {
     } finally {
       resumePrediction();
     }
-    await visible(page, 'Chưa phát hiện dấu hiệu phishing');
-    await page.unroute(api + '/predict');
+    await visible(page, 'Chưa phát hiện dấu hiệu rõ ràng');
+    await page.unroute(api + '/predict?assessment=v1');
     assert.equal(writes.filter(write => write.path === '/predict').length, 1);
     assert.deepEqual(writes[0].value, { url: 'https://example.com' });
     await snapshot(page, 'result-benign-dark');
@@ -521,7 +521,7 @@ async function uxSmoke(browser) {
     const privateUrl = 'https://sub.example.com:443/private-path?token=demo-token#demo-fragment';
     await enterUrl(page, privateUrl);
     await clickControl(page, 'Kiểm tra URL');
-    await visible(page, /Chưa phát hiện dấu hiệu phishing|Có dấu hiệu phishing/);
+    await visible(page, /Chưa phát hiện dấu hiệu rõ ràng|Nguy cơ cao/);
     await clickControl(page, 'Brand Detector & URL X-Ray');
     await resultTab(page, 'URL X-Ray');
     await visible(page, 'Domain đăng ký thực tế: example.com');
@@ -576,7 +576,7 @@ async function uxSmoke(browser) {
     await page.getByRole('dialog').waitFor({ state: 'detached' });
     await enterUrl(page, 'https://example.com');
     await clickControl(page, 'Kiểm tra URL');
-    await visible(page, 'Chưa phát hiện dấu hiệu phishing');
+    await visible(page, 'Chưa phát hiện dấu hiệu rõ ràng');
     await page.reload();
     await visible(page, 'API sẵn sàng');
     await clickControl(page, 'Lịch sử');
@@ -675,7 +675,7 @@ async function uxSmoke(browser) {
     await scrollToTop(page);
     await enterUrl(page, demoBrand);
     await clickControl(page, 'Kiểm tra URL');
-    await visible(page, 'Chưa phát hiện dấu hiệu phishing');
+    await visible(page, 'Chưa phát hiện dấu hiệu rõ ràng');
     await clickControl(page, 'Chi tiết kỹ thuật');
     await visible(page, String(release.threshold));
     await snapshot(page, 'mobile-details-dark');
@@ -706,7 +706,7 @@ async function startupSmoke(browser) {
     return route.continue().catch(() => {});
   });
   page.on('request', request => {
-    if (request.method() === 'POST' && request.url() === api + '/predict') posts++;
+    if (request.method() === 'POST' && request.url() === api + '/predict?assessment=v1') posts++;
   });
   try {
     await page.goto(web);
@@ -717,7 +717,7 @@ async function startupSmoke(browser) {
     assert.equal(posts, 0);
     await snapshot(page, 'startup-fault-injection');
     resumeProbe();
-    await visible(page, 'Chưa phát hiện dấu hiệu phishing');
+    await visible(page, 'Chưa phát hiện dấu hiệu rõ ràng');
     assert.equal(posts, 1);
     assert.ok(healthProbes >= 2);
     record('Startup fault injection displays waiting and resumes with one real Teacher request');
@@ -778,18 +778,18 @@ async function webSmoke(backend) {
 
     const submitted = [];
     page.on('request', req => {
-      if (req.method() === 'POST' && req.url() === api + '/predict') submitted.push(req.postDataJSON());
+      if (req.method() === 'POST' && req.url() === api + '/predict?assessment=v1') submitted.push(req.postDataJSON());
     });
     await button(page, 'Dán URL').click();
     await visible(page, demoBrand);
     assert.deepEqual(submitted, []);
     await page.keyboard.press('Enter');
-    await visible(page, 'Chưa phát hiện dấu hiệu phishing');
+    await visible(page, 'Chưa phát hiện dấu hiệu rõ ràng');
     assert.deepEqual(submitted, [{ url: demoBrand }]);
     const actionAfterScan = await button(page, 'Kiểm tra URL').boundingBox();
     assert.ok(initialAction && actionAfterScan && Math.abs(initialAction.y - actionAfterScan.y) <= 1);
     await button(page, 'Xóa URL').click();
-    await visible(page, 'Chưa phát hiện dấu hiệu phishing', false);
+    await visible(page, 'Chưa phát hiện dấu hiệu rõ ràng', false);
     assert.equal(await page.locator('input:focus, textarea:focus').first().inputValue(), '');
     record('Web paste fills URL, Enter submits once and clear removes prior result', { clipboard: 'browser test stub' });
 
@@ -802,7 +802,7 @@ async function webSmoke(backend) {
     await enterUrl(page, demoBrand);
     await visible(page, 'Hãy dán trực tiếp vào ô URL.', false);
     await clickControl(page, 'Kiểm tra URL');
-    await visible(page, 'Chưa phát hiện dấu hiệu phishing');
+    await visible(page, 'Chưa phát hiện dấu hiệu rõ ràng');
     const prediction = await post('/predict', demoBrand);
     assert.equal(prediction.body.threshold, release.threshold);
     await clickControl(page, 'Chi tiết kỹ thuật');
@@ -839,7 +839,7 @@ async function webSmoke(backend) {
       search.click(),
     ]);
     await visible(page, 'Tra cứu lịch sử chưa sẵn sàng. Vui lòng thử lại.');
-    await visible(page, 'Chưa phát hiện dấu hiệu phishing');
+    await visible(page, 'Chưa phát hiện dấu hiệu rõ ràng');
     await resultTab(page, 'Thương hiệu');
     await visible(page, 'Brand Detector đối chiếu URL theo quy tắc danh mục.');
     await resultTab(page, 'Ca tương tự');
@@ -868,7 +868,7 @@ async function webSmoke(backend) {
     await enterUrl(page, flagged);
     await visible(page, 'Brand Detector đối chiếu URL theo quy tắc danh mục.', false);
     await clickControl(page, 'Kiểm tra URL');
-    await visible(page, 'Có dấu hiệu phishing');
+    await visible(page, 'Nguy cơ cao');
     await snapshot(page, 'web-phishing');
     record('Web valid phishing response with changed input');
 
@@ -886,7 +886,7 @@ async function webSmoke(backend) {
       record('Web QR error · ' + file);
     }
     const requests = [];
-    page.on('request', req => { if (req.method() === 'POST' && req.url() === api + '/predict') requests.push(req); });
+    page.on('request', req => { if (req.method() === 'POST' && req.url() === api + '/predict?assessment=v1') requests.push(req); });
     const choose = page.waitForEvent('filechooser');
     await clickControl(page, 'Chọn ảnh QR');
     await (await choose).setFiles(path.join(root, 'apps/web/test/fixtures/qr_url.png'));
@@ -894,7 +894,7 @@ async function webSmoke(backend) {
     assert.equal(requests.length, 0);
     await snapshot(page, 'web-qr-preview');
     await Promise.all([
-      page.waitForResponse(r => r.url() === api + '/predict' && r.status() === 200),
+      page.waitForResponse(r => r.url() === api + '/predict?assessment=v1' && r.status() === 200),
       clickControl(page, 'Xác nhận và phân tích'),
     ]);
     assert.equal(requests.length, 1);
@@ -912,8 +912,8 @@ async function webSmoke(backend) {
       if (width === 375) await snapshot(page, 'web-mobile-start');
       await enterUrl(page, demoBrand);
       await clickControl(page, 'Kiểm tra URL');
-      await visible(page, 'Chưa phát hiện dấu hiệu phishing');
-      const heading = page.getByRole('heading', { name: 'Chưa phát hiện dấu hiệu phishing' });
+      await visible(page, 'Chưa phát hiện dấu hiệu rõ ràng');
+      const heading = page.getByRole('heading', { name: 'Chưa phát hiện dấu hiệu rõ ràng' });
       await inViewport(heading, height);
       await clickControl(page, 'Chi tiết kỹ thuật');
       await visible(page, 'Nhãn mô hình: benign');
@@ -927,7 +927,7 @@ async function webSmoke(backend) {
       await scrollToControl(page, inspect);
       await inspect.click();
       await visible(page, 'Brand Detector đối chiếu URL theo quy tắc danh mục.');
-      await visible(page, 'Chưa phát hiện dấu hiệu phishing');
+      await visible(page, 'Chưa phát hiện dấu hiệu rõ ràng');
       record('Web viewport ' + width + 'px responds without horizontal overflow');
     }
 
@@ -949,7 +949,7 @@ async function webSmoke(backend) {
     assert.equal(submitted.length, beforeInvalid);
     record('Web empty and invalid-port errors');
 
-    await page.route(api + '/predict', async route => {
+    await page.route(api + '/predict?assessment=v1', async route => {
       if (route.request().method() !== 'POST') return route.continue();
       return route.fulfill({ response: await route.fetch(), body: 'test-only invalid JSON' });
     });
@@ -957,7 +957,7 @@ async function webSmoke(backend) {
     await clickControl(page, 'Kiểm tra URL');
     await visible(page, 'Phản hồi máy chủ chưa đúng API contract.');
     await snapshot(page, 'web-response-error');
-    await page.unroute(api + '/predict');
+    await page.unroute(api + '/predict?assessment=v1');
     record('Web malformed response (HTTP fault injection)');
 
     if (backend) {
@@ -975,7 +975,7 @@ async function webSmoke(backend) {
       backend = await startBackend();
     }
     await clickControl(page, 'Thử lại');
-    await visible(page, 'Chưa phát hiện dấu hiệu phishing');
+    await visible(page, 'Chưa phát hiện dấu hiệu rõ ràng');
     record(backend ? 'Web real shutdown, restart and retry in the same tab' : 'Web recovers after retry against the configured API');
     assert.deepEqual(errors, []);
     assert.deepEqual(assetFailures, []);
@@ -1058,15 +1058,18 @@ clicked.addListener = listener => {
 
     const requests = [];
     context.on('request', req => {
-      if (req.method() === 'POST' && req.url() === api + '/predict') requests.push(req.postDataJSON());
+      if (req.method() === 'POST' && req.url() === api + '/predict?assessment=v1') requests.push(req.postDataJSON());
     });
     for (const [url, label] of [[good, 'benign'], [flagged, 'phishing']]) {
       const before = requests.length;
       const { result, selected } = await selectLink(url);
       await result.locator('#label').waitFor({ state: 'visible' });
-      const expected = await post('/predict', selected);
+      const expected = await post('/predict?assessment=v1', selected);
       assert.equal(expected.body.label, label);
       assert.equal(expected.body.threshold, release.threshold);
+      assert.equal(await result.locator('#status').textContent(), label === 'phishing'
+        ? 'Nguy cơ cao' : 'Chưa phát hiện dấu hiệu rõ ràng');
+      assert.equal(await result.locator('#policy').textContent(), expected.body.risk.policy_version);
       assert.equal(await result.locator('#label').textContent(), expected.body.label);
       assert.equal(await result.locator('#model').textContent(), expected.body.model);
       assert.equal(Number(await result.locator('#score').textContent()), expected.body.score);
@@ -1090,6 +1093,7 @@ clicked.addListener = listener => {
       const before = requests.length;
       const { result, selected } = await selectLink(url);
       await visible(result, message);
+      assert.equal(await result.locator('#status').textContent(), 'Chưa thể đánh giá đầy đủ');
       assert.deepEqual(requests.slice(before), sends ? [{ url: selected }] : []);
       await result.close();
       record(sends ? 'Chrome real API 422' : 'Chrome unsupported scheme does not call backend');
@@ -1108,24 +1112,24 @@ clicked.addListener = listener => {
       [500, 'Máy chủ gặp lỗi khi phân tích. Hãy thử lại.'],
       [200, 'Phản hồi không đúng API contract.'],
     ]) {
-      await context.route(api + '/predict', route => route.fulfill({
+      await context.route(api + '/predict?assessment=v1', route => route.fulfill({
         status, body: 'test-only invalid prediction response',
       }));
       await result.locator('#retry').click();
       await visible(result, message);
       assert.equal(await result.locator('#label').isVisible(), false);
-      await context.unroute(api + '/predict');
+      await context.unroute(api + '/predict?assessment=v1');
       record('Chrome HTTP fault injection · ' + status);
     }
 
-    await context.route(api + '/predict', async route => {
+    await context.route(api + '/predict?assessment=v1', async route => {
       await new Promise(resolve => setTimeout(resolve, 8500));
       await route.abort().catch(() => {});
     });
     await result.locator('#retry').click();
     await visible(result, 'Máy chủ phản hồi quá chậm. Hãy thử lại.');
     assert.equal(await result.locator('#label').isVisible(), false);
-    await context.unroute(api + '/predict');
+    await context.unroute(api + '/predict?assessment=v1');
     record('Chrome timeout (delayed transport)');
     await result.locator('#retry').click();
     await result.locator('#label').waitFor({ state: 'visible' });

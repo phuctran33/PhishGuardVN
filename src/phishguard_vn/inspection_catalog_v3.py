@@ -20,7 +20,7 @@ from phishguard_vn.inspection_catalog import (
 
 RESOURCE_DIR = REFERENCE_PATH.parent
 CATALOG_VERSION = "brand-catalog-v3"
-ENGINE_VERSION = "brand-inspection-v3.1.0"
+ENGINE_VERSION = "brand-inspection-v3.2.0"
 ALIAS_PATH = "brand_aliases_v3.csv"
 MANIFEST_PATH = "brand_catalog_v3.manifest.json"
 CONFUSABLES_PATH = "inspection_confusables_16.txt"
@@ -117,13 +117,13 @@ class CatalogV3:
     sha256: str
     reviewed_at: str
 
-    def candidates(self, value: str) -> list[str]:
+    def candidates(self, value: str, *, limit: int = MAX_CANDIDATES) -> list[str]:
         if not _LOOKALIKE_MIN - 1 <= len(value) <= _LOOKALIKE_MAX + 1:
             return []
         candidates = set()
         for key in deletion_keys(value, edit_budget(len(value) + 1)):
             candidates.update(self.deletions.get(key, ()))
-        return sorted(candidates, key=lambda k: (abs(len(k) - len(value)), k))[:MAX_CANDIDATES]
+        return sorted(candidates, key=lambda k: (abs(len(k) - len(value)), k))[:limit]
 
     def directory(self, query: str, category: str, scope: str, page: int) -> dict:
         terms = words(query)

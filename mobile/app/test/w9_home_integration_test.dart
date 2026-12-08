@@ -1,10 +1,12 @@
 // W9: QR từ ảnh -> xem lại -> xác nhận -> phân tích, và Brand Detector, trên màn hình chính.
 import 'dart:typed_data';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phishguard_android/src/bootstrap.dart';
 import 'package:phishguard_android/src/home_page.dart';
+import 'package:phishguard_android/src/offline_brand_catalog.dart';
 import 'package:phishguard_android/src/qr_decoder.dart';
 import 'package:phishguard_android/src/qr_picker.dart';
 
@@ -20,10 +22,15 @@ Future<void> _pump(
   AppRuntime runtime, {
   String? qrText,
   QrFailureCode? qrFailure,
+  bool catalog = false,
 }) async {
   await tester.pumpWidget(MaterialApp(
     home: HomePage(
       runtime: runtime,
+      loadBrandCatalog: catalog
+          ? () async => OfflineBrandCatalog.fromJson(
+              File('assets/brand_catalog_offline.json').readAsStringSync())
+          : loadOfflineBrandCatalog,
       qrPicker: _Picker(),
       qrDecode: (_) async => qrText != null
           ? QrDecodeResult.success(qrText)
@@ -130,14 +137,15 @@ void main() {
     });
 
     testWidgets('Phân tích: tín hiệu thương hiệu tách biệt với nhãn của engine', (tester) async {
-      await _pump(tester, buildRuntime(studentClassifier: FakeStudentClassifier(phishing: false)));
+      await _pump(tester, buildRuntime(studentClassifier: FakeStudentClassifier(phishing: false)),
+          catalog: true);
       await _enter(tester, 'https://vietcombank.com.vn.example.org/login');
       await _tap(tester, 'analyze_button');
 
-      // Engine nói "chưa phát hiện dấu hiệu", brand vẫn nêu tín hiệu: hai thứ độc lập.
-      expect(find.text('Chưa phát hiện dấu hiệu lừa đảo'), findsOneWidget);
-      expect(find.text('Thương hiệu trong subdomain · Vietcombank'), findsOneWidget);
-      expect(find.text('Tên thương hiệu khác domain tham chiếu · Vietcombank'), findsOneWidget);
+      expect(find.text('Chưa phát hiện dấu hiệu rõ ràng'), findsOneWidget);
+      expect(find.text('Tên thương hiệu ở miền khác · Subdomain'), findsOneWidget);
+      expect(find.text('Vietcombank'), findsOneWidget);
+      expect(find.textContaining('vietcombank.com.vn', findRichText: true), findsWidgets);
     });
 
     testWidgets('Xem X-Ray: có Brand Detector mà không gọi classifier', (tester) async {

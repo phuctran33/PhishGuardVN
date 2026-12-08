@@ -1,0 +1,185 @@
+{
+  "models": {
+    "teacher": {
+      "version": "teacher-stacking-v2",
+      "threshold": 0.6945740700635259
+    },
+    "student": {
+      "version": "student-mlp-kd-int8-v1",
+      "threshold": 0.72961075
+    }
+  },
+  "cases": [
+    {
+      "id": "teacher-equality",
+      "model": "teacher",
+      "score": 0.6945740700635259,
+      "phishing": true,
+      "inspection": "complete",
+      "expected_level": "high_risk",
+      "expected_reasons": [
+        "model_threshold"
+      ],
+      "expected_complete": true
+    },
+    {
+      "id": "student-equality",
+      "model": "student",
+      "score": 0.72961075,
+      "phishing": true,
+      "inspection": "complete",
+      "expected_level": "high_risk",
+      "expected_reasons": [
+        "model_threshold"
+      ],
+      "expected_complete": true
+    },
+    {
+      "id": "no-clear-signal",
+      "model": "teacher",
+      "score": 0.25,
+      "phishing": false,
+      "inspection": "complete",
+      "expected_level": "no_clear_signal",
+      "expected_reasons": [
+        "no_evidence_in_scope"
+      ],
+      "expected_complete": true
+    },
+    {
+      "id": "brand-preview",
+      "model": "teacher",
+      "score": 0.25,
+      "phishing": false,
+      "inspection": "complete",
+      "brand_ids": [
+        "paypal"
+      ],
+      "preview": true,
+      "expected_level": "caution",
+      "expected_reasons": [
+        "brand_credential_cue"
+      ],
+      "expected_complete": true
+    },
+    {
+      "id": "brand-review-in-stable",
+      "model": "teacher",
+      "score": 0.25,
+      "phishing": false,
+      "inspection": "complete",
+      "brand_ids": [
+        "paypal"
+      ],
+      "expected_level": "inconclusive",
+      "expected_reasons": [
+        "brand_credential_cue"
+      ],
+      "expected_complete": true
+    },
+    {
+      "id": "teacher-calibration-study",
+      "model": "teacher",
+      "score": 0.49,
+      "phishing": false,
+      "inspection": "complete",
+      "study_threshold": 0.4692232093337417,
+      "expected_level": "caution",
+      "expected_reasons": [
+        "model_caution_band"
+      ],
+      "expected_complete": true
+    },
+    {
+      "id": "no-shared-student-threshold",
+      "model": "student",
+      "score": 0.49,
+      "phishing": false,
+      "inspection": "complete",
+      "expected_level": "no_clear_signal",
+      "expected_reasons": [
+        "no_evidence_in_scope"
+      ],
+      "expected_complete": true
+    },
+    {
+      "id": "teacher-keeps-red-on-partial",
+      "model": "teacher",
+      "score": 0.95,
+      "phishing": true,
+      "inspection": "partial",
+      "expected_level": "high_risk",
+      "expected_reasons": [
+        "model_threshold",
+        "inspection_partial"
+      ],
+      "expected_complete": false
+    },
+    {
+      "id": "partial-without-warning",
+      "model": "teacher",
+      "score": 0.25,
+      "phishing": false,
+      "inspection": "partial",
+      "expected_level": "inconclusive",
+      "expected_reasons": [
+        "inspection_partial"
+      ],
+      "expected_complete": false
+    },
+    {
+      "id": "catalog-missing",
+      "model": "teacher",
+      "score": 0.25,
+      "phishing": false,
+      "inspection": "unavailable",
+      "expected_level": "inconclusive",
+      "expected_reasons": [
+        "inspection_unavailable"
+      ],
+      "expected_complete": false
+    },
+    {
+      "id": "model-missing",
+      "model": null,
+      "score": 0.25,
+      "phishing": false,
+      "inspection": "complete",
+      "brand_ids": [
+        "paypal"
+      ],
+      "preview": true,
+      "expected_level": "inconclusive",
+      "expected_reasons": [
+        "model_unavailable",
+        "brand_credential_cue"
+      ],
+      "expected_complete": false
+    },
+    {
+      "id": "bad-model-result",
+      "model": "teacher",
+      "score": 0.9,
+      "phishing": false,
+      "inspection": "complete",
+      "expected_level": "inconclusive",
+      "expected_reasons": [
+        "model_result_invalid"
+      ],
+      "expected_complete": false
+    },
+    {
+      "id": "invalid-url",
+      "model": null,
+      "score": 0.25,
+      "phishing": false,
+      "inspection": "unavailable",
+      "invalid": true,
+      "expected_level": "inconclusive",
+      "expected_reasons": [
+        "invalid_url"
+      ],
+      "expected_complete": false
+    }
+  ]
+}
