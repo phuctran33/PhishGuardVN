@@ -290,7 +290,7 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
 
   String? _validateInput() {
     if (!_form.currentState!.validate()) {
-      _urlFocus.requestFocus();
+      _editUrl();
       return null;
     }
     _urlFocus.unfocus();

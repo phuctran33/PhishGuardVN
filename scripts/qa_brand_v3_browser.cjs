@@ -107,6 +107,14 @@ async function main() {
     assert.deepEqual(posts, []);
     assert.equal(assets.some(asset => /\/ocr\/|\.part\.js|quiz_vi\.json|phishguard-chrome\.zip/.test(asset)), false);
     await snapshot(page, 'v3-desktop-light');
+    const invalid = 'https://example.org:65536/';
+    await enterUrl(page, invalid);
+    await clickControl(page, 'Kiểm tra URL');
+    await visible(page, 'Cổng (port) không hợp lệ.');
+    assert.equal(await page.locator('input:focus, textarea:focus').first().inputValue(), invalid);
+    assert.deepEqual(posts, []);
+    pass('An invalid port leaves the original URL ready to edit and sends no request');
+
     await enterUrl(page, review);
     await clickControl(page, roles(page, 'checkbox', 'Phân tích toàn diện'));
     await clickControl(page, roles(page, 'checkbox', 'Tra cứu thêm ca tương tự'));
