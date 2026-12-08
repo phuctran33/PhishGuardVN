@@ -40,3 +40,7 @@ Thumbs.db
 
 # Research candidate is reviewed separately; v1 stays the default.
 !/models/teacher_v2_candidate.joblib
+
+# Local release evidence
+/test-results/
+/output/playwright/

@@ -1,0 +1,53 @@
+{
+  "revision": "3bce3726bc800b840713d543beb6b7824d77e7c4",
+  "browser": "Google Chrome for Testing 158.0.8127.18",
+  "execution": "Headless Chromium with public Web and API",
+  "platform": "win32 x64",
+  "model": "teacher-stacking-v2",
+  "artifact_sha256": "63199c925b28492765019de84c178bd3f8b935a0031f6c960b5db6c31a57c4f1",
+  "threshold": 0.6945740700635259,
+  "checks": [
+    {
+      "check": "Slash focuses URL; native typing, Tab and Escape remain available",
+      "result": "pass"
+    },
+    {
+      "check": "Demo prefill requires confirmation; one actual Teacher request survives a theme change",
+      "result": "pass"
+    },
+    {
+      "check": "Interactive X-Ray masks optional URL fields; clipboard handles errors and copies completed analyses only",
+      "result": "pass"
+    },
+    {
+      "check": "Session history supports review, individual deletion, clearing and expiration on reload",
+      "result": "pass"
+    },
+    {
+      "check": "Quick QR, SMS and both OCR examples decode real fixtures before any report request",
+      "result": "pass",
+      "first_ocr_scenario_ms": 1372
+    },
+    {
+      "check": "Instructor examples cover IDNA, misleading subdomain and both historical outcomes",
+      "result": "pass"
+    },
+    {
+      "check": "Main drop zone opens local comparison; multiple files and out-of-zone drops keep the app in place",
+      "result": "pass"
+    },
+    {
+      "check": "Both themes fit 11 widths from 320 to 2560px; system and reduced motion remain usable",
+      "result": "pass"
+    },
+    {
+      "check": "Startup fault injection displays waiting and resumes with one real Teacher request",
+      "result": "pass"
+    },
+    {
+      "check": "No browser requests to inspected links or external origins",
+      "result": "pass"
+    }
+  ],
+  "live_similar_results": true
+}

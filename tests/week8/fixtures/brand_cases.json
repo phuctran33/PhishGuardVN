@@ -1,0 +1,15 @@
+{
+  "reference": "src/phishguard_vn/resources/brand_reference_v1.csv",
+  "reference_sha256": "6d434533e479f0f2e1d2602af72f54a1d15677961540684834536ae5d94fbee6",
+  "note": "URL tổng hợp để kiểm parser và quy tắc; không suy ra nhãn an toàn hay phishing.",
+  "cases": [
+    {"id": "BR-01", "kind": "official", "url": "https://www.vietcombank.com.vn/vi-VN/", "host": "www.vietcombank.com.vn", "domain": "vietcombank.com.vn", "official": ["vietcombank"], "features": {"brand_domain_mismatch": 0.0}},
+    {"id": "BR-02", "kind": "official_subdomain", "url": "https://login.vietcombank.com.vn/", "host": "login.vietcombank.com.vn", "domain": "vietcombank.com.vn", "official": ["vietcombank"], "features": {"brand_domain_mismatch": 0.0}},
+    {"id": "BR-03", "kind": "brand_in_other_domain", "url": "https://vietcombank-login.top/verify", "host": "vietcombank-login.top", "domain": "vietcombank-login.top", "official": [], "features": {"brand_in_domain": 1.0, "brand_domain_mismatch": 1.0}},
+    {"id": "BR-04", "kind": "deceptive_subdomain", "url": "https://vietcombank.com.vn.xacminh-id.xyz/", "host": "vietcombank.com.vn.xacminh-id.xyz", "domain": "xacminh-id.xyz", "official": [], "features": {"brand_in_subdomain": 1.0, "brand_domain_mismatch": 1.0}},
+    {"id": "BR-05", "kind": "alias_token", "url": "https://acb-online.com/", "host": "acb-online.com", "domain": "acb-online.com", "official": [], "features": {"brand_in_domain": 1.0}},
+    {"id": "BR-06", "kind": "alias_false_positive", "url": "https://acbdoc.com/", "host": "acbdoc.com", "domain": "acbdoc.com", "official": [], "features": {"brand_in_domain": 0.0}},
+    {"id": "BR-07", "kind": "unrelated", "url": "https://example.com/ordinary", "host": "example.com", "domain": "example.com", "official": [], "features": {"brand_in_domain": 0.0, "brand_domain_mismatch": 0.0}},
+    {"id": "BR-08", "kind": "brand_in_path", "url": "https://evil.top/vietcombank/login", "host": "evil.top", "domain": "evil.top", "official": [], "features": {"brand_in_path": 1.0, "brand_domain_mismatch": 1.0}}
+  ]
+}

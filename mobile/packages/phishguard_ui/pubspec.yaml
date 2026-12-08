@@ -1,0 +1,26 @@
+name: phishguard_ui
+description: Bảng màu, kiểu điều khiển và font chung của PhishGuardVN.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.13.7
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  assets:
+    - assets/fonts/BeVietnamPro-OFL.txt
+    - assets/fonts/Roboto_LICENSE.txt
+  fonts:
+    - family: GuardRoboto
+      fonts:
+        - asset: assets/fonts/Roboto-Regular.ttf
+        - asset: assets/fonts/Roboto-Bold.ttf
+          weight: 700
+    - family: BeVietnamPro
+      fonts:
+        - asset: assets/fonts/BeVietnamPro-Bold.ttf
+          weight: 700

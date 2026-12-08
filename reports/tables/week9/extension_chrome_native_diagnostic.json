@@ -1,0 +1,81 @@
+{
+  "started_at_utc": "2026-12-04T18:07:04.276Z",
+  "revision": "399fd55d907904541df889b95dde357fdff978ae",
+  "scope": "Original extension, headed Chromium, native Windows UI Automation for prompt/menu; localhost outage and public API. Synthetic URL inputs.",
+  "checks": [
+    {
+      "name": "Native context menu appears for a link and not plain text",
+      "status": "fail",
+      "error": "AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert(link.includes('Kiểm tra bằng PhishGuardVN'))\n\n    at <qa-temp>/chrome_extension_native_qa.cjs:30:297\n    at async check (<qa-temp>/chrome_extension_native_qa.cjs:15:50)\n    at async main (<qa-temp>/chrome_extension_native_qa.cjs:28:3)"
+    },
+    {
+      "name": "Native HTTPS permission prompt approves only the API host",
+      "status": "pass",
+      "details": {
+        "storage": {
+          "backend": "https://phishguardvn-api.onrender.com"
+        },
+        "permissions": {
+          "origins": [
+            "http://127.0.0.1/*",
+            "https://phishguardvn-api.onrender.com/*"
+          ],
+          "permissions": [
+            "contextMenus",
+            "storage"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Native menu result matches /predict: benign example",
+      "status": "pass",
+      "details": {
+        "input": "https://www.vietcombank.com.vn/",
+        "actual": {
+          "hostname": "Hostname: www.vietcombank.com.vn",
+          "label": "benign",
+          "model": "teacher-stacking-v2",
+          "score": 0.5699907485688647,
+          "threshold": 0.6945740700635259
+        }
+      }
+    },
+    {
+      "name": "Native menu result matches /predict: phishing example",
+      "status": "pass",
+      "details": {
+        "input": "https://vietcombank-verify.example.net/login/secure?mode=demo",
+        "actual": {
+          "hostname": "Hostname: vietcombank-verify.example.net",
+          "label": "phishing",
+          "model": "teacher-stacking-v2",
+          "score": 0.9092677413969025,
+          "threshold": 0.6945740700635259
+        }
+      }
+    },
+    {
+      "name": "Native menu reports API-rejected URL",
+      "status": "pass",
+      "details": {
+        "input": "https://no-domain.invalid/",
+        "http_status": 422,
+        "note": "Máy chủ từ chối URL. Kiểm tra tên miền và cổng."
+      }
+    },
+    {
+      "name": "Native menu reports a stopped local backend",
+      "status": "pass",
+      "details": {
+        "backend": "127.0.0.1 dynamically allocated then stopped",
+        "note": "Không kết nối được backend. Kiểm tra cấu hình hoặc thử lại.",
+        "retry_visible": true
+      }
+    }
+  ],
+  "browser": "Google Chrome for Testing 158.0.8127.18",
+  "passed": 5,
+  "failed": 1,
+  "status": "failed"
+}

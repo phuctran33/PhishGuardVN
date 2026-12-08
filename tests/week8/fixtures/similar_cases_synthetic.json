@@ -1,0 +1,7 @@
+{
+  "schema": "similar-cases-host-v1",
+  "cases": [
+    {"case_id": "fixture-001", "hostname": "customer-support-1.example.org", "scheme": "https", "source": "feed_a"},
+    {"case_id": "fixture-002", "hostname": "customer-support-2.example.org", "scheme": "https", "source": "feed_b"}
+  ]
+}

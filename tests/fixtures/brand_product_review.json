@@ -1,0 +1,17 @@
+[
+  {"host":"www.jal.co.jp","brand":"org_jal_co_jp","type":"reference_domain_match","name":"Japan Airlines"},
+  {"host":"www.ana.co.jp","brand":"org_ana_co_jp","type":"reference_domain_match","name":"All Nippon Airways"},
+  {"host":"momo.vn","brand":"momo","type":"reference_domain_match"},
+  {"host":"vnpay.vn","brand":"vnpay","type":"reference_domain_match"},
+  {"host":"zalopay.vn","brand":"zalopay","type":"reference_domain_match"},
+  {"host":"shopee.vn","brand":"shopee","type":"reference_domain_match"},
+  {"host":"supportlazada.example.net","brand":"lazada","type":"hostname_brand_mismatch"},
+  {"host":"vietcombankverify.example.org","brand":"vietcombank","type":"hostname_brand_mismatch"},
+  {"host":"napaspayment.example.org","brand":"napas","type":"hostname_brand_mismatch"},
+  {"host":"tikiapparel.example.org","brand":null},
+  {"host":"momosalads.example.org","brand":null},
+  {"host":"navertical.example.org","brand":null},
+  {"host":"appleticketing.example.org","brand":null},
+  {"host":"evergreenbooking.example.org","brand":null},
+  {"host":"paypaloginhelper.example.org","brand":null}
+]

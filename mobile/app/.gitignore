@@ -50,3 +50,5 @@ app.*.map.json
 # assets do mobile/tool/sync_assets.sh sinh ra
 assets/*
 !assets/.gitkeep
+
+!/assets/brand_catalog_offline.json

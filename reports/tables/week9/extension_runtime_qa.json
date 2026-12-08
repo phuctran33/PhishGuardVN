@@ -1,0 +1,31 @@
+{
+  "started_at_utc": "2026-12-04T12:56:47.181Z",
+  "source_revision": "3bce3726bc800b840713d543beb6b7824d77e7c4",
+  "scope": "unpacked extension, instrumented selected-link callback, local forwarding proxy, real API; native context menu not tested",
+  "checks": [
+    {
+      "name": "Unpacked MV3 worker and link-only menu declaration",
+      "status": "pass"
+    },
+    {
+      "name": "Extension benign matches real API through local proxy",
+      "status": "pass"
+    },
+    {
+      "name": "Extension phishing matches real API through local proxy",
+      "status": "pass"
+    },
+    {
+      "name": "Extension shows real API rejection for invalid URL",
+      "status": "pass"
+    },
+    {
+      "name": "Local proxy outage shows error and retry reaches real API",
+      "status": "pass"
+    }
+  ],
+  "browser": "158.0.8127.18",
+  "passed": 5,
+  "failed": 0,
+  "status": "pass"
+}

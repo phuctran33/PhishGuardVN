@@ -8,11 +8,18 @@ environment:
 
 dependencies:
   cupertino_icons: ^2.0.0
+  desktop_drop: 0.8.4
   file_selector: ^1.1.0
   flutter:
     sdk: flutter
   http: ^1.6.0
   image: ^4.13.1
+  phishguard_features:
+    path: ../../mobile/packages/phishguard_features
+  phishguard_ui:
+    path: ../../mobile/packages/phishguard_ui
+  qr: 3.0.2
+  web: ^1.1.2
   zxing2: ^0.2.4
 
 dev_dependencies:
@@ -22,10 +29,10 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-
-  fonts:
-    - family: GuardRoboto
-      fonts:
-        - asset: assets/fonts/Roboto-Regular.ttf
-        - asset: assets/fonts/Roboto-Bold.ttf
-          weight: 700
+  assets:
+    - assets/demos/quiz_vi.json
+    - assets/demos/phishguard-chrome.zip
+    - assets/demos/extension-result.png
+    - assets/examples/printed_url.png
+    - test/fixtures/qr_url.png
+    - test/fixtures/message_image_compare.png

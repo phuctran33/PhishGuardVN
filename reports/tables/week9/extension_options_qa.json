@@ -1,0 +1,36 @@
+{
+  "started_at_utc": "2026-12-04T15:46:47.293Z",
+  "revision": "3bce3726bc800b840713d543beb6b7824d77e7c4",
+  "scope": "original unpacked extension; Chromium headless with temporary profile; native prompts and context menu are not automated",
+  "checks": [
+    {
+      "name": "Original unpacked MV3 extension starts with localhost-only access",
+      "status": "pass"
+    },
+    {
+      "name": "Options saves and normalizes localhost URL",
+      "status": "pass"
+    },
+    {
+      "name": "Options rejects HTTP remote origin without replacing saved backend",
+      "status": "pass"
+    },
+    {
+      "name": "HTTPS optional-host permission confirmation",
+      "status": "blocked",
+      "reason": "Native browser permission prompt cannot be confirmed through the headless run; no conclusion about product behavior."
+    }
+  ],
+  "browser": "Google Chrome for Testing 158.0.8127.18",
+  "https_permission_observation": {
+    "feedback": "",
+    "origins": [
+      "http://127.0.0.1/*"
+    ],
+    "save_disabled": true
+  },
+  "pass": 3,
+  "fail": 0,
+  "blocked": 1,
+  "status": "partial"
+}

@@ -1,8 +1,6 @@
 // Test đơn vị KHÔNG cần file PSL thật: chạy được ngay sau `dart pub get`.
 import 'package:phishguard_features/phishguard_features.dart';
 import 'package:phishguard_features/src/brand.dart' show osaDistance, confusableFold, foldText, tokensOf, parseCsv;
-import 'package:phishguard_features/src/idna.dart';
-import 'package:phishguard_features/src/ip.dart';
 import 'package:phishguard_features/src/punycode.dart';
 import 'package:phishguard_features/src/py_compat.dart';
 import 'package:test/test.dart';
