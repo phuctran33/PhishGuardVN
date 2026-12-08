@@ -13,10 +13,10 @@ commit `c197ca5199e9ee5661e865596c9c07294dfab51c`.
 | Vercel project, Hobby | `court-mate/phishguardvn-demo` |
 | API public | [phishguardvn-api.onrender.com](https://phishguardvn-api.onrender.com/health) |
 | Render service, Free Singapore | `srv-dc96luojo6nc73bm2r1g` |
-| Source backend | `29ef06e5fa3b2eb84d50b0ba5c923b7687371a96` |
-| Source Web | `7ca604c43b612e166c342cba698523153624d5b1` |
+| Source backend ngày 04/12/2026 | `29ef06e5fa3b2eb84d50b0ba5c923b7687371a96` |
+| Source Web ngày 04/12/2026 | `7ca604c43b612e166c342cba698523153624d5b1` |
 | Revision dùng cho bản Extension demo | `d5f7a39a1569bcc5f8109a537304bf70b6af98a4` |
-| Deployment IDs | Render `dep-dc9diomtlv9c73espaf0`, Vercel `dpl_9fWggQLjd4EHUrsboS8dEaCFXmRB` |
+| Deployment IDs ngày 04/12/2026 | Render `dep-dc9diomtlv9c73espaf0`, Vercel `dpl_9fWggQLjd4EHUrsboS8dEaCFXmRB` |
 | Cặp rollback đã kiểm | Render `dep-dc96lv8jo6nc73bm2s6g`, Vercel `dpl_G1Zwu56FEP84AZDcETNLdRDM7EZJ` |
 
 Web và Extension dùng chung contract Teacher. Web dùng thêm inspection v3
@@ -97,7 +97,7 @@ node scripts/qa_brand_v3_browser.cjs
 |---|---|
 | Render chưa `Live` | Xem Events và build/runtime logs. Kiểm `$PORT`, exit/OOM, CPU/RAM và đúng revision. |
 | `/health` degraded | Đối chiếu CPython 3.11, `requirements-teacher.txt`, hai lock và SHA bundle. |
-| `/health` OK nhưng `/ready` 503 | Kiểm catalog, manifest và corpus trong wheel/image. Thử `/inspect` và `/similar-cases` để xác định phần lỗi. |
+| `/health` OK nhưng `/ready` 503 | Kiểm catalog, manifest và corpus trong wheel/image. Thử `/inspect`, `/inspect/v3` và `/similar-cases` để xác định phần lỗi. |
 | Web báo chưa kết nối | Xác nhận `API_BASE_URL`, TLS và `OPTIONS` từ đúng origin. Kiểm header CORS trên phản hồi lỗi. |
 | Web bản cũ hoặc OCR hỏng | Kiểm deployment alias, cache của bootstrap, MIME WASM và cùng origin của worker/tệp ngôn ngữ. Thử trình duyệt ẩn danh. |
 | Preview yêu cầu đăng nhập | Xác minh bản staged bằng quyền của project. Chỉ công bố domain demo công khai đã kiểm tra. |

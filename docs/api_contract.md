@@ -4,7 +4,7 @@ Contract bàn giao cho #17 và #19; chốt trước implementation trong #15. Ba
 
 ## GET /health
 
-Luôn trả **200** khi tiến trình API hoạt động, kể cả chưa có model. Readiness nằm ở `model_ready`, không suy ra từ HTTP 200.
+Luôn trả **200** khi tiến trình API hoạt động, kể cả chưa có model. `model_ready` mô tả model. Dùng `GET /ready` để kiểm các tài nguyên của bản demo.
 
 ```json
 {
@@ -32,7 +32,7 @@ Model được load **một lần trong lifespan startup**, không load theo t�
 
 ## GET /ready
 
-HTTP 204 khi Teacher phát hành, catalog Brand Detector mở rộng và chỉ mục Similar Cases đã sẵn sàng. HTTP 503 khi một trong các tài nguyên này chưa sẵn sàng. Cả hai phản hồi có body rỗng và `Cache-Control: no-store`. Trạng thái được xác định từ startup. Các endpoint nghiệp vụ vẫn có thể phục vụ khi tài nguyên riêng của chúng sẵn sàng.
+HTTP 204 khi Teacher phát hành, hai catalog Brand Detector và chỉ mục Similar Cases đã sẵn sàng. HTTP 503 khi một trong các tài nguyên này chưa sẵn sàng. Cả hai phản hồi có body rỗng và `Cache-Control: no-store`. Trạng thái được xác định từ startup. Các endpoint nghiệp vụ vẫn có thể phục vụ khi tài nguyên riêng của chúng sẵn sàng.
 
 ## POST /predict
 
@@ -42,9 +42,9 @@ Header `Content-Type: application/json`. Body gồm **duy nhất** trường `ur
 {"url": "https://example.com"}
 ```
 
-`url` bắt buộc là string, 1–4096 Unicode code points trước trim; không chấp nhận null/number/bool/list, trường khác hoặc chuỗi chỉ whitespace. Bỏ whitespace hai đầu; không chấp nhận whitespace/control character bên trong. Chỉ cho HTTP(S), URL thiếu scheme và scheme-relative theo parser hiện có. API không lower-case path/query, không tự sửa hostname hoặc port.
+`url` là chuỗi từ 1–4.096 Unicode code point. API nhận HTTP(S), tên miền trần và dạng `//host`. Các dạng thiếu scheme được phân tích theo giả định HTTP. API từ chối authority có userinfo, dấu gạch chéo ngược, hostname mã hóa phần trăm, dấu chấm cuối, IPv4 dạng rút gọn, cổng sai, khoảng trắng và ký tự điều khiển. Xem [fixture dùng chung](../tests/fixtures/url_input_cases.json).
 
-Các endpoint POST nghiệp vụ giới hạn body ở 64 KiB, kể cả request chia chunk. Body vượt giới hạn trả HTTP 413 `REQUEST_TOO_LARGE`. Kết quả và lỗi POST dùng `Cache-Control: no-store`.
+POST giới hạn 64 KiB và 10 giây để nhận body, kể cả request chia chunk. Body vượt giới hạn trả 413 `REQUEST_TOO_LARGE`. Body đến quá chậm trả 408 `REQUEST_TIMEOUT`. Khi vượt mức xử lý đồng thời, API trả 429 `SERVICE_BUSY` với `Retry-After`. Kết quả và lỗi POST dùng `Cache-Control: no-store`.
 
 - `example.com/path` và `//example.com/path`: được parser thêm scheme để phân tích, không truy cập mạng.
 - Unicode hostname, IPv4, IPv6 có ngoặc vuông: chấp nhận nếu parser trả is_valid.
@@ -71,7 +71,7 @@ Bảy trường cơ sở dưới đây luôn có mặt; Teacher threshold-rule c
 
 Mode `PHISHGUARD_BUNDLE_FORMAT=teacher` bắt buộc có `configs/teacher_lock.json` trong `PHISHGUARD_TEACHER_ROOT` (default repository root chứa package source). Dùng `from phishguard_vn.teacher import load_teacher; load_teacher(repo_root)`, không load candidate trực tiếp. Loader chính thức kiểm release/candidate-lock/bundle hashes, CPython 3.11, exact runtime libraries, source/preprocessing, E2 reference/order và promotion. Startup warm-up phải thành công mới ready. Lock/model lỗi giữ degraded/503; không fallback v1/E1. Không đặt MODEL_BUNDLE/MODEL_NAME cho mode teacher: artifact và tên do release lock quyết định. Optional MODEL_SHA256 chỉ là pin bổ sung và phải khớp lock.
 
-Request URL được trim hai đầu theo v1 rồi chuyển nguyên cho Teacher; API không tự thêm scheme/lowercase/path/query normalization. Canonical text và E2 raw là trách nhiệm upstream adapter. Nhãn được giữ nguyên từ adapter, threshold từ lock; numeric E1/E2 vẫn dùng chế độ tường minh. Python 3.12+ bị từ chối, không sửa công thức entropy để load.
+Sau khi qua kiểm tra URL, API chuyển đúng chuỗi đã nhận cho Teacher. Canonical text và E2 raw là trách nhiệm upstream adapter. Nhãn được giữ nguyên từ adapter, threshold từ lock; numeric E1/E2 vẫn dùng chế độ tường minh. Python 3.12+ bị từ chối, không sửa công thức entropy để load.
 
 Ví dụ Teacher thực tế và parity Python/CLI–HTTP nằm trong [api_smoke.json](../reports/tables/week6/api_smoke.json). Score meta-LR là **điểm chưa hiệu chuẩn**, không là phần trăm an toàn hay xác suất nguy cơ thực tế. Đổi decision_rule/threshold trong v1 là thay đổi bổ sung tương thích cho clients đã cập nhật; Web cũ chỉ nhận estimator.predict cần nâng parser cùng PR #23.
 
@@ -186,7 +186,7 @@ Kiểm tra cả health degraded/503 và model ready; body-invalid phải 422 tr�
 
 ## POST /inspect — Brand Detector và URL X-Ray
 
-Request dùng `{"url":"…"}` với schema, trim, giới hạn 4.096 ký tự và validation
+Request dùng `{"url":"…"}` với schema, giới hạn 4.096 ký tự và validation
 HTTP(S) như `/predict`. Inspection chạy độc lập với readiness của Teacher.
 X-Ray giữ các trường `hostname`, `registrable_domain` (có thể vắng khi là IP),
 `subdomain`, `path`, `is_ip` và `scheme_was_added`.
