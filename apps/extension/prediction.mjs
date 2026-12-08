@@ -30,17 +30,37 @@ export function hostPermission(origin) {
 }
 
 export function selectedHostname(raw) {
-  if (typeof raw !== 'string' || !raw || raw.length > 4096 || /[\s\u0000-\u001f\u007f\\]/u.test(raw)) {
-    throw new CheckError('INVALID_URL', 'Đường dẫn không hợp lệ hoặc vượt quá 4096 ký tự.');
+  const invalid = () => new CheckError('INVALID_URL', 'Kiểm tra tên miền, ký tự và cổng của URL.');
+  if (typeof raw !== 'string' || !raw ||
+      (raw.length > 4096 && [...raw].length > 4096) ||
+      /[\p{White_Space}\p{Cc}\p{Cf}\p{Cs}\\]/u.test(raw)) {
+    throw invalid();
   }
-  if (!/^https?:\/\//i.test(raw)) {
+  const scheme = /^https?:\/\//i.exec(raw);
+  if (!scheme) {
     throw new CheckError('UNSUPPORTED_SCHEME', 'Chỉ kiểm tra liên kết HTTP hoặc HTTPS.');
   }
+  const authority = raw.slice(scheme[0].length).split(/[/?#]/, 1)[0];
+  if (!authority || /[@%\u034f\u180b-\u180f\u3002\ufe00-\ufe0f\uff0e\uff61\u{e0100}-\u{e01ef}]/u.test(authority)) throw invalid();
+  const parts = /^(\[[0-9a-f:.]+\]|[^:\[\]]+)(?::([0-9]{1,5}))?$/i.exec(authority);
+  if (!parts || Number(parts[2]) > 65535) throw invalid();
+
+  let hostname;
   try {
-    return new URL(raw).hostname;
+    hostname = new URL(raw).hostname;
   } catch {
-    throw new CheckError('INVALID_URL', 'Đường dẫn không hợp lệ. Kiểm tra hostname và cổng.');
+    throw invalid();
   }
+  if (hostname.startsWith('[')) return hostname.slice(1, -1);
+  const labels = hostname.split('.');
+  if (hostname.length > 253 || labels.length < 2 ||
+      parts[1].split('.').length !== labels.length ||
+      labels.some(label => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/u.test(label) ||
+        (label.slice(2, 4) === '--' && !label.startsWith('xn--'))) ||
+      (/^\d+$/u.test(labels.at(-1)) && hostname !== parts[1])) {
+    throw invalid();
+  }
+  return hostname;
 }
 
 function invalidResponse() {
@@ -132,6 +152,10 @@ export async function predict(raw, backend, { timeoutMs = 8000, send = fetch } =
   switch (response.status) {
     case 200:
       return parsePrediction(json);
+    case 408:
+      throw new CheckError('TIMEOUT', 'Máy chủ phản hồi quá chậm. Hãy thử lại.', true);
+    case 429:
+      throw new CheckError('SERVICE_BUSY', 'Máy chủ đang xử lý yêu cầu khác. Hãy thử lại.', true);
     case 422:
       throw new CheckError('INVALID_URL', 'Máy chủ từ chối URL. Kiểm tra tên miền và cổng.');
     case 503:

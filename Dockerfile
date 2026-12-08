@@ -26,10 +26,15 @@ RUN git clone --depth 1 --branch 3.47.9 --filter=blob:none \
     && test "$(git -C /opt/flutter rev-parse HEAD)" = c197ca5199e9ee5661e865596c9c07294dfab51c
 
 ENV PATH="/opt/flutter/bin:$PATH" CI=true
-WORKDIR /web
+WORKDIR /project/apps/web
+COPY mobile/packages/phishguard_features/pubspec.yaml /project/mobile/packages/phishguard_features/
+COPY mobile/packages/phishguard_ui/pubspec.yaml /project/mobile/packages/phishguard_ui/
+COPY mobile/packages/phishguard_ui/assets /project/mobile/packages/phishguard_ui/assets
 COPY apps/web/pubspec.yaml apps/web/pubspec.lock ./
 RUN flutter pub get --enforce-lockfile
 
+COPY mobile/packages/phishguard_features/lib /project/mobile/packages/phishguard_features/lib
+COPY mobile/packages/phishguard_ui/lib /project/mobile/packages/phishguard_ui/lib
 COPY apps/web/lib ./lib
 COPY apps/web/assets ./assets
 COPY apps/web/test/fixtures/qr_url.png apps/web/test/fixtures/message_image_compare.png ./test/fixtures/
@@ -38,8 +43,8 @@ COPY apps/web/web ./web
 RUN flutter build web --release --no-pub --no-web-resources-cdn --pwa-strategy=none --dart-define=API_BASE_URL=
 
 FROM runtime AS fullstack
-COPY deploy/demo.py ./deploy/
-COPY --from=web /web/build/web ./apps/web/build/web
+COPY deploy/demo.py deploy/vercel-output.json ./deploy/
+COPY --from=web /project/apps/web/build/web ./apps/web/build/web
 CMD ["sh", "-c", "exec python -m uvicorn deploy.demo:app --host 0.0.0.0 --port \"$PORT\" --workers 1 --no-proxy-headers --no-access-log"]
 
 # Render builds this default stage without downloading the Flutter SDK.

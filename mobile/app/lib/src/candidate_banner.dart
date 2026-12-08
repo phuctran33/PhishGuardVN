@@ -21,12 +21,13 @@ class CandidateBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = isError ? PgColors.danger : PgColors.teal;
+    final colors = PgColors.of(context);
+    final accent = isError ? colors.danger : colors.teal;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: PgPanel(
-        color: isError ? PgColors.dangerSurface : PgColors.benignSurface,
-        borderColor: isError ? PgColors.dangerBorder : PgColors.tealBorder,
+        color: isError ? colors.dangerSurface : colors.benignSurface,
+        borderColor: isError ? colors.dangerBorder : colors.tealBorder,
         radius: 14,
         padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
         child: Row(
@@ -63,8 +64,8 @@ class CandidateBanner extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       message,
-                      style: const TextStyle(
-                        color: PgColors.ink,
+                      style: TextStyle(
+                        color: colors.ink,
                         fontSize: 13,
                         height: 1.45,
                       ),
@@ -78,7 +79,7 @@ class CandidateBanner extends StatelessWidget {
                 key: const Key('candidate_banner_dismiss'),
                 tooltip: 'Đóng thông báo',
                 onPressed: onDismiss,
-                icon: const Icon(Icons.close_rounded, color: PgColors.muted),
+                icon: Icon(Icons.close_rounded, color: colors.muted),
               ),
           ],
         ),

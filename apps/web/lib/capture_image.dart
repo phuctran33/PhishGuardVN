@@ -50,7 +50,7 @@ CaptureImage readCaptureImage(Uint8List bytes) {
     displayBytes,
     raster.width,
     raster.height,
-    qr?.text.trim(),
+    qr?.text,
     region,
   );
 }

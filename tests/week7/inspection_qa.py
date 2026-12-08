@@ -49,14 +49,13 @@ def test_inspect_rejects_controls_and_nonweb_inputs_without_echo(inspection_clie
 @pytest.mark.parametrize(
     "value,host,domain,official",
     [
-        ("https://vietcombank.com.vn@example.com/login", "example.com", "example.com", []),
         ("https://example.com/?next=https://vietcombank.com.vn", "example.com", "example.com", []),
         ("https://login.vietcombank.com.vn/", "login.vietcombank.com.vn", "vietcombank.com.vn", ["vietcombank"]),
         ("https://vietcombank.com.vn.example.com/", "vietcombank.com.vn.example.com", "example.com", []),
         ("http://[2001:db8::1]/vietcombank", "2001:db8::1", None, []),
     ],
 )
-def test_inspect_domain_identity_ignores_userinfo_and_query(inspection_client, value, host, domain, official):
+def test_inspect_domain_identity_ignores_query(inspection_client, value, host, domain, official):
     response = inspection_client.post("/inspect", json={"url": value})
     assert response.status_code == 200, response.text
     result = response.json()
@@ -85,7 +84,7 @@ def test_inspect_offline_without_raw_url_logs_or_ml_calls(inspection_client, mon
         guards.setattr(socket.socket, "connect", forbidden)
         guards.setattr(socket.socket, "connect_ex", forbidden)
         guards.setattr(api, "predict_url", forbidden)
-        response = inspection_client.post("/inspect", json={"url": "https://qa-user:qa-secret@example.com/qa-private-path?token=qa-private-token"})
+        response = inspection_client.post("/inspect", json={"url": "https://example.com/qa-private-path?token=qa-private-token"})
     assert response.status_code == 200, response.text
     assert attempts == []
     for marker in ("qa-secret", "qa-private-path", "qa-private-token"):
@@ -94,7 +93,7 @@ def test_inspect_offline_without_raw_url_logs_or_ml_calls(inspection_client, mon
 
 @pytest.mark.parametrize("defect", ["exception", "nonfinite", "missing_field"])
 def test_inspect_adapter_defects_are_sanitized_and_retryable(inspection_client, monkeypatch, caplog, defect):
-    original = api.inspect_url
+    original = api.inspect_with_catalog
 
     def broken(url):
         if defect == "exception":
@@ -107,7 +106,7 @@ def test_inspect_adapter_defects_are_sanitized_and_retryable(inspection_client, 
         return value
 
     with monkeypatch.context() as patch:
-        patch.setattr(api, "inspect_url", broken)
+        patch.setattr(api, "inspect_with_catalog", broken)
         response = inspection_client.post("/inspect", json={"url": "example.com"})
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "INSPECTION_UNAVAILABLE"

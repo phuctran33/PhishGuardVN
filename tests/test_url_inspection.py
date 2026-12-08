@@ -65,7 +65,7 @@ def test_inspect_works_without_teacher_and_never_uses_network(monkeypatch):
                 "https://bücher.de/",
                 "http://[::1]/",
             ]:
-                r = client.post("/inspect", json={"url": f"  {url}  "})
+                r = client.post("/inspect", json={"url": url})
                 assert r.status_code == 200, r.text
                 assert r.json()["scope"] == "rule_based_url_inspection"
         assert client.post("/predict", json={"url": "example.com"}).status_code == 503

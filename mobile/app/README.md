@@ -1,46 +1,33 @@
-# phishguard_android
+# PhishGuardVN cho Android
 
-Ứng dụng Android phân tích URL **offline** bằng Teacher v2 (`teacher-stacking-v2`) và vẫn giữ trang kiểm tra parity E2.
-Dùng package Dart `../packages/phishguard_features`. Không gọi FastAPI, không dùng mạng, không truy cập website.
+Android dùng Student MLP KD int8 mặc định. Có thể chọn Teacher Stacking v2 trong cùng ứng dụng. Hai mô hình chạy offline với ngưỡng và đặc trưng của từng gói phát hành.
 
-## Luồng
+Dán URL hoặc nhận văn bản qua Android Share rồi xác nhận phân tích. Mục Quét mã QR nhận ảnh PNG, JPEG hoặc WebP và có thể chụp một ảnh qua camera hệ thống. URL X-Ray trình bày hostname và các phần của URL. Brand Detector đối chiếu catalog offline. Trong Cài đặt giao diện, chọn Sáng, Tối hoặc Theo hệ thống.
 
-`nhập URL -> kiểm đầu vào -> extractor E2 phân loại được? -> TeacherV2OfflineModel.predict -> kết quả`
+## Chạy và kiểm thử
 
-- Đầu vào bị từ chối theo hợp đồng Teacher: rỗng, ký tự điều khiển, khoảng trắng hai đầu (không tự cắt bỏ).
-- URL mà parser không phân loại được: "Không phân loại được" kèm mã lỗi, không có nhãn.
-- Nhãn lấy theo quy tắc đóng băng `score >= 0.6945740700635259`. Điểm **chưa hiệu chuẩn**, không phải phần trăm an toàn.
-- Khởi tạo thất bại (thiếu asset, JSON hỏng, SHA-256 hoặc hợp đồng lệch...): màn hình lỗi, **không có ô phân tích**.
+Cần Flutter 3.47.9, JDK 17, Android SDK 36 và NDK `28.2.13676358`.
 
-## Chạy
-
-```bash
-# từ root repo
-bash mobile/tool/sync_assets.sh          # chép PSL, brand reference, file parity và Teacher v2 vào assets/
-(cd mobile/packages/phishguard_features && dart test)
+~~~sh
+# Từ thư mục gốc
+bash mobile/tool/sync_assets.sh
 cd mobile/app
-flutter pub get
-flutter analyze
-flutter test
-flutter run -d <id thiết bị hoặc emulator>
-```
+flutter pub get --enforce-lockfile
+flutter analyze --no-pub
+flutter test --no-pub
+flutter run
+~~~
 
-`assets/*` (trừ `.gitkeep`) là bản sao do `sync_assets.sh` tạo, không commit. Nguồn duy nhất:
+Script sync sao chép PSL, reference E2, fixtures, Teacher và Student từ repo, rồi kiểm SHA-256 và kích thước. Catalog trình bày được kiểm bằng `python scripts/export_mobile_brand_catalog.py --check` từ thư mục gốc sau khi cài package Python.
 
-| Asset | Nguồn |
-| --- | --- |
-| `psl_icann_tldextract_5.4.0.txt` | `mobile/packages/phishguard_features/assets/` |
-| `brand_reference_v1.csv` | `src/phishguard_vn/resources/` |
-| `mobile_parity_cases*.json` | `docs/` |
-| `dart_svm_model.json`, `dart_teacher_v2_model.json`, `teacher_v2_manifest.json` | `artifacts/teacher_v2_android/` |
+## Build bản release
 
-`svm_vocabulary.json` và `teacher_numeric.npz` **không** đóng gói vì runtime Dart không đọc chúng.
+Tệp local `android/key.properties` nhận `storeFile`, `storePassword`, `keyAlias` và `keyPassword`. `storeFile` là đường dẫn tới keystore dự án, tuyệt đối hoặc tương đối từ thư mục `android/`. Git bỏ qua tệp cấu hình. Khi thiếu tệp này, Gradle tạo APK release chưa ký.
 
-## Kiểm toàn vẹn khi khởi động
+~~~sh
+flutter build apk --release --no-pub
+apksigner verify --print-certs build/app/outputs/flutter-apk/app-release.apk
+shasum -a 256 build/app/outputs/flutter-apk/app-release.apk
+~~~
 
-1. Manifest phải khớp hằng số đóng băng trong `lib/src/teacher_contract.dart` (model version, threshold, rule,
-   thứ tự `svm`/`hist`, class mapping, 20 đặc trưng, SHA-256 của bundle gốc và brand reference).
-2. `brand_reference_sha256` của manifest phải bằng sha256 của reference mà extractor E2 đã nạp.
-3. Kích thước và SHA-256 của hai JSON được kiểm trên **bytes thô** so với manifest, rồi mới giải mã.
-
-Lưu ý: manifest nằm cùng gói ứng dụng, nên kiểm này phát hiện file hỏng hoặc lệch phiên bản, không phải cơ chế chống giả mạo.
+Từ thư mục gốc, dùng `python3 tests/android_release_smoke.py APK --output test-results/android` để kiểm chính APK đã ký trên emulator. `apksigner` nằm trong thư mục `build-tools/36.0.0` của Android SDK. Bản ký bằng khóa QA chỉ dành cho nghiệm thu. Bản phát hành dùng khóa dự án và ghi commit, version, SHA-256 và kết quả kiểm thử. [GitHub Releases](https://github.com/phuctran33/PhishGuardVN/releases)

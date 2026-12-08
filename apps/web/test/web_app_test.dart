@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:phishguard_ui/guard_theme.dart';
 import 'package:phishguard_web/api_client.dart';
 import 'package:phishguard_web/guard_theme.dart';
 import 'package:phishguard_web/main.dart';
@@ -15,13 +16,13 @@ import 'api_client_test.dart' show predictionFixture, jsonResponse;
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
-    await (FontLoader('GuardRoboto')
-          ..addFont(rootBundle.load('assets/fonts/Roboto-Regular.ttf'))
-          ..addFont(rootBundle.load('assets/fonts/Roboto-Bold.ttf')))
+    await (FontLoader(guardBodyFont)
+          ..addFont(rootBundle.load('packages/phishguard_ui/assets/fonts/Roboto-Regular.ttf'))
+          ..addFont(rootBundle.load('packages/phishguard_ui/assets/fonts/Roboto-Bold.ttf')))
         .load();
     await (FontLoader(
-      'BeVietnamPro',
-    )..addFont(rootBundle.load('assets/fonts/BeVietnamPro-Bold.ttf'))).load();
+      guardHeadingFont,
+    )..addFont(rootBundle.load('packages/phishguard_ui/assets/fonts/BeVietnamPro-Bold.ttf'))).load();
   });
   Future<void> start(
     WidgetTester tester,
@@ -74,7 +75,7 @@ void main() {
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
       return call.method == 'Clipboard.getData'
-          ? {'text': '  example.com/Login?Q=A  '}
+          ? {'text': 'example.com/Login?Q=A'}
           : null;
     });
     addTearDown(
@@ -268,7 +269,7 @@ void main() {
     );
     await tester.enterText(
       find.byKey(const Key('url-input')),
-      'http://example.com:99999',
+      'http://example.invalid/test',
     );
     await check(tester);
     expect(find.byKey(const Key('prediction-error')), findsOneWidget);
@@ -423,7 +424,7 @@ void main() {
       await start(tester, (_) async => jsonResponse(predictionFixture()));
       await tester.enterText(
         find.byKey(const Key('url-input')),
-        'https://private-user:private-password@sub.example.com/private-path?token=private-query#private-fragment',
+        'https://sub.example.com/private-path?token=private-query#private-fragment',
       );
       await check(tester);
       await tap(tester, 'copy-report');

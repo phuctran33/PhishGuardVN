@@ -1,3 +1,4 @@
+import 'package:phishguard_features/url_input.dart';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -237,7 +238,7 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
       _notify(message);
       return;
     }
-    _setUrl(value!.trim());
+    _setUrl(value!);
     _urlFocus.requestFocus();
     _notify('Đã dán URL.');
   }
@@ -293,7 +294,7 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
       return null;
     }
     _urlFocus.unfocus();
-    return _url.text.trim();
+    return _url.text;
   }
 
   void _editUrl() {
@@ -1046,7 +1047,7 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
                     child: Text(
                       'PhishGuard VN',
                       style: TextStyle(
-                        fontFamily: 'BeVietnamPro',
+                        fontFamily: guardHeadingFont,
                         fontWeight: FontWeight.w700,
                         color: palette.ink,
                         fontSize: 16,
@@ -1154,7 +1155,7 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
               ],
             ),
             style: TextStyle(
-              fontFamily: 'BeVietnamPro',
+              fontFamily: guardHeadingFont,
               color: palette.ink,
               fontSize: desktop ? 51 : 30,
               height: 1.17,
@@ -1326,11 +1327,8 @@ class _UrlCheckPageState extends State<UrlCheckPage> {
               ),
               style: const TextStyle(fontSize: 16),
               validator: (text) {
-                if (text == null || text.trim().isEmpty) {
-                  return 'Vui lòng nhập một URL.';
-                }
-                if (text.runes.length > 4096) return 'URL tối đa 4096 ký tự.';
-                return null;
+                final issue = checkUrlInput(text ?? '').error;
+                return issue == null ? null : describeUrlInputError(issue);
               },
               onFieldSubmitted: (_) => _startScan(),
             ),

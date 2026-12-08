@@ -89,21 +89,18 @@ def test_url_at_maximum_contract_length_is_accepted(tmp_path):
     assert response.status_code == 200
 
 
-def test_outer_whitespace_is_trimmed_before_inference(tmp_path, monkeypatch):
+def test_outer_whitespace_is_rejected_before_inference(tmp_path, monkeypatch):
     path = artifact(tmp_path, bundle())
-    received_urls = []
-    original_predict_url = api.predict_url
 
-    def record_trimmed_url(url, model_bundle, model_name):
-        received_urls.append(url)
-        return original_predict_url(url, model_bundle, model_name)
+    def no_prediction(*args):
+        pytest.fail("Invalid URL reached the model")
 
-    monkeypatch.setattr(api, "predict_url", record_trimmed_url)
     with TestClient(api.create_app(bundle_path=path)) as client:
+        monkeypatch.setattr(api, "predict_url", no_prediction)
         response = client.post("/predict", json={"url": " \texample.com \r\n"})
 
-    assert response.status_code == 200
-    assert received_urls[-1] == "example.com"
+    assert response.status_code == 422
+    assert response.json()["error"]["reason"] == "invalid_characters"
 
 
 def test_malformed_json_and_unknown_http_routes_use_error_envelope():
@@ -117,8 +114,8 @@ def test_malformed_json_and_unknown_http_routes_use_error_envelope():
 
 
 @pytest.mark.parametrize("url,reason", [
-    ("http://example.com:99999", "invalid_port"), ("http://example.com:no", "invalid_port"),
-    ("http://[broken/", "parse_error"), ("not_a_domain", "unresolved_domain"),
+    ("http://example.com:99999", "invalid_port_or_hostname"), ("http://example.com:no", "invalid_port_or_hostname"),
+    ("http://[broken/", "invalid_port_or_hostname"), ("not_a_domain", "invalid_hostname"),
     ("http://☃.example.com/", "invalid_hostname"),
     ("ftp://example.com", "unsupported_scheme"), ("https://example.com/a b", "invalid_characters")])
 def test_parser_boundary_errors_are_422_even_without_model(url, reason):
@@ -296,7 +293,7 @@ def test_unexpected_route_exception_uses_sanitized_internal_error(tmp_path, monk
         def broken_parser(*args, **kwargs):
             raise RuntimeError("sensitive parser detail")
 
-        monkeypatch.setattr(api, "parse_url", broken_parser)
+        monkeypatch.setattr(api, "parse_product_url", broken_parser)
         response = client.post("/predict", json={"url": "https://example.com/private?token=secret"})
 
     assert response.status_code == 500

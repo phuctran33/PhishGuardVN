@@ -1,0 +1,164 @@
+[
+  {
+    "id": "https_case",
+    "url": "https://EXAMPLE.org:443/Case?q=A%2FB#s",
+    "hostname": "example.org"
+  },
+  {
+    "id": "bare",
+    "url": "example.org/Case",
+    "hostname": "example.org"
+  },
+  {
+    "id": "scheme_relative",
+    "url": "//example.org/Case",
+    "hostname": "example.org"
+  },
+  {
+    "id": "path_at",
+    "url": "https://example.org/contact@home?p=50%25",
+    "hostname": "example.org"
+  },
+  {
+    "id": "unicode",
+    "url": "https://bücher.de/Path",
+    "hostname": "xn--bcher-kva.de"
+  },
+  {
+    "id": "punycode",
+    "url": "https://XN--BCHER-KVA.de/Path",
+    "hostname": "xn--bcher-kva.de"
+  },
+  {
+    "id": "unicode_vietnamese_label",
+    "url": "https://càphê.example.org/",
+    "hostname": "xn--cph-9ka6c.example.org"
+  },
+  {
+    "id": "ipv4",
+    "url": "http://192.0.2.1/",
+    "hostname": "192.0.2.1"
+  },
+  {
+    "id": "ipv6",
+    "url": "http://[2001:db8::1]:8080/",
+    "hostname": "2001:db8::1"
+  },
+  {
+    "id": "backslash",
+    "url": "https://example.org\\note",
+    "hostname": null
+  },
+  {
+    "id": "userinfo",
+    "url": "https://reader@example.org/",
+    "hostname": null
+  },
+  {
+    "id": "encoded_host",
+    "url": "https://exam%70le.org/",
+    "hostname": null
+  },
+  {
+    "id": "malformed_punycode",
+    "url": "https://xn--.org/",
+    "hostname": null
+  },
+  {
+    "id": "unicode_separator",
+    "url": "https://example。org/",
+    "hostname": null
+  },
+  {
+    "id": "format_control",
+    "url": "https://example.org/​test",
+    "hostname": null
+  },
+  {
+    "id": "invalid_port",
+    "url": "https://example.org:65536/",
+    "hostname": null
+  },
+  {
+    "id": "unicode_variation_selector",
+    "url": "https://example️.org/",
+    "hostname": null
+  },
+  {
+    "id": "empty_port",
+    "url": "https://example.org:/",
+    "hostname": null
+  },
+  {
+    "id": "malformed_brackets",
+    "url": "https://[2001:db8::1]extra.org/",
+    "hostname": null
+  },
+  {
+    "id": "trailing_dot",
+    "url": "https://example.org./",
+    "hostname": null
+  },
+  {
+    "id": "leading_space",
+    "url": " https://example.org/",
+    "hostname": null
+  },
+  {
+    "id": "trailing_space",
+    "url": "https://example.org/ ",
+    "hostname": null
+  },
+  {
+    "id": "internal_nbsp",
+    "url": "https://example.org/hello world",
+    "hostname": null
+  },
+  {
+    "id": "control",
+    "url": "https://example.org/\nline",
+    "hostname": null
+  },
+  {
+    "id": "scheme",
+    "url": "ftp://example.org/",
+    "hostname": null
+  },
+  {
+    "id": "empty_authority",
+    "url": "https:///example.org/",
+    "hostname": null
+  },
+  {
+    "id": "dns_label_empty",
+    "url": "https://example..org/",
+    "hostname": null
+  },
+  {
+    "id": "dns_label_underscore",
+    "url": "https://ex_ample.org/",
+    "hostname": null
+  },
+  {
+    "id": "vb_ipv4_short",
+    "url": "http://192.2.1/",
+    "hostname": null
+  },
+  {
+    "id": "vb_ipv4_zero",
+    "url": "http://192.0.02.1/",
+    "hostname": null
+  },
+  {
+    "id": "length_4096",
+    "url": "https://example.org/",
+    "append_a": 4076,
+    "hostname": "example.org"
+  },
+  {
+    "id": "length_4097",
+    "url": "https://example.org/",
+    "append_a": 4077,
+    "hostname": null
+  }
+]

@@ -52,9 +52,12 @@ class MainActivity : FlutterActivity() {
         if (intent == null) return false
         if (intent.action != Intent.ACTION_SEND) return false
         val type = intent.type ?: return false
-        if (!type.startsWith("text/plain")) return false
+        if (!type.substringBefore(';').equals("text/plain", ignoreCase = true)) return false
         if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return false
-        val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString() ?: return false
+        val shared = runCatching { intent.getCharSequenceExtra(Intent.EXTRA_TEXT) }.getOrNull()
+            ?: return false
+        if (shared.length > MAX_SHARED_TEXT_UNITS) return false
+        val text = shared.toString()
         // Đánh dấu đã tiêu thụ để intent gốc không bị xử lý lại.
         intent.removeExtra(Intent.EXTRA_TEXT)
         SharedTextStore.put(text)
@@ -62,6 +65,7 @@ class MainActivity : FlutterActivity() {
     }
 
     companion object {
+        private const val MAX_SHARED_TEXT_UNITS = 32_768
         private const val CHANNEL = "com.phishguardvn.phishguard_android/share"
     }
 }

@@ -35,12 +35,12 @@ void main() {
       ));
       await tester.pump();
 
-      expect(find.textContaining('đang chọn: Student MLP KD int8'),
+      expect(find.textContaining('sau khi bạn xác nhận · Student MLP KD int8'),
           findsOneWidget);
 
       await tester.tap(find.byKey(const Key('engine_teacher')));
       await tester.pump();
-      expect(find.textContaining('đang chọn: Teacher v2'), findsOneWidget);
+      expect(find.textContaining('sau khi bạn xác nhận · Teacher v2'), findsOneWidget);
     });
   });
 }

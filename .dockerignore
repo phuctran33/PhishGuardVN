@@ -13,6 +13,7 @@
 !models/teacher_v2_candidate.joblib
 !deploy/
 !deploy/demo.py
+!deploy/vercel-output.json
 !apps/
 !apps/web/
 !apps/web/pubspec.yaml
@@ -29,3 +30,13 @@
 !apps/web/web/**
 **/__pycache__
 **/*.egg-info
+
+!mobile/
+!mobile/packages/
+!mobile/packages/phishguard_features/
+!mobile/packages/phishguard_features/pubspec.yaml
+!mobile/packages/phishguard_features/lib/
+!mobile/packages/phishguard_features/lib/**
+
+!mobile/packages/phishguard_ui/
+!mobile/packages/phishguard_ui/**

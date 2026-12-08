@@ -103,3 +103,11 @@ mobile/packages/phishguard_features/assets/*.txt text eol=lf
 
 # Preserve published OCR asset bytes for SHA256SUMS on Windows checkouts.
 /apps/web/web/ocr/*.js -text
+
+# Product fixture and extension bytes are verified across checkouts.
+/mobile/app/assets/brand_catalog_offline.json text eol=lf
+/tests/fixtures/url_input_cases.json text eol=lf
+/apps/extension/*.mjs text eol=lf
+/apps/extension/*.html text eol=lf
+/apps/extension/*.json text eol=lf
+/apps/extension/*.css text eol=lf

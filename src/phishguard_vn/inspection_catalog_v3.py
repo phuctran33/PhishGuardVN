@@ -20,7 +20,7 @@ from phishguard_vn.inspection_catalog import (
 
 RESOURCE_DIR = REFERENCE_PATH.parent
 CATALOG_VERSION = "brand-catalog-v3"
-ENGINE_VERSION = "brand-inspection-v3.0.0"
+ENGINE_VERSION = "brand-inspection-v3.1.0"
 ALIAS_PATH = "brand_aliases_v3.csv"
 MANIFEST_PATH = "brand_catalog_v3.manifest.json"
 CONFUSABLES_PATH = "inspection_confusables_16.txt"

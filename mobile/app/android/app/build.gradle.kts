@@ -1,7 +1,14 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+val releaseCredentials = rootProject.file("key.properties")
+val releaseProperties = Properties().apply {
+    if (releaseCredentials.isFile) releaseCredentials.inputStream().use { load(it) }
 }
 
 android {
@@ -15,7 +22,6 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.phishguardvn.phishguard_android"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
@@ -29,11 +35,23 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (releaseCredentials.isFile) {
+            create("projectRelease") {
+                fun required(key: String): String = requireNotNull(
+                    releaseProperties.getProperty(key)?.takeIf { it.isNotBlank() }
+                ) { "Missing key.properties field: $key" }
+                storeFile = rootProject.file(required("storeFile"))
+                storePassword = required("storePassword")
+                keyAlias = required("keyAlias")
+                keyPassword = required("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("projectRelease")
         }
     }
 }

@@ -69,13 +69,13 @@ def test_private_suffix_does_not_claim_platform_or_tenant(catalog):
 
 
 def test_redacted_anatomy_and_bounded_evidence(catalog):
-    text = "https://sensitive-user:opaque-key@example.com/opaque-path?session=opaque-value&n=napas#opaque-frag"
+    text = "https://example.com/opaque-path?session=opaque-value&n=napas#opaque-frag"
     result = inspect_url_v3(text, catalog)
     wire = json.dumps(result)
-    for private in ("sensitive-user", "opaque-key", "opaque-path", "opaque-value", "opaque-frag"):
+    for private in ("opaque-path", "opaque-value", "opaque-frag"):
         assert private not in wire
     assert ("napas", "contextual_mention", "query") in signals(result)
-    assert all(result["anatomy"][f"{name}_present"] for name in ("userinfo", "path", "query", "fragment"))
+    assert all(result["anatomy"][f"{name}_present"] for name in ("path", "query", "fragment"))
     payload = "https://example.org/?" + "&".join(f"tag={alias}" for alias in list(catalog.aliases)[:40])
     matches = inspect_url_v3(payload, catalog)["findings"]
     assert len(matches) <= MAX_FINDINGS
@@ -115,7 +115,7 @@ def test_api_versioning_bounds_and_degraded_response(monkeypatch):
         assert response.status_code == 200
         assert response.headers["access-control-allow-origin"] == "https://web.example.org"
         assert response.headers["cache-control"] == "no-store"
-        assert response.json()["inspection_engine_version"] == "brand-inspection-v3.0.0"
+        assert response.json()["inspection_engine_version"] == "brand-inspection-v3.1.0"
         assert "private-value" not in response.text
         assert client.post("/brand-directory", json={"page": 999}).status_code == 422
         assert client.post("/inspect/v3", json={"url": "ftp://example.org"}).status_code == 422
@@ -123,7 +123,33 @@ def test_api_versioning_bounds_and_degraded_response(monkeypatch):
         legacy = client.post("/inspect", json={"url": "https://napas.com.vn/"})
         assert legacy.json()["scope"] == "rule_based_url_inspection"
         assert legacy.json()["catalog_version"] == "brand-catalog-v2"
-        monkeypatch.setattr("phishguard_vn.api.active_catalog_v3", lambda: None)
+    monkeypatch.setattr("phishguard_vn.api.active_catalog_v3", lambda: None)
+    with TestClient(create_app()) as client:
         assert client.post("/inspect/v3", json={"url": "https://example.org/"}).status_code == 503
         assert client.post("/brand-directory", json={}).status_code == 503
         assert client.post("/inspect", json={"url": "https://napas.com.vn/"}).status_code == 200
+
+
+PRODUCT_REVIEW = json.loads((Path(__file__).with_name("fixtures") / "brand_product_review.json")
+                            .read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("case", PRODUCT_REVIEW, ids=lambda case: case["host"])
+def test_product_catalog_review(catalog, case):
+    result = inspect_url_v3("https://" + case["host"], catalog)
+    if case["brand"] is None:
+        assert result["findings"] == []
+        return
+    [finding] = [item for item in result["findings"] if item["brand_id"] == case["brand"]]
+    assert any(hit["type"] == case["type"] for hit in finding["evidence"])
+    if "name" in case:
+        assert result["official_brand_ids"] == [case["brand"]]
+        assert finding["name"] == case["name"]
+        assert catalog.brands[case["brand"]].provenance[0][1].startswith("https://www." + case["host"][4:])
+
+
+def test_unicode_compatibility_mapping_uses_glyph_evidence(catalog):
+    result = inspect_url_v3("https://paypaⅼ.example.org/", catalog)
+    assert result["anatomy"]["hostname"] == "paypal.example.org"
+    assert ("paypal", "possible_lookalike", "subdomain") in signals(result)
+    assert not result["official_brand_ids"]

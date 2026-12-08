@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:image/image.dart' as img;
+import 'package:phishguard_features/url_input.dart';
 import 'package:zxing2/qrcode.dart';
 
 class QrFailure implements Exception {
@@ -90,7 +91,7 @@ String decodeQrImage(Uint8List bytes) {
       'Không tìm thấy QR đọc được. Dùng ảnh rõ, chứa một mã QR.',
     );
   }
-  final text = decoded.text.trim();
+  final text = decoded.text;
   if (!looksLikeWebUrl(text)) {
     throw const QrFailure(
       'QR không chứa URL web hợp lệ. Chỉ hỗ trợ http(s) hoặc tên miền.',
@@ -99,35 +100,4 @@ String decodeQrImage(Uint8List bytes) {
   return text;
 }
 
-// Preliminary QR-content check only. The unchanged backend parser is authoritative.
-bool looksLikeWebUrl(String text) {
-  return parseWebUrl(text) != null;
-}
-
-Uri? parseWebUrl(String text) {
-  if (text.isEmpty ||
-      text.runes.length > 4096 ||
-      RegExp(r'[\s\x00-\x1f\x7f]').hasMatch(text)) {
-    return null;
-  }
-  try {
-    final hasScheme = text.contains('://');
-    if (!hasScheme && text.contains('@')) return null;
-    final uri = Uri.parse(
-      hasScheme
-          ? text
-          : text.startsWith('//')
-          ? 'http:$text'
-          : 'http://$text',
-    );
-    if ({'http', 'https'}.contains(uri.scheme.toLowerCase()) &&
-        uri.host.isNotEmpty &&
-        (uri.host.contains('.') || uri.host.contains(':')) &&
-        uri.port <= 65535) {
-      return uri;
-    }
-  } on FormatException {
-    return null;
-  }
-  return null;
-}
+bool looksLikeWebUrl(String text) => checkUrlInput(text).error == null;

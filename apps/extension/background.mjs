@@ -15,6 +15,7 @@ chrome.runtime.onInstalled.addListener(() => {
 
 chrome.contextMenus.onClicked.addListener(async (info) => {
   if (info.menuItemId !== menuId || typeof info.linkUrl !== 'string') return;
+  if (selected.size >= 16) selected.delete(selected.keys().next().value);
   const id = crypto.randomUUID();
   selected.set(id, info.linkUrl);
   // This worker's volatile handoff is consumed once by the results page.

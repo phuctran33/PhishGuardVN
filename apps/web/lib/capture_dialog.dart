@@ -727,7 +727,7 @@ class _ImageCaptureState extends State<ImageCapture> {
   );
 
   Widget _evidence(ColorScheme scheme, CaptureImage image) {
-    final typed = _printed.text.trim();
+    final typed = _printed.text;
     final fromText = captureHost(typed);
     final fromQr = image.qr == null ? null : captureHost(image.qr!);
     final editText = _editingText || _links.isEmpty;

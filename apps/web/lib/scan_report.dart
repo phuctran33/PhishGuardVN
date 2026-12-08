@@ -8,7 +8,7 @@ import 'api_client.dart';
 import 'browser_files.dart';
 import 'guard_theme.dart';
 import 'similar_cases.dart';
-import 'url_display.dart';
+import 'capture_urls.dart';
 import 'workspace_widgets.dart';
 
 const benignReminder =
@@ -40,7 +40,7 @@ String defangHost(String? host) {
 }
 
 String defangedHostname(String input) =>
-    defangHost(Uri.tryParse(urlForDisplay(input.trim()))?.host);
+    defangHost(captureHost(input));
 
 class ScanSummary {
   ScanSummary(String input, this.prediction)

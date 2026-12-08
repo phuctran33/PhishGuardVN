@@ -42,7 +42,7 @@ void main() {
   test(
     'compares actual host labels and preserves uncertainty for IDN variants',
     () {
-      expect(captureHost('https://EXAMPLE.org.:8443/docs'), 'example.org');
+      expect(captureHost('https://EXAMPLE.org.:8443/docs'), isNull);
       expect(
         compareCaptureHosts('example.org', 'example.org'),
         HostComparison.same,
@@ -53,7 +53,7 @@ void main() {
       );
       expect(
         compareCaptureHosts('bücher.de', 'xn--bcher-kva.de'),
-        HostComparison.reviewIdna,
+        HostComparison.same,
       );
     },
   );

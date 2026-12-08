@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { backendOrigin, DEFAULT_BACKEND, hostPermission, parsePrediction, predict, selectedHostname, waitForBackend } from '../prediction.mjs';
+import { backendOrigin, CheckError, DEFAULT_BACKEND, hostPermission, parsePrediction, predict, selectedHostname, waitForBackend } from '../prediction.mjs';
 
 const testResponse = {
   label: 'phishing',
@@ -35,7 +35,7 @@ test('backend URL is an HTTPS origin or HTTP loopback', () => {
 });
 
 test('source URL is never visited and is passed unmodified only in POST JSON', async () => {
-  const raw = 'https://user:pass@EXAMPLE.com:443/A%2Fa?temp=private';
+  const raw = 'https://EXAMPLE.com:443/A%2Fa?temp=private';
   const send = async (url, options) => {
     assert.equal(url, DEFAULT_BACKEND + '/predict');
     assert.deepEqual(JSON.parse(options.body), { url: raw });
@@ -141,3 +141,18 @@ test('unreachable cloud timeout allows one minute of startup and stops probing',
   assert.equal(requests, 7);
   assert.equal(waited, 62000);
 });
+
+const productUrls = JSON.parse(readFileSync(
+  new URL('../../../tests/fixtures/url_input_cases.json', import.meta.url),
+  'utf8',
+));
+for (const { id, url, hostname, append_a = 0 } of productUrls) {
+  test('shared URL contract: ' + id, () => {
+    const exactUrl = url + 'a'.repeat(append_a);
+    if (hostname && /^https?:\/\//iu.test(exactUrl)) {
+      assert.equal(selectedHostname(exactUrl), hostname);
+    } else {
+      assert.throws(() => selectedHostname(exactUrl), CheckError);
+    }
+  });
+}

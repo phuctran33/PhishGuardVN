@@ -62,8 +62,8 @@ void main() {
     expect(tester.widget<FilledButton>(find.byKey(const Key('qr_pick_button'))).onPressed,
         isNotNull);
     expect(find.textContaining('8 MiB, 4 megapixel'), findsOneWidget);
-    expect(find.textContaining('không tải lên'), findsOneWidget);
-    expect(find.textContaining('đang chọn: Student MLP KD int8'), findsOneWidget);
+    expect(find.textContaining('Ảnh được đọc tại chỗ'), findsOneWidget);
+    expect(find.textContaining('sau khi bạn xác nhận · Student MLP KD int8'), findsOneWidget);
     expect(find.byKey(const Key('qr_preview')), findsNothing);
   });
 
@@ -85,10 +85,10 @@ void main() {
     final confirmed = <String>[];
     await _pump(tester,
         picker: _FakePicker(bytes: _img),
-        decode: _ok('  https://example.com/a '),
+        decode: _ok('https://example.com/a'),
         confirmed: confirmed);
     await _pick(tester);
-    expect(find.textContaining('Đã bỏ khoảng trắng'), findsOneWidget);
+    expect(find.text('https://example.com/a'), findsOneWidget);
 
     await tester.ensureVisible(find.byKey(const Key('qr_confirm_button')));
     await tester.tap(find.byKey(const Key('qr_confirm_button')));

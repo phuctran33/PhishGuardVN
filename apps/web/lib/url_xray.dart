@@ -37,7 +37,7 @@ class _UrlXrayState extends State<UrlXray> {
   int? _hovered;
 
   String get _path {
-    final uri = Uri.tryParse(urlForDisplay(widget.input.trim()));
+    final uri = Uri.tryParse(urlForDisplay(widget.input));
     final value = uri?.path ?? widget.inspection.path;
     if (value.isEmpty) return '/';
     return widget.private && value != '/' ? '/…' : value;
@@ -46,17 +46,14 @@ class _UrlXrayState extends State<UrlXray> {
   List<_Part> get _parts {
     final inspected = widget.inspection;
     final anatomy = inspected.anatomy;
-    final input = widget.input.trim();
+    final input = widget.input;
     final normalized = urlForDisplay(input);
     final inferredScheme = inspected.schemeWasAdded || normalized != input;
     final uri = Uri.tryParse(normalized);
-    // Uri can omit an explicit default port when normalizing. Read only that
-    // literal from authority, after discarding any userinfo.
+    // Uri can omit an explicit default port when normalizing.
     final authority = RegExp(r'^[^:/?#]+://([^/?#]*)')
         .firstMatch(normalized)
-        ?.group(1)
-        ?.split('@')
-        .last;
+        ?.group(1);
     final port =
         anatomy?.port?.toString() ??
         (uri?.hasPort == true
@@ -138,7 +135,7 @@ class _UrlXrayState extends State<UrlXray> {
 
   Widget _anatomy(List<_Part> parts, GuardPalette palette) {
     final checked = widget.inspection;
-    final uri = Uri.tryParse(urlForDisplay(widget.input.trim()));
+    final uri = Uri.tryParse(urlForDisplay(widget.input));
     final v3 = checked.anatomy;
     final domain = checked.domain;
     final domainLabel = domain?.split('.').first;

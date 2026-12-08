@@ -51,8 +51,9 @@ Map<String, dynamic> _parityCase(
       'query': p.query,
       'is_ip': p.isIp,
     },
-    'expected':
-        r.isClassifiable ? r.toMap() : {for (final n in e2FeatureOrder) n: null},
+    'expected': r.isClassifiable
+        ? r.toMap()
+        : {for (final n in e2FeatureOrder) n: null},
   };
 }
 
@@ -72,10 +73,18 @@ void main() {
       expect(find.byKey(const Key('result_teacher')), findsOneWidget);
       expect(find.text('Có dấu hiệu lừa đảo'), findsOneWidget);
       expect(find.text('Chưa phát hiện dấu hiệu lừa đảo'), findsNothing);
-      expect(find.textContaining('0.910000'), findsWidgets);
-      expect(find.textContaining('0.6945740700635259'), findsWidgets);
-      expect(find.textContaining('score >= threshold'), findsWidgets);
-      expect(find.textContaining(teacherModelVersion), findsWidgets);
+      final details = find.byKey(const Key('decision_details'));
+      expect(find.textContaining('0.910000', findRichText: true), findsNothing);
+      await tester.ensureVisible(details);
+      await tester.tap(details);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('0.910000', findRichText: true), findsWidgets);
+      expect(find.textContaining('0.6945740700635259', findRichText: true),
+          findsWidgets);
+      expect(find.textContaining('score >= threshold', findRichText: true),
+          findsWidgets);
+      expect(find.textContaining(teacherModelVersion, findRichText: true),
+          findsWidgets);
       expect(find.textContaining('chưa được hiệu chuẩn'), findsOneWidget);
       expect(find.textContaining('%'), findsNothing);
       expect(classifier.inferCalls, 1);
@@ -92,8 +101,8 @@ void main() {
       expect(find.byKey(const Key('result_teacher')), findsOneWidget);
       expect(find.text('Chưa phát hiện dấu hiệu lừa đảo'), findsOneWidget);
       expect(find.text('Có dấu hiệu lừa đảo'), findsNothing);
-      expect(find.textContaining('không có nghĩa là website chắc chắn an toàn'),
-          findsOneWidget);
+      expect(
+          find.textContaining('không bảo đảm website an toàn'), findsOneWidget);
       expect(find.textContaining('%'), findsNothing);
     });
 
@@ -174,20 +183,35 @@ void main() {
         (tester) async {
       await _pumpHome(tester, buildRuntime());
 
-      expect(find.textContaining('Teacher $teacherModelVersion'), findsOneWidget);
-      expect(find.textContaining('nạp 10 ms'), findsOneWidget);
+      final details = find.byKey(const Key('runtime_details'));
+      await tester.ensureVisible(details);
+      await tester.tap(details);
+      await tester.pumpAndSettle();
+      expect(
+          find.textContaining('Teacher $teacherModelVersion',
+              findRichText: true),
+          findsOneWidget);
+      expect(
+          find.textContaining('nạp 10 ms', findRichText: true), findsOneWidget);
     });
 
     testWidgets('chân trang hiển thị cả phiên bản Student', (tester) async {
       await _pumpHome(tester, buildRuntime());
 
-      expect(find.textContaining('Student student-mlp-kd-int8-v1'),
+      final details = find.byKey(const Key('runtime_details'));
+      await tester.ensureVisible(details);
+      await tester.tap(details);
+      await tester.pumpAndSettle();
+      expect(
+          find.textContaining('Student student-mlp-kd-int8-v1',
+              findRichText: true),
           findsOneWidget);
     });
   });
 
   group('khởi tạo ứng dụng', () {
-    testWidgets('khởi tạo thành công -> vào màn hình phân tích, Student là mặc định',
+    testWidgets(
+        'khởi tạo thành công -> vào màn hình phân tích, Student là mặc định',
         (tester) async {
       await tester.pumpWidget(PhishGuardApp(
         bootstrap: () async => buildRuntime(),
@@ -197,11 +221,14 @@ void main() {
       expect(find.byKey(const Key('analyze_button')), findsOneWidget);
       expect(find.byKey(const Key('boot_error')), findsNothing);
       expect(
-          tester.widget<ChoiceChip>(find.byKey(const Key('engine_student'))).selected,
+          tester
+              .widget<ChoiceChip>(find.byKey(const Key('engine_student')))
+              .selected,
           isTrue);
     });
 
-    testWidgets('Teacher không nạp được nhưng Student nạp được -> app vẫn khởi động',
+    testWidgets(
+        'Teacher không nạp được nhưng Student nạp được -> app vẫn khởi động',
         (tester) async {
       await tester.pumpWidget(PhishGuardApp(
         bootstrap: () async => buildRuntime(teacher: false),
@@ -213,7 +240,8 @@ void main() {
       expect(find.byKey(const Key('engine_error')), findsNothing);
     });
 
-    testWidgets('Student không nạp được nhưng Teacher nạp được -> app vẫn khởi động, báo lỗi Student',
+    testWidgets(
+        'Student không nạp được nhưng Teacher nạp được -> app vẫn khởi động, báo lỗi Student',
         (tester) async {
       await tester.pumpWidget(PhishGuardApp(
         bootstrap: () async => buildRuntime(student: false),
@@ -224,7 +252,8 @@ void main() {
       expect(find.byKey(const Key('engine_error')), findsOneWidget);
     });
 
-    testWidgets('cả hai engine không nạp được -> màn hình lỗi, không có ô phân tích',
+    testWidgets(
+        'cả hai engine không nạp được -> màn hình lỗi, không có ô phân tích',
         (tester) async {
       await tester.pumpWidget(PhishGuardApp(
         bootstrap: () async => throw const BootstrapFailure(

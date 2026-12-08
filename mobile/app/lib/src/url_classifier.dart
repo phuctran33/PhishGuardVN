@@ -26,9 +26,10 @@ final class Classified extends ClassificationOutcome {
 
 /// URL qua kiểm đầu vào nhưng parser không phân loại được (invalid_port, unresolved_domain...).
 final class Unclassifiable extends ClassificationOutcome {
-  const Unclassifiable(this.reasonCode);
+  const Unclassifiable(this.reasonCode, {this.message});
 
   final String reasonCode;
+  final String? message;
 }
 
 /// Đầu vào bị từ chối theo hợp đồng Teacher (rỗng, ký tự điều khiển, khoảng trắng hai đầu).

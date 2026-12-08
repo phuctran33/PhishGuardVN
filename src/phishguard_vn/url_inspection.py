@@ -8,7 +8,8 @@ from phishguard_vn.brand_features import explain_brand_matches, load_reference
 from phishguard_vn.inspection_catalog import (
     CATALOG_VERSION, InspectionCatalog, active_catalog, decoded_dns, words,
 )
-from phishguard_vn.url_parser import ParsedURL, parse_url
+from phishguard_vn.url_input import parse_product_url
+from phishguard_vn.url_parser import ParsedURL
 
 
 @lru_cache(maxsize=1)
@@ -56,7 +57,7 @@ def _catalog_events(parsed: ParsedURL, catalog: InspectionCatalog, features):
 
 def inspect_url(url: str, *, catalog: InspectionCatalog | None = None) -> dict:
     """Common comparison entry point; catalog=None explicitly uses the 45-brand baseline."""
-    parsed = parse_url(url)
+    parsed = parse_product_url(url)
     if not parsed.is_valid:
         raise ValueError("Invalid URL")
     reference, brands = _baseline()

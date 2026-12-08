@@ -7,10 +7,12 @@ import json
 import math
 import os
 from pathlib import Path
+from threading import BoundedSemaphore
 from typing import Literal
 from urllib.parse import urlsplit
 import warnings
 
+import anyio
 import joblib
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
@@ -24,13 +26,12 @@ from threadpoolctl import threadpool_limits
 from phishguard_vn.features import CANDIDATE_FEATURES
 from phishguard_vn.prediction import predict_url
 from phishguard_vn.similar_cases import CORPUS_PATH, SimilarCasesIndex
-from phishguard_vn.url_parser import SCHEME_RE, parse_url
+from phishguard_vn.url_input import MAX_URL_LENGTH, parse_product_url
 from phishguard_vn.inspection_catalog import active_catalog
 from phishguard_vn.inspection_catalog_v3 import active_catalog_v3
 from phishguard_vn.url_inspection import inspect_with_catalog
 from phishguard_vn.url_inspection_v3 import inspect_url_v3
 
-MAX_URL_LENGTH = 4096
 # Covers a maximum-length URL even when all code points use JSON surrogate escapes.
 MAX_BODY_BYTES = 64 * 1024
 
@@ -211,62 +212,73 @@ class HealthResponse(BaseModel):
 
 def error(status: int, code: str, message: str, reason: str, headers=None):
     return JSONResponse(status_code=status, content={"error": {
-        "code": code, "message": message, "reason": reason}}, headers=headers)
+        "code": code, "message": message, "reason": reason}},
+        headers={"Cache-Control": "no-store", **(headers or {})})
 
 
 class LimitPostBody:
-    """Bound JSON bodies before FastAPI reads them, including streamed requests."""
+    """Bound concurrent analysis and JSON bodies before reading them."""
 
     def __init__(self, app):
         self.app = app
+        self.in_flight = 0
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http" or scope["method"] != "POST":
             await self.app(scope, receive, send)
             return
 
-        body = bytearray()
-        while True:
-            message = await receive()
-            if message["type"] == "http.disconnect":
-                return
-            chunk = message.get("body", b"")
-            if len(body) + len(chunk) > MAX_BODY_BYTES:
-                response = error(413, "REQUEST_TOO_LARGE", "Nội dung yêu cầu quá lớn.", "body_too_large")
+        if self.in_flight >= 16:
+            await busy()(scope, receive, send)
+            return
+        self.in_flight += 1
+        try:
+            body = bytearray()
+            try:
+                with anyio.fail_after(10):
+                    while True:
+                        message = await receive()
+                        if message["type"] == "http.disconnect":
+                            return
+                        chunk = message.get("body", b"")
+                        if len(body) + len(chunk) > MAX_BODY_BYTES:
+                            response = error(413, "REQUEST_TOO_LARGE", "Nội dung yêu cầu quá lớn.", "body_too_large")
+                            await response(scope, receive, send)
+                            return
+                        body.extend(chunk)
+                        if not message.get("more_body", False):
+                            break
+            except TimeoutError:
+                response = error(408, "REQUEST_TIMEOUT", "Yêu cầu đến quá chậm.", "body_timeout")
                 await response(scope, receive, send)
                 return
-            body.extend(chunk)
-            if not message.get("more_body", False):
-                break
 
-        payload = bytes(body)
+            payload = bytes(body)
 
-        async def replay():
-            nonlocal payload
-            if payload is None:
-                return await receive()
-            message = {"type": "http.request", "body": payload, "more_body": False}
-            payload = None
-            return message
+            async def replay():
+                nonlocal payload
+                if payload is None:
+                    return await receive()
+                message = {"type": "http.request", "body": payload, "more_body": False}
+                payload = None
+                return message
 
-        await self.app(scope, replay, send)
+            await self.app(scope, replay, send)
+        finally:
+            self.in_flight -= 1
+
+
+def busy():
+    return error(429, "SERVICE_BUSY", "Máy chủ đang xử lý yêu cầu khác. Hãy thử lại.",
+                 "concurrency_limit", headers={"Retry-After": "1"})
 
 
 def _validated_url(value: str):
-    """Shared v1 validation boundary for predict and inspect; never normalizes input."""
-    url = value.strip()
-    reason = None
-    if any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in url):
-        reason = "invalid_characters"
-    elif SCHEME_RE.match(url) and url.partition("://")[0].lower() not in {"http", "https"}:
-        reason = "unsupported_scheme"
-    else:
-        parsed = parse_url(url)
-        if not parsed.is_valid:
-            reason = parsed.error_reason or "parse_error"
-            if reason.startswith("parsing_error"):
-                reason = "parse_error"
-    return url, (error(422, "INVALID_URL", "URL không hợp lệ hoặc tên miền không được parser hỗ trợ.", reason) if reason else None)
+    parsed = parse_product_url(value)
+    if parsed.is_valid:
+        return value, None
+    return value, error(422, "INVALID_URL", "URL không hợp lệ hoặc hostname không được hỗ trợ.",
+                        parsed.error_reason or "invalid_hostname")
 
 
 def _adapt_e1_cache(cache: dict) -> dict:
@@ -426,6 +438,8 @@ def create_app(*, bundle_path: str | Path | None = None, bundle_format: str = "v
                 or parts.query or parts.fragment or parts.username or "*" in origin):
             raise ValueError("CORS requires explicit HTTP(S) origins without paths/wildcards")
 
+    prediction_slot = BoundedSemaphore(1)
+
     @asynccontextmanager
     async def lifespan(app):
         try:
@@ -434,6 +448,7 @@ def create_app(*, bundle_path: str | Path | None = None, bundle_format: str = "v
             app.state.similar_cases = None
         _load(app, bundle_path, bundle_format, model_name, expected_sha256, teacher_root)
         app.state.inspection_catalog_ready = active_catalog() is not None
+        app.state.inspection_v3 = active_catalog_v3()
         yield
         app.state.bundle = None
         app.state.teacher = None
@@ -480,17 +495,19 @@ def create_app(*, bundle_path: str | Path | None = None, bundle_format: str = "v
              responses={503: {"description": "A required demo resource is unavailable"}})
     def readiness():
         ready = (app.state.teacher is not None and app.state.inspection_catalog_ready
-                 and app.state.similar_cases is not None)
+                 and app.state.inspection_v3 is not None and app.state.similar_cases is not None)
         return Response(status_code=204 if ready else 503)
 
     @app.post("/predict", response_model=PredictionResponse, response_model_exclude_none=True,
-              responses={status: {"model": ErrorResponse} for status in (413, 422, 503, 500)})
+              responses={status: {"model": ErrorResponse} for status in (408, 413, 422, 429, 503, 500)})
     def predict(payload: PredictRequest):
         url, failure = _validated_url(payload.url)
         if failure is not None:
             return failure
         if app.state.bundle is None:
             return error(503, "MODEL_UNAVAILABLE", "Model chưa sẵn sàng. Vui lòng liên hệ người vận hành.", app.state.model_error)
+        if not prediction_slot.acquire(blocking=False):
+            return busy()
         try:
             with threadpool_limits(limits=1):
                 result = (_teacher_prediction(app.state.teacher.predict_one(url), app.state.teacher_lock)
@@ -499,9 +516,11 @@ def create_app(*, bundle_path: str | Path | None = None, bundle_format: str = "v
             return PredictionResponse.model_validate(result)
         except Exception:
             return error(500, "INFERENCE_FAILED", "Không thể thực hiện suy luận.", "prediction_failed")
+        finally:
+            prediction_slot.release()
 
     @app.post("/inspect", response_model=InspectionResponse, response_model_exclude_none=True,
-              responses={status: {"model": ErrorResponse} for status in (413, 422, 503)})
+              responses={status: {"model": ErrorResponse} for status in (408, 413, 422, 429, 503)})
     def inspect(payload: PredictRequest):
         url, failure = _validated_url(payload.url)
         if failure is not None:
@@ -512,12 +531,12 @@ def create_app(*, bundle_path: str | Path | None = None, bundle_format: str = "v
             return error(503, "INSPECTION_UNAVAILABLE", "Chưa thể phân tích quy tắc URL. Vui lòng thử lại.", "reference_unavailable")
 
     @app.post("/inspect/v3", response_model=InspectionV3Response,
-              responses={status: {"model": ErrorResponse} for status in (413, 422, 503)})
+              responses={status: {"model": ErrorResponse} for status in (408, 413, 422, 429, 503)})
     def inspect_v3(payload: PredictRequest):
         url, failure = _validated_url(payload.url)
         if failure is not None:
             return failure
-        index = active_catalog_v3()
+        index = app.state.inspection_v3
         if index is None:
             return error(503, "INSPECTION_UNAVAILABLE", "Danh mục thương hiệu v3 chưa sẵn sàng.", "reference_unavailable")
         try:
@@ -525,15 +544,15 @@ def create_app(*, bundle_path: str | Path | None = None, bundle_format: str = "v
         except ValueError:
             return error(422, "INVALID_URL", "URL không hợp lệ để đọc cấu trúc.", "invalid_url")
 
-    @app.post("/brand-directory", responses={status: {"model": ErrorResponse} for status in (413, 422, 503)})
+    @app.post("/brand-directory", responses={status: {"model": ErrorResponse} for status in (408, 413, 422, 429, 503)})
     def brand_directory(payload: BrandDirectoryRequest):
-        index = active_catalog_v3()
+        index = app.state.inspection_v3
         if index is None:
             return error(503, "INSPECTION_UNAVAILABLE", "Danh mục thương hiệu v3 chưa sẵn sàng.", "reference_unavailable")
         return index.directory(payload.query, payload.category, payload.vietnam_scope, payload.page)
 
     @app.post("/similar-cases", response_model=SimilarCasesResponse,
-              responses={status: {"model": ErrorResponse} for status in (413, 422, 503)})
+              responses={status: {"model": ErrorResponse} for status in (408, 413, 422, 429, 503)})
     def similar_cases(payload: PredictRequest):
         url, failure = _validated_url(payload.url)
         if failure is not None:

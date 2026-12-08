@@ -27,9 +27,9 @@ BatchReview reviewBatch(String source) {
   var duplicates = 0;
   final lines = source.split(RegExp(r'\r?\n'));
   for (var i = 0; i < lines.length; i++) {
-    final url = lines[i].trim();
-    if (url.isEmpty) continue;
-    if (url.runes.length > 4096 || captureHost(url) == null) {
+    final url = lines[i];
+    if (url.trim().isEmpty) continue;
+    if (captureHost(url) == null) {
       invalid.add(i + 1);
     } else if (!urls.add(url)) {
       duplicates++;
@@ -472,8 +472,7 @@ class _CompareToolState extends State<CompareTool> {
   }
 
   bool _valid(_CompareSide side) =>
-      side.input.text.trim().runes.length <= 4096 &&
-      captureHost(side.input.text.trim()) != null;
+      captureHost(side.input.text) != null;
 
   Future<void> _inspect() async {
     if (!_valid(_left) || !_valid(_right)) {
@@ -498,7 +497,7 @@ class _CompareToolState extends State<CompareTool> {
       pending.map((side) async {
         try {
           final data = await widget.api.inspect(
-            side.input.text.trim(),
+            side.input.text,
             cancellation: request,
           );
           if (mounted && !request.cancelled) {
@@ -520,7 +519,7 @@ class _CompareToolState extends State<CompareTool> {
   Future<void> _predict(_CompareSide side) async {
     if (!_valid(side) || side.predicting || side.prediction != null) return;
     final request = _request;
-    final url = side.input.text.trim();
+    final url = side.input.text;
     setState(() {
       side.predicting = true;
       side.predictionFailure = null;
@@ -573,7 +572,7 @@ class _CompareToolState extends State<CompareTool> {
         if (left != null && right != null) ...[
           const SizedBox(height: 12),
           WorkspaceNotice(
-            _left.input.text.trim() == _right.input.text.trim()
+            _left.input.text == _right.input.text
                 ? 'Hai URL nhập vào giống hệt nhau.'
                 : left.domain != null && left.domain == right.domain
                 ? 'Hai URL có cùng domain đăng ký. Hãy đọc hostname và đường dẫn của mỗi bên.'
@@ -596,8 +595,8 @@ class _CompareToolState extends State<CompareTool> {
             ),
             (
               'Đường dẫn',
-              Uri.tryParse(urlForDisplay(_left.input.text.trim()))?.path ?? '',
-              Uri.tryParse(urlForDisplay(_right.input.text.trim()))?.path ?? '',
+              Uri.tryParse(urlForDisplay(_left.input.text))?.path ?? '',
+              Uri.tryParse(urlForDisplay(_right.input.text))?.path ?? '',
             ),
             (
               'Unicode',

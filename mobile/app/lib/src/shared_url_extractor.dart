@@ -1,6 +1,8 @@
+import 'package:phishguard_features/url_input.dart';
+
 /// Giới hạn độ dài URL khi nhận từ Share/QR, tính theo Unicode code point
 /// (thống nhất với API contract và `qr_image.dart` của Web).
-const int maxSharedUrlCodePoints = 4096;
+const int maxSharedUrlCodePoints = maxUrlCodePoints;
 
 /// Số code point của [value]. Không dùng `String.length`: giá trị đó đếm đơn vị
 /// UTF-16 nên ký tự ngoài BMP (ví dụ emoji) bị đếm thành 2.
@@ -103,12 +105,12 @@ bool _isWellFormed(String url) {
       break;
     }
   }
-  var authority = rest.substring(0, end);
-  final at = authority.lastIndexOf('@');
-  if (at >= 0) {
-    authority = authority.substring(at + 1);
-  }
-  return authority.isNotEmpty && authority[0] != ':';
+  final authority = rest.substring(0, end);
+  return authority.isNotEmpty &&
+      !authority.contains('@') &&
+      !authority.contains('%') &&
+      !url.contains(r'\') &&
+      authority[0] != ':';
 }
 
 /// Tách một chuỗi liền (không có khoảng trắng) thành các phần, mỗi phần bắt đầu
@@ -163,7 +165,7 @@ SharedUrlExtraction extractHttpUrls(String? text) {
         unsupported++;
         continue;
       }
-      final url = _trimTrailing(piece);
+      final url = piece == text ? piece : _trimTrailing(piece);
       if (!_isWellFormed(url)) {
         malformed++;
         continue;
@@ -183,8 +185,8 @@ SharedUrlExtraction extractHttpUrls(String? text) {
     if (scheme == 'http' || scheme == 'https') {
       continue;
     }
-    final inside =
-        ranges.any((range) => match.start >= range[0] && match.start < range[1]);
+    final inside = ranges
+        .any((range) => match.start >= range[0] && match.start < range[1]);
     if (!inside) {
       unsupported++;
     }

@@ -48,7 +48,7 @@ def test_nondefault_threshold_and_inclusive_boundary_are_owned_by_adapter(tmp_pa
     with TestClient(create_app(bundle_format="teacher", teacher_root=tmp_path)) as client:
         assert client.get("/health").json()["model_ready"]
         for _ in range(2):
-            r = client.post("/predict", json={"url": "  EXAMPLE.com/Case?Q=A  "})
+            r = client.post("/predict", json={"url": "EXAMPLE.com/Case?Q=A"})
             assert r.status_code == 200
             assert r.json()["label"] == label
             assert r.json()["score"] == score and r.json()["threshold"] == .7

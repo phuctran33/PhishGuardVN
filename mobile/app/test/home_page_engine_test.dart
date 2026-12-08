@@ -221,7 +221,8 @@ void main() {
       await _enter(tester, 'https://example.com:99999/');
       await _tap(tester, 'xray_button');
 
-      expect(find.byKey(const Key('xray_panel')), findsOneWidget);
+      expect(find.byKey(const Key('xray_issue')), findsOneWidget);
+      expect(find.byKey(const Key('xray_panel')), findsNothing);
       expect(find.text('Cổng (port) không hợp lệ.'), findsOneWidget);
       expect(find.byKey(const Key('e2_details_tile')), findsNothing);
     });

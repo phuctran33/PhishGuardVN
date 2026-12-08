@@ -62,7 +62,7 @@ def catalogue(tmp_path):
 def test_api_contract_rank_limit_and_redacted_highlights(catalogue):
     with TestClient(create_app(similar_cases_path=catalogue)) as client:
         assert client.get("/health").json()["model_ready"] is False
-        query = "https://name:secret@CUSTOMER-SUPPORT-0.EXAMPLE.ORG/user?token=private#fragment"
+        query = "https://CUSTOMER-SUPPORT-0.EXAMPLE.ORG/user?token=private#fragment"
         response = client.post("/similar-cases", json={"url": query})
         assert response.status_code == 200
         payload = response.json()

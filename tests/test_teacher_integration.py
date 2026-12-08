@@ -171,6 +171,10 @@ def test_release_readiness_requires_released_resources(teacher_api, teacher_root
 @pytest.mark.parametrize("index", range(13))
 def test_api_matches_released_python_and_cli(teacher_api, real_teacher, teacher_urls, teacher_lock, index):
     url = teacher_urls[index]
+    if index == 11:
+        # The frozen offline model still covers the historic userinfo input.
+        # The product API compares a permitted fragment with unchanged bytes.
+        url = "https://example.com/Case#fragment"
     expected = real_teacher.predict_one(url)
     response = teacher_api.post("/predict", json={"url": url})
     assert response.status_code == 200, response.text
@@ -185,9 +189,12 @@ def test_api_matches_released_python_and_cli(teacher_api, real_teacher, teacher_
 
 
 @pytest.mark.teacher_api
-def test_api_trims_outer_whitespace_and_keeps_teacher_rule(teacher_api, real_teacher):
+def test_api_rejects_outer_whitespace_and_keeps_teacher_rule(teacher_api, real_teacher):
     url = "https://EXAMPLE.com/Case?Q=A"
     response = teacher_api.post("/predict", json={"url": " \t" + url + "\r\n"})
+    assert response.status_code == 422
+    assert response.json()["error"]["reason"] == "invalid_characters"
+    response = teacher_api.post("/predict", json={"url": url})
     assert response.status_code == 200
     expected = real_teacher.predict_one(url)
     assert response.json()["score"] == pytest.approx(expected["score"], abs=1e-12, rel=0)

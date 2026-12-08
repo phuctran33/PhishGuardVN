@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:phishguard_features/url_input.dart';
+import 'package:phishguard_ui/guard_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:phishguard_features/phishguard_features.dart';
 
@@ -11,6 +13,7 @@ import 'engine.dart';
 import 'feature_info.dart';
 import 'input_validation.dart';
 import 'load_error_text.dart';
+import 'offline_brand_catalog.dart';
 import 'parity_page.dart';
 import 'qr_decoder.dart';
 import 'qr_panel.dart';
@@ -44,6 +47,8 @@ class HomePage extends StatefulWidget {
     super.key,
     required this.runtime,
     this.shareSource,
+    this.themeMode = ThemeMode.system,
+    this.onThemeChanged,
     this.qrPicker,
     this.qrDecode,
   });
@@ -58,6 +63,8 @@ class HomePage extends StatefulWidget {
 
   /// Nguồn nội dung chia sẻ từ Android; `null` nếu không dùng (ví dụ trong test).
   final ShareSource? shareSource;
+  final ThemeMode themeMode;
+  final ValueChanged<ThemeMode>? onThemeChanged;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -67,12 +74,14 @@ class _HomePageState extends State<HomePage> {
   final TextEditingController _controller = TextEditingController();
 
   AnalysisEngine _engine = AnalysisEngine.student;
+  final _qrKey = GlobalKey();
+  late final Future<OfflineBrandCatalog> _offlineCatalog;
   ClassificationOutcome? _outcome;
   FeatureResult? _features;
   FeatureResult? _brandFor;
   UrlInspection? _brand;
   bool _brandFailed = false;
-  InputIssue? _xrayIssue;
+  String? _xrayIssue;
   String _submitted = '';
   String _lastText = '';
   _Banner? _banner;
@@ -82,6 +91,8 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
+    _offlineCatalog = OfflineBrandCatalog.load();
+    _offlineCatalog.ignore();
     _controller.addListener(_onTextChanged);
     final source = widget.shareSource;
     if (source != null) {
@@ -142,17 +153,27 @@ class _HomePageState extends State<HomePage> {
     final classifier = widget.runtime.classifierFor(_engine);
     if (classifier == null) return;
     final text = _controller.text;
+    final issue = validateUrlInput(text);
+    final inputError = checkUrlInput(text).error;
     ClassificationOutcome outcome;
-    try {
-      outcome = classifier.classify(text);
-    } on Object catch (error) {
-      outcome = InferenceFailure(error.runtimeType.toString());
+    if (issue != null) {
+      outcome = InvalidInput(issue);
+    } else if (inputError != null) {
+      outcome = Unclassifiable(inputError.name,
+          message: describeUrlInputError(inputError));
+    } else {
+      try {
+        outcome = classifier.classify(text);
+      } on Object catch (error) {
+        outcome = InferenceFailure(error.runtimeType.toString());
+      }
     }
     setState(() {
       _submitted = text;
       _outcome = outcome;
       _xrayIssue = null;
-      _features = outcome is InvalidInput ? null : _extract(text);
+      _features =
+          inputError != null || outcome is InvalidInput ? null : _extract(text);
     });
   }
 
@@ -160,12 +181,12 @@ class _HomePageState extends State<HomePage> {
   void _showXRay() {
     FocusScope.of(context).unfocus();
     final text = _controller.text;
-    final issue = validateUrlInput(text);
+    final issue = checkUrlInput(text).error;
     setState(() {
       _submitted = text;
       if (issue != null) {
         _features = null;
-        _xrayIssue = issue;
+        _xrayIssue = describeUrlInputError(issue);
       } else {
         _xrayIssue = null;
         _features = _extract(text);
@@ -254,18 +275,19 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<String?> _chooseUrl(List<String> urls) {
+    final colors = PgColors.of(context);
     return showDialog<String>(
       context: context,
       builder: (dialogContext) => SimpleDialog(
         key: const Key('shared_url_chooser'),
-        backgroundColor: PgColors.surface,
+        backgroundColor: colors.surface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
-          side: const BorderSide(color: PgColors.line),
+          side: BorderSide(color: colors.line),
         ),
-        titleTextStyle: const TextStyle(
-          color: PgColors.ink,
+        titleTextStyle: TextStyle(
+          color: colors.ink,
           fontSize: 18,
           fontWeight: FontWeight.w700,
         ),
@@ -282,8 +304,8 @@ class _HomePageState extends State<HomePage> {
                     urls[i],
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: PgColors.ink,
+                    style: TextStyle(
+                      color: colors.ink,
                       fontSize: 14,
                       height: 1.4,
                     ),
@@ -292,8 +314,8 @@ class _HomePageState extends State<HomePage> {
                     Text(
                       'Không hợp lệ: $problem',
                       key: Key('shared_url_problem_$i'),
-                      style: const TextStyle(
-                        color: PgColors.warning,
+                      style: TextStyle(
+                        color: colors.warning,
                         fontSize: 12,
                         height: 1.4,
                       ),
@@ -309,6 +331,8 @@ class _HomePageState extends State<HomePage> {
   /// Lý do parser E2 không phân tích được [url]; `null` nếu phân tích được hoặc
   /// extractor không khả dụng. Chỉ dùng để chú thích, không chặn việc chọn.
   String? _parseProblem(String url) {
+    final issue = checkUrlInput(url, requireScheme: true).error;
+    if (issue != null) return describeUrlInputError(issue);
     final features = _extract(url);
     if (features == null || features.parsed.isValid) return null;
     return describeError(features.errorReason);
@@ -368,10 +392,36 @@ class _HomePageState extends State<HomePage> {
     return parts.where((part) => part.isNotEmpty).join(' ');
   }
 
+  Future<void> _settings() async {
+    final selection = await showDialog<ThemeMode>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('Giao diện'),
+        children: [
+          for (final (mode, label) in const [
+            (ThemeMode.system, 'Theo hệ thống'),
+            (ThemeMode.light, 'Sáng'),
+            (ThemeMode.dark, 'Tối'),
+          ])
+            ListTile(
+              title: Text(label),
+              selected: mode == widget.themeMode,
+              leading: Icon(mode == widget.themeMode
+                  ? Icons.radio_button_checked_rounded
+                  : Icons.radio_button_unchecked_rounded),
+              onTap: () => Navigator.pop(dialogContext, mode),
+            ),
+        ],
+      ),
+    );
+    if (mounted && selection != null) widget.onThemeChanged?.call(selection);
+  }
+
   // ---- Giao diện ----------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
+    final colors = PgColors.of(context);
     final outcome = _outcome;
     final features = _features;
     final xrayIssue = _xrayIssue;
@@ -381,125 +431,136 @@ class _HomePageState extends State<HomePage> {
     final brand = _brandInspection(features);
     final brandStatus = extractor == null
         ? BrandPanelStatus.unavailable
-        : features == null
-            ? BrandPanelStatus.idle
-            : !features.parsed.isValid
-                ? BrandPanelStatus.invalidUrl
-                : _brandFailed || brand == null
-                    ? BrandPanelStatus.error
-                    : BrandPanelStatus.ready;
-    return DecoratedBox(
-      decoration: pgBackdrop,
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        appBar: pgAppBar(
-          title: const PgBrandMark(),
-          actions: [
-            if (extractor != null)
-              IconButton(
-                key: const Key('parity_button'),
-                tooltip: 'Kiểm tra parity E2 (không phải dự đoán)',
-                icon: const Icon(Icons.fact_check_outlined),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => ParityPage(extractor: extractor),
-                  ),
+        : xrayIssue != null ||
+                outcome is InvalidInput ||
+                outcome is Unclassifiable
+            ? BrandPanelStatus.invalidUrl
+            : features == null
+                ? BrandPanelStatus.idle
+                : !features.parsed.isValid
+                    ? BrandPanelStatus.invalidUrl
+                    : _brandFailed || brand == null
+                        ? BrandPanelStatus.error
+                        : BrandPanelStatus.ready;
+    return Scaffold(
+      appBar: pgAppBar(
+        context,
+        title: const PgBrandMark(),
+        actions: [
+          if (widget.onThemeChanged != null)
+            IconButton(
+              key: const Key('appearance_button'),
+              tooltip: 'Cài đặt giao diện',
+              onPressed: _settings,
+              icon: const Icon(Icons.settings_outlined),
+            ),
+          if (extractor != null)
+            IconButton(
+              key: const Key('parity_button'),
+              tooltip: 'Kiểm tra parity E2 (không phải dự đoán)',
+              icon: const Icon(Icons.fact_check_outlined),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ParityPage(extractor: extractor),
                 ),
               ),
-          ],
-        ),
-        body: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 640),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (banner != null)
-                      CandidateBanner(
-                        key: const Key('candidate_banner'),
-                        title: banner.title,
-                        message: banner.message,
-                        isError: banner.isError,
-                        onDismiss: () => setState(() => _banner = null),
-                      ),
-                    const _Hero(),
-                    _inputCard(canXRay),
-                    const SizedBox(height: 12),
-                    QrPanel(
-                      engineLabel: _engine.label,
-                      canAnalyze: _canAnalyze,
-                      onConfirmUrl: _confirmQrUrl,
-                      picker: widget.qrPicker ?? const FileSelectorQrImagePicker(),
-                      decode: widget.qrDecode ?? decodeQrInIsolate,
+            ),
+        ],
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (banner != null)
+                    CandidateBanner(
+                      key: const Key('candidate_banner'),
+                      title: banner.title,
+                      message: banner.message,
+                      isError: banner.isError,
+                      onDismiss: () => setState(() => _banner = null),
+                    ),
+                  const _Hero(),
+                  _inputCard(canXRay),
+                  const SizedBox(height: 12),
+                  if (outcome == null && features == null) _qrPanel(),
+                  if (outcome != null) ...[
+                    EngineResultView(
+                      engine: _engine,
+                      outcome: outcome,
+                      parserReason: features?.errorReason,
+                      hostname: features?.parsed.hostname,
                     ),
                     const SizedBox(height: 16),
-                    if (outcome != null) ...[
-                      EngineResultView(
-                        engine: _engine,
-                        outcome: outcome,
-                        parserReason: features?.errorReason,
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-                    if (xrayIssue != null) ...[
-                      PgPanel(
-                        key: const Key('xray_issue'),
-                        color: PgColors.dangerSurface,
-                        borderColor: PgColors.dangerBorder,
-                        radius: 14,
-                        padding: const EdgeInsets.all(18),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Padding(
-                              padding: EdgeInsets.only(top: 1),
-                              child: Icon(
-                                Icons.error_outline_rounded,
-                                color: PgColors.danger,
-                                size: 22,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                describeInputIssue(xrayIssue),
-                                style: const TextStyle(
-                                  color: PgColors.ink,
-                                  fontSize: 14,
-                                  height: 1.5,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-                    if (features != null) ...[
-                      XRayPanel(result: features, submittedUrl: _submitted),
-                      const SizedBox(height: 16),
-                    ],
-                    if (!canXRay)
-                      const Padding(
-                        key: Key('xray_unavailable'),
-                        padding: EdgeInsets.only(bottom: 16),
-                        child: Text(
-                          'URL X-Ray không khả dụng: extractor E2 chưa nạp được.',
-                          style: TextStyle(
-                            color: PgColors.warning,
-                            fontSize: 13,
-                            height: 1.5,
-                          ),
-                        ),
-                      ),
-                    BrandPanel(status: brandStatus, inspection: brand),
-                    const SizedBox(height: 20),
-                    _Footer(runtime: widget.runtime),
                   ],
-                ),
+                  if (xrayIssue != null) ...[
+                    PgPanel(
+                      key: const Key('xray_issue'),
+                      color: colors.dangerSurface,
+                      borderColor: colors.dangerBorder,
+                      radius: 14,
+                      padding: const EdgeInsets.all(18),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(top: 1),
+                            child: Icon(
+                              Icons.error_outline_rounded,
+                              color: colors.danger,
+                              size: 22,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              xrayIssue,
+                              style: TextStyle(
+                                color: colors.ink,
+                                fontSize: 14,
+                                height: 1.5,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  if (features != null) ...[
+                    XRayPanel(result: features, submittedUrl: _submitted),
+                    const SizedBox(height: 16),
+                  ],
+                  if (!canXRay)
+                    Padding(
+                      key: const Key('xray_unavailable'),
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: Text(
+                        'URL X-Ray không khả dụng: extractor E2 chưa nạp được.',
+                        style: TextStyle(
+                          color: colors.warning,
+                          fontSize: 13,
+                          height: 1.5,
+                        ),
+                      ),
+                    ),
+                  FutureBuilder<OfflineBrandCatalog>(
+                    future: _offlineCatalog,
+                    builder: (context, catalog) => BrandPanel(
+                      status: brandStatus,
+                      inspection: brand,
+                      catalog: catalog.data,
+                      parsed: features?.parsed,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  if (outcome != null || features != null) _qrPanel(),
+                  _Footer(runtime: widget.runtime),
+                ],
               ),
             ),
           ),
@@ -508,30 +569,34 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  Widget _qrPanel() => QrPanel(
+        key: _qrKey,
+        engineLabel: _engine.label,
+        canAnalyze: _canAnalyze,
+        onConfirmUrl: _confirmQrUrl,
+        picker: widget.qrPicker ?? const FileSelectorQrImagePicker(),
+        decode: widget.qrDecode ?? decodeQrInIsolate,
+      );
+
   /// Thẻ "Quét đường dẫn": ô nhập, hành động chính, chọn engine và URL mẫu.
   /// Nút Phân tích và X-Ray nằm ngay dưới ô nhập để luôn trong tầm một tay.
   Widget _inputCard(bool canXRay) {
+    final colors = PgColors.of(context);
     return PgPanel(
       radius: 22,
       padding: const EdgeInsets.all(18),
-      shadow: true,
-      gradient: const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [PgColors.glassTop, PgColors.surface],
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Row(
+          Row(
             children: [
-              PgIconTile(icon: Icons.link_rounded),
-              SizedBox(width: 12),
+              const PgIconTile(icon: Icons.link_rounded),
+              const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   'Quét đường dẫn',
                   style: TextStyle(
-                    color: PgColors.ink,
+                    color: colors.ink,
                     fontWeight: FontWeight.w700,
                     fontSize: 22,
                     height: 1.25,
@@ -550,8 +615,8 @@ class _HomePageState extends State<HomePage> {
             autocorrect: false,
             minLines: 1,
             maxLines: 4,
-            style: const TextStyle(color: PgColors.ink, fontSize: 16),
-            cursorColor: PgColors.teal,
+            style: TextStyle(color: colors.ink, fontSize: 16),
+            cursorColor: colors.teal,
             decoration: pgInputDecoration(
               labelText: 'URL cần kiểm tra',
               hintText: 'https://example.com',
@@ -568,7 +633,6 @@ class _HomePageState extends State<HomePage> {
           FilledButton(
             key: const Key('analyze_button'),
             onPressed: _canAnalyze ? _analyze : null,
-            style: pgPrimaryButtonStyle(),
             child: const Row(
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
@@ -585,11 +649,10 @@ class _HomePageState extends State<HomePage> {
           OutlinedButton.icon(
             key: const Key('xray_button'),
             onPressed: canXRay ? _showXRay : null,
-            style: pgSecondaryButtonStyle(),
             icon: const Icon(Icons.travel_explore_rounded, size: 20),
             label: const Text('Xem X-Ray'),
           ),
-          const Divider(color: PgColors.line, height: 32),
+          Divider(color: colors.line, height: 32),
           Wrap(
             spacing: 8,
             runSpacing: 4,
@@ -600,17 +663,15 @@ class _HomePageState extends State<HomePage> {
                   label: Text(engine.label),
                   selected: _engine == engine,
                   onSelected: (_) => _selectEngine(engine),
-                  backgroundColor: PgColors.navy,
-                  selectedColor: PgColors.benignSurface,
-                  checkmarkColor: PgColors.teal,
+                  backgroundColor: colors.navy,
+                  selectedColor: colors.benignSurface,
+                  checkmarkColor: colors.teal,
                   shape: const StadiumBorder(),
                   side: BorderSide(
-                    color: _engine == engine
-                        ? PgColors.tealBorder
-                        : PgColors.line,
+                    color: _engine == engine ? colors.tealBorder : colors.line,
                   ),
                   labelStyle: TextStyle(
-                    color: _engine == engine ? PgColors.teal : PgColors.muted,
+                    color: _engine == engine ? colors.teal : colors.muted,
                     fontWeight: FontWeight.w600,
                     fontSize: 13,
                   ),
@@ -619,7 +680,7 @@ class _HomePageState extends State<HomePage> {
           ),
           const SizedBox(height: 8),
           _engineStatus(context),
-          const Divider(color: PgColors.line, height: 32),
+          Divider(color: colors.line, height: 32),
           Wrap(
             spacing: 8,
             runSpacing: 4,
@@ -628,11 +689,10 @@ class _HomePageState extends State<HomePage> {
                 ActionChip(
                   label: Text(u, overflow: TextOverflow.ellipsis),
                   onPressed: () => _useSample(u),
-                  backgroundColor: PgColors.navy,
+                  backgroundColor: colors.navy,
                   shape: const StadiumBorder(),
-                  side: const BorderSide(color: PgColors.line),
-                  labelStyle:
-                      const TextStyle(color: PgColors.muted, fontSize: 12),
+                  side: BorderSide(color: colors.line),
+                  labelStyle: TextStyle(color: colors.muted, fontSize: 12),
                 ),
             ],
           ),
@@ -643,22 +703,23 @@ class _HomePageState extends State<HomePage> {
 
   /// Trạng thái engine đang chọn: thông tin mô hình hoặc lỗi nạp rõ ràng.
   Widget _engineStatus(BuildContext context) {
+    final colors = PgColors.of(context);
     final runtime = widget.runtime;
     if (!runtime.isAvailable(_engine)) {
       return PgPanel(
         key: const Key('engine_error'),
-        color: PgColors.dangerSurface,
-        borderColor: PgColors.dangerBorder,
+        color: colors.dangerSurface,
+        borderColor: colors.dangerBorder,
         radius: 14,
         padding: const EdgeInsets.all(14),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
-              padding: EdgeInsets.only(top: 1),
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
               child: Icon(
                 Icons.error_outline_rounded,
-                color: PgColors.danger,
+                color: colors.danger,
                 size: 20,
               ),
             ),
@@ -669,8 +730,8 @@ class _HomePageState extends State<HomePage> {
                 children: [
                   Text(
                     '${_engine.label} không khả dụng',
-                    style: const TextStyle(
-                      color: PgColors.danger,
+                    style: TextStyle(
+                      color: colors.danger,
                       fontWeight: FontWeight.w700,
                       fontSize: 15,
                     ),
@@ -678,17 +739,17 @@ class _HomePageState extends State<HomePage> {
                   const SizedBox(height: 4),
                   Text(
                     describeLoadError(runtime.loadErrorFor(_engine)),
-                    style: const TextStyle(
-                      color: PgColors.ink,
+                    style: TextStyle(
+                      color: colors.ink,
                       fontSize: 13,
                       height: 1.45,
                     ),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
+                  Text(
                     'Ứng dụng không tự chuyển sang engine khác. Hãy chọn engine khác nếu muốn.',
                     style: TextStyle(
-                      color: PgColors.muted,
+                      color: colors.muted,
                       fontSize: 12,
                       height: 1.45,
                     ),
@@ -712,7 +773,7 @@ class _HomePageState extends State<HomePage> {
     return Text(
       'Đang dùng: ${_engine.label}$detail$isDefault',
       key: const Key('engine_status'),
-      style: const TextStyle(color: PgColors.muted, fontSize: 12, height: 1.45),
+      style: TextStyle(color: colors.muted, fontSize: 12, height: 1.45),
     );
   }
 }
@@ -739,55 +800,44 @@ class _Footer extends StatelessWidget {
             '(đọc ${t.timings.read.inMilliseconds}, băm ${t.timings.hash.inMilliseconds}, '
             'parse ${t.timings.parse.inMilliseconds}, dựng ${t.timings.build.inMilliseconds}) · '
             '${t.svmBytes + t.modelBytes} byte JSON';
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return ExpansionTile(
+      key: const Key('runtime_details'),
+      leading: const Icon(Icons.info_outline_rounded),
+      title: const Text('Thông tin mô hình và thiết bị'),
+      childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Padding(
-          padding: EdgeInsets.only(top: 2),
-          child: Icon(Icons.lock_outline_rounded,
-              size: 16, color: PgColors.teal),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            '$extractorLine$studentLine$teacherLine\nChỉ phân tích chuỗi URL, không truy cập website.',
-            style: const TextStyle(
-              color: PgColors.muted,
-              fontSize: 12,
-              height: 1.5,
-            ),
-          ),
-        ),
+        SelectableText('$extractorLine$studentLine$teacherLine'),
       ],
     );
   }
 }
 
-/// Tiêu đề thương hiệu giống Web ("Kiểm tra link / trước khi mở."), thu gọn cho
-/// màn hình điện thoại để ô nhập và nút hành động vẫn nằm gần đầu trang.
 class _Hero extends StatelessWidget {
   const _Hero();
 
   @override
-  Widget build(BuildContext context) => const Padding(
-        padding: EdgeInsets.only(bottom: 16),
-        child: Text.rich(
-          TextSpan(
-            text: 'Kiểm tra link\n',
-            children: [
-              TextSpan(
-                text: 'trước khi mở.',
-                style: TextStyle(color: PgColors.teal),
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(
+              header: true,
+              child: const Text(
+                'Kiểm tra link trước khi mở',
+                style: TextStyle(
+                    fontFamily: guardHeadingFont,
+                    fontSize: 28,
+                    height: 1.2,
+                    fontWeight: FontWeight.w700),
               ),
-            ],
-          ),
-          style: TextStyle(
-            color: PgColors.ink,
-            fontSize: 28,
-            height: 1.1,
-            letterSpacing: -.9,
-            fontWeight: FontWeight.w700,
-          ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+                'Phân tích ngay trên thiết bị. URL và ảnh QR được xử lý tại chỗ.',
+                style: TextStyle(color: PgColors.of(context).muted)),
+          ],
         ),
       );
 }

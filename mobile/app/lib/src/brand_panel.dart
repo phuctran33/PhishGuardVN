@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:phishguard_features/phishguard_features.dart';
 
 import 'app_theme.dart';
+import 'offline_brand_catalog.dart';
 
 /// Trạng thái hiển thị của khối Brand Detector.
 enum BrandPanelStatus {
@@ -30,27 +31,32 @@ class BrandPanel extends StatelessWidget {
     super.key,
     this.status = BrandPanelStatus.idle,
     this.inspection,
+    this.catalog,
+    this.parsed,
   }) : assert(status != BrandPanelStatus.ready || inspection != null);
 
   final BrandPanelStatus status;
   final UrlInspection? inspection;
+  final OfflineBrandCatalog? catalog;
+  final ParsedUrl? parsed;
 
   @override
   Widget build(BuildContext context) {
+    final colors = PgColors.of(context);
     return PgPanel(
       key: const Key('brand_panel'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              PgIconTile(icon: Icons.verified_user_outlined, size: 36),
-              SizedBox(width: 12),
+              const PgIconTile(icon: Icons.verified_user_outlined, size: 36),
+              const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   'Brand Detector · quy tắc',
                   style: TextStyle(
-                    color: PgColors.ink,
+                    color: colors.ink,
                     fontWeight: FontWeight.w700,
                     fontSize: 15,
                     height: 1.3,
@@ -60,26 +66,70 @@ class BrandPanel extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          ..._body(),
+          if (catalog != null && parsed?.isValid == true)
+            ..._catalogBody(context, catalog!, parsed!)
+          else
+            ..._body(colors),
         ],
       ),
     );
   }
 
-  List<Widget> _body() {
+  List<Widget> _catalogBody(
+    BuildContext context,
+    OfflineBrandCatalog catalog,
+    ParsedUrl parsed,
+  ) {
+    final evidence = catalog.inspect(parsed);
+    return [
+      if (evidence.isEmpty)
+        const Text('Chưa nhận diện được tín hiệu thương hiệu.'),
+      for (final entry in evidence.take(12))
+        Padding(
+          key: Key('brand_catalog_${entry.id}_${entry.kind}_${entry.zone}'),
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(entry.brand.name,
+                  style: Theme.of(context).textTheme.titleSmall),
+              Text('${entry.kind} · ${entry.zone}'),
+              Text(entry.brand.domains.join(', '),
+                  style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ),
+        ),
+      const Text('Miền khớp danh mục vẫn cần xác minh trước khi mở.'),
+      ExpansionTile(
+        key: const Key('brand_catalog_details'),
+        tilePadding: EdgeInsets.zero,
+        title: const Text('Chi tiết danh mục'),
+        expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+              '${catalog.version} · ${catalog.brands.length} thương hiệu · offline'),
+          SelectableText('SHA-256 danh mục · ${catalog.sha256}'),
+          const Text(
+              'Đối chiếu tên và miền trực tiếp. Tìm gần đúng nâng cao có trên Web.'),
+        ],
+      ),
+    ];
+  }
+
+  List<Widget> _body(PgColors colors) {
     switch (status) {
       case BrandPanelStatus.unavailable:
         return [
           _line(
             'Brand Detector không khả dụng: extractor E2 hoặc brand reference chưa nạp được.',
-            color: PgColors.warning,
+            color: colors.warning,
           ),
         ];
       case BrandPanelStatus.idle:
         return [
           _line(
             'Phân tích URL hoặc bấm Xem X-Ray để xem tín hiệu thương hiệu theo quy tắc, chạy offline.',
-            color: PgColors.ink,
+            color: colors.ink,
             size: 14,
           ),
           const SizedBox(height: 6),
@@ -89,7 +139,7 @@ class BrandPanel extends StatelessWidget {
         return [
           _line(
             'Không kiểm tra được thương hiệu vì URL không phân tích được cấu trúc.',
-            color: PgColors.ink,
+            color: colors.ink,
             size: 14,
           ),
           const SizedBox(height: 6),
@@ -99,28 +149,30 @@ class BrandPanel extends StatelessWidget {
         return [
           _line(
             'Brand Detector gặp lỗi bất thường khi kiểm tra URL này. Kết quả của engine không bị ảnh hưởng.',
-            color: PgColors.warning,
+            color: colors.warning,
           ),
         ];
       case BrandPanelStatus.ready:
-        return _ready(inspection!);
+        return _ready(colors, inspection!);
     }
   }
 
-  List<Widget> _ready(UrlInspection r) {
+  List<Widget> _ready(PgColors colors, UrlInspection r) {
     final official = r.officialBrands;
     return [
       _line('brand-reference-v1 · ${r.referenceBrands} thương hiệu · offline'),
       const SizedBox(height: 10),
-      ..._officialLines(official),
+      ..._officialLines(colors, official),
       if (r.matches.isEmpty && official.isEmpty)
-        _line('Chưa nhận diện được tín hiệu thương hiệu.', color: PgColors.ink, size: 14),
-      for (var i = 0; i < r.matches.length; i++) _match(i, r.matches[i]),
+        _line('Chưa nhận diện được tín hiệu thương hiệu.',
+            color: colors.ink, size: 14),
+      for (var i = 0; i < r.matches.length; i++)
+        _match(colors, i, r.matches[i]),
       const SizedBox(height: 10),
       _line(
         'Các tín hiệu quy tắc không phải dự đoán hay giải thích nội tại ML. '
         'Tên xuất hiện trong path hoặc query có thể không liên quan đến chủ domain.',
-        color: PgColors.warning,
+        color: colors.warning,
       ),
       const SizedBox(height: 6),
       _line(
@@ -131,12 +183,12 @@ class BrandPanel extends StatelessWidget {
       const SizedBox(height: 8),
       SelectableText(
         'SHA-256 danh mục · ${r.referenceSha256}',
-        style: const TextStyle(color: PgColors.muted, fontSize: 11, height: 1.5),
+        style: TextStyle(color: colors.muted, fontSize: 11, height: 1.5),
       ),
     ];
   }
 
-  List<Widget> _officialLines(List<Brand> official) {
+  List<Widget> _officialLines(PgColors colors, List<Brand> official) {
     if (official.isEmpty) {
       return [
         Padding(
@@ -144,7 +196,7 @@ class BrandPanel extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 4),
           child: _line(
             'Không khớp domain chính thức trong danh mục.',
-            color: PgColors.ink,
+            color: colors.ink,
             size: 14,
           ),
         ),
@@ -157,7 +209,7 @@ class BrandPanel extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 4),
           child: _line(
             'Khớp domain chính thức · ${b.canonicalName} (${(b.officialDomains.toList()..sort()).join(', ')})',
-            color: PgColors.teal,
+            color: colors.teal,
             size: 14,
             bold: true,
           ),
@@ -165,8 +217,9 @@ class BrandPanel extends StatelessWidget {
     ];
   }
 
-  Widget _match(int index, BrandMatch m) {
-    final title = '${_ruleLabel(m.rule)} · ${m.brandName.isEmpty ? m.key : m.brandName}';
+  Widget _match(PgColors colors, int index, BrandMatch m) {
+    final title =
+        '${_ruleLabel(m.rule)} · ${m.brandName.isEmpty ? m.key : m.brandName}';
     return Padding(
       key: Key('brand_match_$index'),
       padding: const EdgeInsets.only(top: 10),
@@ -175,18 +228,20 @@ class BrandPanel extends StatelessWidget {
         children: [
           Text(
             title,
-            style: const TextStyle(
-              color: PgColors.ink,
+            style: TextStyle(
+              color: colors.ink,
               fontWeight: FontWeight.w700,
               fontSize: 14,
               height: 1.4,
             ),
           ),
-          _detail('Vị trí: ${_zoneLabel(m.zone)}'),
-          _detail('Chuỗi đối chiếu: ${m.text}'),
-          if (m.distance != null) _detail('Khoảng cách chỉnh sửa: ${m.distance}'),
+          _detail(colors, 'Vị trí: ${_zoneLabel(m.zone)}'),
+          _detail(colors, 'Chuỗi đối chiếu: ${m.text}'),
+          if (m.distance != null)
+            _detail(colors, 'Khoảng cách chỉnh sửa: ${m.distance}'),
           if (m.rule == 'brand_domain_mismatch' && m.officialDomains.isNotEmpty)
-            _detail('Domain tham chiếu: ${m.officialDomains.join(', ')}'),
+            _detail(
+                colors, 'Domain tham chiếu: ${m.officialDomains.join(', ')}'),
         ],
       ),
     );
@@ -197,7 +252,7 @@ class BrandPanel extends StatelessWidget {
 
   static Widget _line(
     String text, {
-    Color color = PgColors.muted,
+    Color? color,
     double size = 12,
     bool bold = false,
   }) =>
@@ -211,9 +266,9 @@ class BrandPanel extends StatelessWidget {
         ),
       );
 
-  static Widget _detail(String text) => Text(
+  static Widget _detail(PgColors colors, String text) => Text(
         text,
-        style: const TextStyle(color: PgColors.muted, fontSize: 13, height: 1.5),
+        style: TextStyle(color: colors.muted, fontSize: 13, height: 1.5),
       );
 
   /// Tên hiển thị của quy tắc, cùng thuật ngữ với Web.

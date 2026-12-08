@@ -25,7 +25,7 @@ void main() {
       expect(extractHttpUrls('"https://example.com/a", rồi sao?').urls,
           ['https://example.com/a']);
       expect(extractHttpUrls('https://example.com/a!?').urls,
-          ['https://example.com/a']);
+          ['https://example.com/a!?']);
     });
 
     test('ngoặc đóng thuộc về URL được giữ lại', () {
@@ -200,9 +200,9 @@ void main() {
       );
     });
 
-    test('dấu phẩy cuối URL bị cắt', () {
+    test('giữ dấu phẩy của URL được chia sẻ nguyên văn', () {
       expect(extractHttpUrls('https://example.com/one,').urls,
-          ['https://example.com/one']);
+          ['https://example.com/one,']);
     });
   });
 
@@ -318,7 +318,8 @@ void main() {
 
     test('dấu câu ngay sau URL đúng giới hạn không làm URL bị loại', () {
       final url = _prefix + 'a' * (maxSharedUrlCodePoints - 20);
-      expect(extractHttpUrls('$url.').urls, [url]);
+      expect(extractHttpUrls('Xem $url.').urls, [url]);
+      expect(extractHttpUrls('$url.').tooLongCount, 1);
       expect(extractHttpUrls('($url)').urls, [url]);
     });
 

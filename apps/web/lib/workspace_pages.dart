@@ -26,7 +26,7 @@ class ProductTitle extends StatelessWidget {
           title,
           level: 1,
           style: TextStyle(
-            fontFamily: 'BeVietnamPro',
+            fontFamily: guardHeadingFont,
             fontSize: MediaQuery.sizeOf(context).width < 600 ? 28 : 40,
             height: 1.18,
             fontWeight: FontWeight.w700,

@@ -517,7 +517,7 @@ async function uxSmoke(browser) {
     await snapshot(page, 'result-benign');
     record('Demo prefill requires confirmation; one actual Teacher request survives a theme change');
 
-    const privateUrl = 'https://demo-user:demo-pass@sub.example.com:443/private-path?token=demo-token#demo-fragment';
+    const privateUrl = 'https://sub.example.com:443/private-path?token=demo-token#demo-fragment';
     await enterUrl(page, privateUrl);
     await clickControl(page, 'Kiểm tra URL');
     await visible(page, /Chưa phát hiện dấu hiệu phishing|Có dấu hiệu phishing/);
@@ -529,7 +529,7 @@ async function uxSmoke(browser) {
     await visible(page, 'Dữ liệu sau dấu ?');
     await visible(page, /Port · 443/);
     await visible(page, /Fragment · Có · đã ẩn/);
-    await visible(page, /Thông tin đăng nhập · Đã ẩn/);
+    await visible(page, /Thông tin đăng nhập · Đã ẩn/, false);
     assert.equal(await page.getByRole('link').count(), 0);
     await snapshot(page, 'interactive-xray');
     await clickControl(page, 'Thu gọn Cấu trúc URL và thương hiệu');

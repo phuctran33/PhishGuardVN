@@ -1,12 +1,12 @@
 {
   "version": "brand-catalog-v3",
-  "engine_version": "brand-inspection-v3.0.0",
+  "engine_version": "brand-inspection-v3.1.0",
   "unicode_data": "16.0.0",
   "psl_distribution": "tldextract==5.4.0",
-  "reviewed_at": "2026-12-04",
+  "reviewed_at": "2026-12-08",
   "assets": {
     "brand_reference_v1.csv": "6d434533e479f0f2e1d2602af72f54a1d15677961540684834536ae5d94fbee6",
-    "brand_catalog_v2.csv": "84629d25f71d19a7292a1b9dcf3270ee834c9b8664bd9a3a725209b388fb6265",
+    "brand_catalog_v2.csv": "c308da65c9cf4269da9519b8c5e4f7a8b2acf3acaf5bc9753f17482212642b32",
     "brand_aliases_v3.csv": "6582aa390ae5061bdae671713c8554e8ae8662064a851bc20a61b77d008640a1",
     "inspection_confusables_16.txt": "95bd0aad6dced5ebc63436f459c06ab21a8d107cd842fb57f5c3a1e91bca8611",
     "inspection_scripts_16.txt": "9e88f0a677df47311106340be8ede2ecdacd9c1c931831218d2be6d5508e0039"

@@ -1,13 +1,14 @@
 """Brand evidence inferred from URL strings. No model calls or network I/O."""
 from __future__ import annotations
 
-from urllib.parse import parse_qsl, unquote, urlsplit
+import unicodedata
+from urllib.parse import parse_qsl, unquote
 
 from phishguard_vn.inspection_catalog import _PRIVATE_PSL, decoded_dns, words
 from phishguard_vn.inspection_catalog_v3 import (
     Alias, CATALOG_VERSION, ENGINE_VERSION, CatalogV3, edit_budget,
 )
-from phishguard_vn.url_parser import SCHEME_RE, parse_url
+from phishguard_vn.url_input import parse_product_url, product_split
 
 MAX_FINDINGS = 16
 MAX_EVIDENCE = 5
@@ -17,6 +18,9 @@ _CUES = frozenset({
     "insurance", "login", "money", "news", "official", "partner", "partners", "pay", "payment",
     "press", "rides", "secure", "service", "signin", "support", "transport", "travel", "verify", "wallet",
 })
+# A single action word may attach to a unique, specific hostname alias.
+_COMPOUND_CUES = ("account", "app", "booking", "help", "login", "payment",
+                  "secure", "support", "ticket", "verify")
 _KINDS = {
     "reference_domain_match": (0, "info", "Tên miền khớp mục tham chiếu trong danh mục."),
     "hostname_brand_mismatch": (1, "review", "Tên thương hiệu xuất hiện trong hostname của một domain khác."),
@@ -58,6 +62,27 @@ def _occurrences(label: str, catalog: CatalogV3, content: bool):
                 yield alias, len(matches) > 1 or not alias.specific
 
 
+def _compound_aliases(label: str, catalog: CatalogV3):
+    tokens = words(label)
+    if len(tokens) != 1:
+        return
+    token = tokens[0]
+    for cue in _COMPOUND_CUES:
+        base = token.removeprefix(cue) if token.startswith(cue) else token.removesuffix(cue)
+        if base == token or len(base) < 4:
+            continue
+        matches = catalog.aliases.get(base, ())
+        if len(matches) == 1 and matches[0].specific:
+            yield matches[0]
+
+
+def _mapped_glyph(raw: str, decoded: str) -> bool:
+    """Distinguish compatibility glyph folding from a composed Unicode spelling."""
+    canonical = unicodedata.normalize("NFC", raw.lower())
+    return not canonical.isascii() and canonical != decoded
+
+
+
 def _near_matches(label: str, catalog: CatalogV3):
     # Restrict work to DNS label words, with an additional whole-label key to
     # account for word separator variation. Ordinary content is never fuzzy-matched.
@@ -90,19 +115,17 @@ def _near_matches(label: str, catalog: CatalogV3):
 
 
 def inspect_url_v3(url: str, catalog: CatalogV3) -> dict:
-    parsed = parse_url(url)
+    parsed = parse_product_url(url)
     if not parsed.is_valid or len(parsed.hostname) > 253:
         raise ValueError("Invalid URL for inspection")
     url = parsed.raw_url
-    working = url if SCHEME_RE.match(url) else ("http:" + url if url.startswith("//") else "http://" + url)
-    parts = urlsplit(working)
-    if parts.scheme not in {"http", "https"}:
-        raise ValueError("Unsupported scheme")
+    parts = product_split(url)
     host = parsed.hostname
     unicode_host = decoded_dns(host)
     site, tenant, provider = parsed.registrable_domain, None, None
     private_suffix = False
     host_zones = []
+    raw_host = parts.hostname or ""
     if not parsed.is_ip:
         ext = _PRIVATE_PSL(host)
         private_suffix = ext.is_private
@@ -110,11 +133,18 @@ def inspect_url_v3(url: str, catalog: CatalogV3) -> dict:
             provider = ext.suffix
             site = tenant = ext.top_domain_under_public_suffix or None
         if site:
-            host_zones.append(("tenant" if tenant else "domain", decoded_dns(site.split(".")[0])))
-            relative = host[:-(len(site) + 1)] if host.endswith("." + site) else ""
-            host_zones.extend(("subdomain", decoded_dns(label)) for label in relative.split(".") if label)
+            raw_labels = raw_host.split(".")
+            labels = host.split(".")
+            boundary = len(labels) - len(site.split("."))
+            host_zones = [
+                ("subdomain" if i < boundary else "tenant" if tenant else "domain",
+                 decoded_dns(labels[i]), raw_labels[i])
+                for i in range(boundary + 1)
+            ]
 
     ownership = set(catalog.owners.get(site or "", ()))
+    if any(_mapped_glyph(raw, label) for _, label, raw in host_zones):
+        ownership.clear()
     by_brand = {}
     observed_keys = set()
 
@@ -143,14 +173,25 @@ def inspect_url_v3(url: str, catalog: CatalogV3) -> dict:
 
     for brand_id in sorted(ownership):
         evidence(brand_id, "reference_domain_match", "domain", "catalog_domain")
-    for zone, label in host_zones[:32]:
+    for zone, label, raw_label in host_zones[:32]:
         direct = set()
-        for alias, ambiguous in _occurrences(label, catalog, False):
+        matches = tuple(_occurrences(label, catalog, False))
+        for alias, ambiguous in matches:
             direct.add(alias.brand_id)
             if alias.brand_id in ownership:
                 continue
-            kind = "ambiguous_match" if ambiguous else "hostname_brand_mismatch"
-            evidence(alias.brand_id, kind, zone, "hostname_alias", alias=alias, observed=label[:63])
+            if not ambiguous and _mapped_glyph(raw_label, label):
+                evidence(alias.brand_id, "possible_lookalike", zone, "uts46_alias",
+                         alias=alias, observed=raw_label[:63], scripts=catalog.unicode.scripts(raw_label))
+            else:
+                kind = "ambiguous_match" if ambiguous else "hostname_brand_mismatch"
+                evidence(alias.brand_id, kind, zone, "hostname_alias", alias=alias, observed=label[:63])
+        if not matches:
+            for alias in _compound_aliases(label, catalog):
+                direct.add(alias.brand_id)
+                if alias.brand_id not in ownership:
+                    evidence(alias.brand_id, "hostname_brand_mismatch", zone, "hostname_alias_compound",
+                             alias=alias, observed=label[:63])
         if direct:
             continue
         for alias, rule, distance, scripts in _near_matches(label, catalog):
@@ -204,8 +245,8 @@ def inspect_url_v3(url: str, catalog: CatalogV3) -> dict:
             "private_suffix": private_suffix, "is_ip": parsed.is_ip,
             "scheme": parts.scheme, "scheme_was_added": parsed.scheme_was_added,
             "port": parsed.port, "path_present": bool(parsed.path.strip("/")),
-            "query_present": "?" in working.partition("#")[0],
-            "fragment_present": "#" in working, "userinfo_present": "@" in parts.netloc,
+            "query_present": "?" in url.partition("#")[0],
+            "fragment_present": "#" in url, "userinfo_present": "@" in parts.netloc,
             "script_groups": catalog.unicode.scripts(unicode_host),
         },
         "limitations": [

@@ -1,4 +1,4 @@
-import 'qr_image.dart';
+import 'package:phishguard_features/url_input.dart';
 
 const messageLimit = 8000;
 const maxCaptureUrls = 12;
@@ -17,36 +17,15 @@ final _urls = RegExp(
   caseSensitive: false,
   unicode: true,
 );
-final _prefix = RegExp(r'[\p{L}\p{N}.@_/\-=?#]', unicode: true);
+final _prefix = RegExp(r'[\p{L}\p{N}.@_/\\%\-=?#]', unicode: true);
 final _otherScheme = RegExp(
   r'\b(?:about|blob|data|file|ftp|javascript|mailto|sms|tel|wss?):$',
   caseSensitive: false,
 );
 final _suffix = RegExp(r'[.,;!]+$');
 final _afterWrapper = RegExp(r'^[.,;!]*$');
-final _asciiHost = RegExp(r'^[a-z0-9.:\-]+$');
-final _domainLabel = RegExp(
-  r'^[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?$',
-  unicode: true,
-);
-
-/// The host shown during capture. The chosen URL is kept intact for the API.
-String? captureHost(String url) {
-  final uri = parseWebUrl(url);
-  if (uri == null || uri.authority.contains('@')) return null;
-  try {
-    final host = Uri.decodeComponent(uri.host)
-        .toLowerCase()
-        .replaceFirst(RegExp(r'\.$'), '');
-    if (host.contains(':')) return host; // Uri validated the IPv6 literal.
-    if (host.isEmpty || !host.split('.').every(_domainLabel.hasMatch)) {
-      return null;
-    }
-    return host;
-  } on FormatException {
-    return null;
-  }
-}
+/// The DNS hostname shown before confirming the unmodified URL.
+String? captureHost(String url) => checkUrlInput(url).hostname;
 
 List<CapturedUrl> captureUrls(String text) {
   final input = text.length > messageLimit
@@ -79,7 +58,7 @@ List<CapturedUrl> captureUrls(String text) {
     final authority = value.contains('://')
         ? value.split('://').skip(1).join('://')
         : value;
-    if (!authority.contains(RegExp(r'[/#?]'))) {
+    if (!authority.contains(RegExp(r'[/#?]')) && value != text) {
       value = value.replaceFirst(_suffix, '');
     }
     if (match.end < input.length && input[match.end] == '@') continue;
@@ -99,11 +78,10 @@ enum HostComparison { same, different, reviewIdna }
 
 HostComparison compareCaptureHosts(String left, String right) {
   if (left == right) return HostComparison.same;
-  // Unicode and Punycode may be two representations of a single hostname.
-  bool ordinary(String host) =>
-      _asciiHost.hasMatch(host) &&
-      !host.split('.').any((label) => label.startsWith('xn--'));
-  return ordinary(left) && ordinary(right)
-      ? HostComparison.different
-      : HostComparison.reviewIdna;
+  // Both sides normally come from captureHost. Preserve the review state
+  // if a comparison is ever supplied with an unvalidated hostname.
+  final a = captureHost(left.contains(':') ? '[$left]' : left);
+  final b = captureHost(right.contains(':') ? '[$right]' : right);
+  if (a == null || b == null) return HostComparison.reviewIdna;
+  return a == b ? HostComparison.same : HostComparison.different;
 }

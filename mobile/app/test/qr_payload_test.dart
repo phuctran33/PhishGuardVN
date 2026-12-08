@@ -8,19 +8,18 @@ void main() {
     test('https và http hợp lệ', () {
       final a = classifyQrPayload('https://example.com/Login?Q=A') as QrUrlPayload;
       expect(a.url, 'https://example.com/Login?Q=A');
-      expect(a.trimmed, isFalse);
       expect(classifyQrPayload('HTTP://Example.com'), isA<QrUrlPayload>());
     });
 
-    test('bỏ khoảng trắng hai đầu và báo đã bỏ', () {
-      final p = classifyQrPayload('  https://example.com/a \n') as QrUrlPayload;
-      expect(p.url, 'https://example.com/a');
-      expect(p.trimmed, isTrue);
-      expect(p.raw, '  https://example.com/a \n');
+    test('giữ nguyên và từ chối URL có khoảng trắng thừa', () {
+      const raw = '  https://example.com/a \n';
+      final p = classifyQrPayload(raw) as QrTextPayload;
+      expect(p.reason, QrTextReason.whitespace);
+      expect(p.raw, raw);
     });
 
-    test('lỗi về nội dung (cổng sai) vẫn là URL: parser/engine sẽ báo ở bước phân tích', () {
-      expect(classifyQrPayload('https://example.com:99999/x'), isA<QrUrlPayload>());
+    test('cổng ngoài giới hạn bị từ chối trước khi phân tích', () {
+      expect(_reason('https://example.com:99999/x'), QrTextReason.malformedUrl);
     });
   });
 
@@ -34,14 +33,14 @@ void main() {
       expect(_reason('WIFI:S:cafe;T:WPA;P:12345678;;'), QrTextReason.notHttp);
       expect(_reason('tel:+84901234567'), QrTextReason.notHttp);
       expect(_reason('javascript:alert(1)'), QrTextReason.notHttp);
-      expect(_reason('Xin chào'), QrTextReason.notHttp);
+      expect(_reason('Xin chào'), QrTextReason.whitespace);
     });
     test('URL nhúng trong câu không được trích tự động', () {
-      expect(_reason('Truy cập https://example.com ngay'), QrTextReason.notHttp);
+      expect(_reason('Truy cập https://example.com ngay'), QrTextReason.whitespace);
     });
     test('rỗng', () {
       expect(_reason(''), QrTextReason.empty);
-      expect(_reason('  \n '), QrTextReason.empty);
+      expect(_reason('  \n '), QrTextReason.whitespace);
     });
     test('http(s):// không có host', () {
       expect(_reason('https://'), QrTextReason.malformedUrl);
