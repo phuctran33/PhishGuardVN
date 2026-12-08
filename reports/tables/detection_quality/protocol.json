@@ -1,0 +1,102 @@
+{
+  "seed": 27,
+  "dates": {
+    "development": [
+      "2024-07-01",
+      "2025-05-31"
+    ],
+    "calibration": [
+      "2025-06-01",
+      "2025-09-08"
+    ],
+    "holdout": [
+      "2025-10-01",
+      "2025-12-31"
+    ]
+  },
+  "shards": {
+    "development": [
+      "train-000",
+      "train-010",
+      "train-027",
+      "train-043"
+    ],
+    "holdout": [
+      "test-000",
+      "test-004",
+      "test-009",
+      "test-013"
+    ]
+  },
+  "raw_cap_per_class": 2500,
+  "cap_per_site_class": 3,
+  "baseline_revision": "cce694634ba78829a12c4d43957fdf3ac6278505",
+  "history_sha256": "8e1c6325a82177014ac892a9aaf8c4d3cbbc986b47fd1ecac8899c865fb6eade",
+  "uci_archive_sha256": "0a639fd03aea6308c5b1c10c92aa23c2ce1505447a9137271865cd0badc9a59a",
+  "train_projection_sha256": "ef4bd321605a15b6f2d1d3b95d407977d1e8c7d80cdf80c899612062b711db4b",
+  "files": {
+    "scripts/benchmark_risk_policy.py": "0f716c8dfb34dd37114b62771e7834622fab115fad60fbd2f8a2e665ea224e6e",
+    "scripts/fetch_phreshphish_urls.py": "7395b1671d88bbc5cb250505499df61db628a066bff538a93d4fbf930aee5c46",
+    "src/phishguard_vn/risk_policy.py": "2ef375877eab2ef1089b174d43e5a26666342068d818519e7c7beedbd02f4e24",
+    "src/phishguard_vn/url_inspection_v3.py": "8bce0969a7c85ddf0ba9bc9710fd4b7e53f66ae85eb636b5134a49b7a97cfe8d",
+    "src/phishguard_vn/inspection_catalog_v3.py": "89ba248812bf0c7476c64b80dffbbe3b8fd2b26ace1e43a7af71c87a4777ea8e",
+    "src/phishguard_vn/url_input.py": "c2d6a38e35b83be8362df1a3a529e69d204f556b0f10c5629a39557899d40011",
+    "src/phishguard_vn/resources/brand_catalog_v3.manifest.json": "d80edff72602149711730931e2edb3b2d93c6368d25b9a7ec8ea9d1ebe64419d",
+    "mobile/app/assets/brand_catalog_offline.json": "3b6a35f555095f3c81c34bc6f60eadb7ae0e35305932209ab2fbdbf44d3fe958",
+    "mobile/app/tool/benchmark_risk.dart": "b590d672344f2aac26ff7655856ebf86293de7453b26182fcd59ce1d017e4ed3",
+    "mobile/packages/phishguard_features/lib/offline_brand.dart": "93fe14844c97efe2688db507844bb99a6bb06bb6d5e8252ef51f18169c944112",
+    "mobile/packages/phishguard_features/lib/risk_policy.dart": "12461c35c55044c02d8be012dc2cb62eae7aedec3b526110352d0a93e36d1958"
+  },
+  "official_thresholds": {
+    "teacher": 0.6945740700635259,
+    "student": 0.72961075
+  },
+  "teacher_oof_sha256": "4963bfd2321da3ff597ebc67984adf83e2f875c40a20d210d7441c5d7752b0dd",
+  "student_oof_sha256": "367c8e46bbcb2b35d47df21b8df8e13a1a5ef39fc579d8a52a56a87b3f121c2c",
+  "eligible_points": {
+    "teacher": null,
+    "student": null
+  },
+  "locked_preview_points": {
+    "teacher": "0.02",
+    "student": "0.02"
+  },
+  "preview_thresholds": {
+    "teacher": 0.4692232093337417,
+    "student": 0.56553913
+  },
+  "development": {
+    "source_rows": 29169,
+    "outside_time_window": 7983,
+    "overlap_excluded": 7878,
+    "overlap_raw": 0,
+    "overlap_canonical": 0,
+    "overlap_site": 7878,
+    "sampling_cap": 8290,
+    "duplicate_canonical": 18,
+    "rows": 5000,
+    "positives": 2500,
+    "negatives": 2500,
+    "groups": 4366,
+    "date_min": "2024-07-03",
+    "date_max": "2025-04-22",
+    "sample_sha256": "7857ac6d9e62a942eeb2f70ff9be28885d4ca323cef9003b5fe8a8d9b0835177"
+  },
+  "calibration": {
+    "source_rows": 29169,
+    "outside_time_window": 21186,
+    "overlap_excluded": 3235,
+    "overlap_raw": 0,
+    "overlap_canonical": 1,
+    "overlap_site": 3235,
+    "sampling_cap": 980,
+    "duplicate_canonical": 4,
+    "rows": 3764,
+    "positives": 1264,
+    "negatives": 2500,
+    "groups": 3499,
+    "date_min": "2025-06-06",
+    "date_max": "2025-09-08",
+    "sample_sha256": "6aaddf4fce5fb85f2b2427c4a33b417a820b701ade3c443dd267ccc2fd048a06"
+  }
+}

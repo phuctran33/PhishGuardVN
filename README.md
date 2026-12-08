@@ -10,6 +10,8 @@ PhishGuardVN hỗ trợ người dùng kiểm tra dấu hiệu lừa đảo tron
 
 Web và Extension gửi chuỗi URL tới API đã cấu hình. API phân tích bằng tài nguyên cục bộ. Android nạp model và catalog từ APK. Các nền tảng không tự mở URL đích.
 
+Bản ứng viên hiển thị mức cảnh báo của sản phẩm cùng bằng chứng và phạm vi đã kiểm tra. Nhãn, điểm và ngưỡng ML nằm trong chi tiết. Benchmark mới kiểm tra các ngưỡng cảnh báo bổ sung và độ tổng quát hóa trên các cohort ngoài tập huấn luyện. [Báo cáo chất lượng phát hiện](reports/detection_quality.md)
+
 | Thư mục | Nội dung |
 | --- | --- |
 | [apps/web](apps/web) và [apps/extension](apps/extension) | Web Flutter và Chrome Extension Manifest V3 |

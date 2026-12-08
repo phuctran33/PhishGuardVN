@@ -25,6 +25,7 @@ from threadpoolctl import threadpool_limits
 
 from phishguard_vn.features import CANDIDATE_FEATURES
 from phishguard_vn.prediction import predict_url
+from phishguard_vn.risk_policy import InspectionSignal, ModelSignal, assess_risk
 from phishguard_vn.similar_cases import CORPUS_PATH, SimilarCasesIndex
 from phishguard_vn.url_input import MAX_URL_LENGTH, parse_product_url
 from phishguard_vn.inspection_catalog import active_catalog
@@ -48,6 +49,19 @@ class PredictRequest(BaseModel):
         return value
 
 
+class RiskResponse(BaseModel):
+    risk_level: Literal["high_risk", "caution", "no_clear_signal", "inconclusive"]
+    risk_reasons: list[str]
+    hostname: str | None
+    inspection_complete: bool
+    policy_version: str
+    model_version: str | None
+    inspection_engine_version: str | None
+    capabilities: list[str]
+    scope_limits: list[str]
+    brand_ids: list[str]
+
+
 class PredictionResponse(BaseModel):
     label: Literal["benign", "phishing"]
     model: str
@@ -57,6 +71,7 @@ class PredictionResponse(BaseModel):
     decision_rule: Literal["estimator.predict", "score >= threshold"]
     protocol: str
     threshold: FiniteFloat | None = None
+    risk: RiskResponse | None = None
 
     @model_validator(mode="after")
     def probability_range(self):
@@ -165,6 +180,9 @@ class InspectionV3Response(BaseModel):
     official_brand_ids: list[str]
     status: Literal["ok", "no_identifiable_brand"]
     findings_truncated: bool
+    inspection_complete: bool
+    scope_limits: list[str]
+    credential_brand_ids: list[str]
     findings: list[BrandFindingV3]
     anatomy: AnatomyV3
     limitations: list[str]
@@ -433,7 +451,8 @@ def create_app(*, bundle_path: str | Path | None = None, bundle_format: str = "v
                model_name: str | None = None, expected_sha256: str | None = None,
                teacher_root: str | Path = Path(__file__).resolve().parents[2],
                cors_origins: tuple[str, ...] | list[str] = (),
-               similar_cases_path: Path = CORPUS_PATH) -> FastAPI:
+               similar_cases_path: Path = CORPUS_PATH,
+               experimental_brand_warning: bool = False) -> FastAPI:
     """Explicit factory for TestClient; module-level app below reads environment."""
     origins = [origin.strip().rstrip("/") for origin in cors_origins if origin.strip()]
     for origin in origins:
@@ -504,7 +523,7 @@ def create_app(*, bundle_path: str | Path | None = None, bundle_format: str = "v
 
     @app.post("/predict", response_model=PredictionResponse, response_model_exclude_none=True,
               responses={status: {"model": ErrorResponse} for status in (408, 413, 422, 429, 503, 500)})
-    def predict(payload: PredictRequest):
+    def predict(payload: PredictRequest, assessment: Literal["v1"] | None = None):
         url, failure = _validated_url(payload.url)
         if failure is not None:
             return failure
@@ -517,11 +536,32 @@ def create_app(*, bundle_path: str | Path | None = None, bundle_format: str = "v
                 result = (_teacher_prediction(app.state.teacher.predict_one(url), app.state.teacher_lock)
                           if app.state.teacher is not None else
                           predict_url(url, app.state.bundle, app.state.model_name))
-            return PredictionResponse.model_validate(result)
+            prediction = PredictionResponse.model_validate(result)
         except Exception:
             return error(500, "INFERENCE_FAILED", "Không thể thực hiện suy luận.", "prediction_failed")
         finally:
             prediction_slot.release()
+
+        if assessment == "v1":
+            hostname = parse_product_url(url).hostname
+            model = None
+            if app.state.teacher is not None and prediction.threshold is not None:
+                model = ModelSignal(prediction.model, prediction.label == "phishing",
+                                    prediction.score, prediction.threshold)
+            inspection = None
+            if app.state.inspection_v3 is not None:
+                try:
+                    inspection = InspectionSignal.from_web(inspect_url_v3(url, app.state.inspection_v3))
+                except Exception:
+                    # An inspection failure can coexist with a valid model prediction.
+                    pass
+            try:
+                risk = assess_risk(model, inspection, hostname=hostname,
+                                   experimental_brand=experimental_brand_warning)
+                prediction.risk = RiskResponse.model_validate(risk)
+            except Exception:
+                return error(503, "ASSESSMENT_UNAVAILABLE", "Chưa thể đánh giá đầy đủ.", "risk_policy_failed")
+        return prediction
 
     @app.post("/inspect", response_model=InspectionResponse, response_model_exclude_none=True,
               responses={status: {"model": ErrorResponse} for status in (408, 413, 422, 429, 503)})
@@ -579,4 +619,5 @@ app = create_app(bundle_path=os.getenv("PHISHGUARD_MODEL_BUNDLE"),
                  model_name=os.getenv("PHISHGUARD_MODEL_NAME") or None,
                  expected_sha256=os.getenv("PHISHGUARD_MODEL_SHA256") or None,
                  teacher_root=os.getenv("PHISHGUARD_TEACHER_ROOT") or Path(__file__).resolve().parents[2],
-                 cors_origins=os.getenv("PHISHGUARD_CORS_ORIGINS", "").split(","))
+                 cors_origins=os.getenv("PHISHGUARD_CORS_ORIGINS", "").split(","),
+                 experimental_brand_warning=os.getenv("PHISHGUARD_EXPERIMENTAL_BRAND_WARNING") == "1")

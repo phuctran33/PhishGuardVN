@@ -71,6 +71,7 @@ void main() {
       client: MockClient((r) async {
         expect(r.method, 'POST');
         expect(r.url.path, '/predict');
+        expect(r.url.queryParameters, {'assessment': 'v1'});
         expect(jsonDecode(r.body), {'url': 'example.com'});
         return jsonResponse(predictionFixture());
       }),
@@ -122,25 +123,28 @@ void main() {
       api.close();
     },
   );
-  test('overload reports a retryable busy state without upstream text', () async {
-    final api = PredictionApi(
-      baseUrl: 'http://localhost',
-      client: MockClient((_) async => http.Response('upstream reply', 429)),
-    );
-    addTearDown(api.close);
-    await expectLater(
-      api.predict('example.com'),
-      throwsA(
-        isA<ApiFailure>()
-            .having((error) => error.code, 'code', 'SERVICE_BUSY')
-            .having(
-              (error) => error.message,
-              'message',
-              'Máy chủ đang xử lý yêu cầu khác. Hãy thử lại.',
-            ),
-      ),
-    );
-  });
+  test(
+    'overload reports a retryable busy state without upstream text',
+    () async {
+      final api = PredictionApi(
+        baseUrl: 'http://localhost',
+        client: MockClient((_) async => http.Response('upstream reply', 429)),
+      );
+      addTearDown(api.close);
+      await expectLater(
+        api.predict('example.com'),
+        throwsA(
+          isA<ApiFailure>()
+              .having((error) => error.code, 'code', 'SERVICE_BUSY')
+              .having(
+                (error) => error.message,
+                'message',
+                'Máy chủ đang xử lý yêu cầu khác. Hãy thử lại.',
+              ),
+        ),
+      );
+    },
+  );
   test('malformed upstream body is rejected rather than shown', () async {
     final api = PredictionApi(
       baseUrl: 'http://localhost',

@@ -11,20 +11,11 @@ import 'similar_cases.dart';
 import 'capture_urls.dart';
 import 'workspace_widgets.dart';
 
-const benignReminder =
-    'Nhãn benign không bảo đảm website an toàn. Hãy xác minh nguồn gửi trước khi mở.';
-const phishingAction =
-    'Cân nhắc dừng truy cập và xác minh người gửi qua một kênh chính thức.';
-
-String verdictTitle(Prediction prediction) => prediction.label == 'phishing'
-    ? 'Có dấu hiệu phishing'
-    : 'Chưa phát hiện dấu hiệu phishing';
+String verdictTitle(Prediction prediction) => prediction.risk.level.title;
 
 String scoreValue(Prediction prediction) =>
     prediction.scoreKind == 'probability'
-    ? prediction.threshold == null
-          ? '${(prediction.score * 100).toStringAsFixed(2)}%'
-          : prediction.score.toStringAsFixed(6)
+    ? prediction.score.toStringAsFixed(6)
     : prediction.score.toStringAsFixed(4);
 
 String defangHost(String? host) {
@@ -39,12 +30,13 @@ String defangHost(String? host) {
   return host.replaceAll('.', '[.]').replaceAll(':', '[:]');
 }
 
-String defangedHostname(String input) =>
-    defangHost(captureHost(input));
+String defangedHostname(String input) => defangHost(captureHost(input));
 
 class ScanSummary {
   ScanSummary(String input, this.prediction)
-    : hostname = defangedHostname(input),
+    : hostname = prediction.risk.hostname == null
+          ? defangedHostname(input)
+          : defangHost(prediction.risk.hostname),
       timestamp = DateTime.now();
 
   final String hostname;
@@ -59,14 +51,25 @@ class ScanSummary {
     bool markdown = false,
   }) {
     final checked = inspection;
+    final risk = prediction.risk;
     final officialNames = checked?.officialDetails
         .map((brand) => brand['brand_name'])
         .join(', ');
     final lines = [
       'PhishGuard VN • Báo cáo phân tích',
       'Thời điểm (UTC) — ${timestamp.toUtc().toIso8601String()}',
+      'Mức cảnh báo — ${risk.level.title}',
       'Hostname đã che — ${private ? 'Đã ẩn' : hostname}',
-      'Teacher — ${verdictTitle(prediction)} (${prediction.label})',
+      ...risk.reasonLabels,
+      risk.level.action,
+      risk.inspectionNote,
+      'Chính sách — ${risk.policyVersion}',
+      if (risk.inspectionEngineVersion case final version?)
+        'Bộ kiểm tra — $version',
+      if (full) 'Phạm vi — ${risk.capabilities.join(', ')}',
+      if (full && risk.scopeLimits.isNotEmpty)
+        'Giới hạn — ${risk.scopeLimits.join(', ')}',
+      'Nhãn mô hình — ${prediction.label}',
       'Mô hình — ${prediction.model}',
       'Điểm — ${prediction.score} (${prediction.scoreKind})',
       if (prediction.threshold != null) 'Ngưỡng — ${prediction.threshold}',
@@ -88,8 +91,6 @@ class ScanSummary {
         if (cases.isNotEmpty)
           'Cosine cao nhất — ${cases.map((item) => item.similarity).reduce((a, b) => a > b ? a : b)}',
       ],
-      if (prediction.label == 'phishing') phishingAction,
-      benignReminder,
     ];
     if (!markdown) return lines.join('\n');
     final escaped = lines
@@ -367,17 +368,16 @@ class _HistoryDialogState extends State<HistoryDialog> {
                     ),
                     if (_expanded.contains(record)) ...[
                       const Divider(),
+                      for (final reason in record.prediction.risk.reasonLabels)
+                        Text(reason),
+                      Text(record.prediction.risk.level.action),
+                      Text(record.prediction.risk.inspectionNote),
                       Text(
                         'Điểm ${scoreValue(record.prediction)} · ${record.prediction.model}',
                       ),
                       if (record.prediction.threshold case final threshold?)
                         Text('Ngưỡng $threshold'),
                       const SizedBox(height: 6),
-                      Text(
-                        record.prediction.label == 'phishing'
-                            ? phishingAction
-                            : benignReminder,
-                      ),
                       if (identical(widget.repeatable, record))
                         Align(
                           alignment: AlignmentDirectional.centerStart,

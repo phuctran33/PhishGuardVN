@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PhishGuardVN",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Kiểm tra đường dẫn đã chọn với PhishGuardVN trước khi mở.",
   "background": {
     "service_worker": "background.mjs",

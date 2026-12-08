@@ -92,8 +92,8 @@ void main() {
     testWidgets('X-Ray không đưa ra nhãn phishing hay benign', (tester) async {
       await _pumpPanel(tester, 'https://vietcombank.com.vn.example.com/login');
 
-      expect(find.text('Có dấu hiệu lừa đảo'), findsNothing);
-      expect(find.text('Chưa phát hiện dấu hiệu lừa đảo'), findsNothing);
+      expect(find.text('Nguy cơ cao'), findsNothing);
+      expect(find.text('Chưa phát hiện dấu hiệu rõ ràng'), findsNothing);
     });
   });
 }

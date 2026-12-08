@@ -51,9 +51,11 @@ class HomePage extends StatefulWidget {
     this.onThemeChanged,
     this.qrPicker,
     this.qrDecode,
+    this.loadBrandCatalog = loadOfflineBrandCatalog,
   });
 
   final AppRuntime runtime;
+  final Future<OfflineBrandCatalog> Function() loadBrandCatalog;
 
   /// Chọn ảnh QR; `null` dùng hộp chọn tệp hệ thống. Test truyền bản giả.
   final QrImagePicker? qrPicker;
@@ -76,7 +78,9 @@ class _HomePageState extends State<HomePage> {
 
   AnalysisEngine _engine = AnalysisEngine.student;
   final _qrKey = GlobalKey();
-  late final Future<OfflineBrandCatalog> _offlineCatalog;
+  OfflineBrandCatalog? _offlineCatalog;
+  FeatureResult? _catalogFor;
+  CatalogInspection? _catalogInspection;
   ClassificationOutcome? _outcome;
   FeatureResult? _features;
   FeatureResult? _brandFor;
@@ -92,8 +96,9 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
-    _offlineCatalog = OfflineBrandCatalog.load();
-    _offlineCatalog.ignore();
+    widget.loadBrandCatalog().then((catalog) {
+      if (mounted) setState(() => _offlineCatalog = catalog);
+    }).ignore();
     _controller.addListener(_onTextChanged);
     final source = widget.shareSource;
     if (source != null) {
@@ -161,8 +166,10 @@ class _HomePageState extends State<HomePage> {
     if (issue != null) {
       outcome = InvalidInput(issue);
     } else if (inputError != null) {
-      outcome = Unclassifiable(inputError.name,
-          message: describeUrlInputError(inputError));
+      outcome = Unclassifiable(
+        inputError.name,
+        message: describeUrlInputError(inputError),
+      );
     } else {
       try {
         outcome = classifier.classify(text);
@@ -221,6 +228,22 @@ class _HomePageState extends State<HomePage> {
       }
     }
     return _brand;
+  }
+
+  CatalogInspection? _inspectCatalog(FeatureResult? features) {
+    final catalog = _offlineCatalog;
+    if (catalog == null || features == null || !features.parsed.isValid) {
+      _catalogFor = null;
+      _catalogInspection = null;
+    } else if (!identical(_catalogFor, features)) {
+      _catalogFor = features;
+      try {
+        _catalogInspection = catalog.inspect(features.parsed);
+      } on Object {
+        _catalogInspection = null;
+      }
+    }
+    return _catalogInspection;
   }
 
   void _useSample(String url) {
@@ -409,9 +432,11 @@ class _HomePageState extends State<HomePage> {
             ListTile(
               title: Text(label),
               selected: mode == widget.themeMode,
-              leading: Icon(mode == widget.themeMode
-                  ? Icons.radio_button_checked_rounded
-                  : Icons.radio_button_unchecked_rounded),
+              leading: Icon(
+                mode == widget.themeMode
+                    ? Icons.radio_button_checked_rounded
+                    : Icons.radio_button_unchecked_rounded,
+              ),
               onTap: () => Navigator.pop(dialogContext, mode),
             ),
         ],
@@ -432,6 +457,7 @@ class _HomePageState extends State<HomePage> {
     final extractor = widget.runtime.extractor;
     final canXRay = extractor != null;
     final brand = _brandInspection(features);
+    final catalogInspection = _inspectCatalog(features);
     final brandStatus = extractor == null
         ? BrandPanelStatus.unavailable
         : xrayIssue != null ||
@@ -500,6 +526,7 @@ class _HomePageState extends State<HomePage> {
                       engine: _engine,
                       outcome: outcome,
                       parserReason: features?.errorReason,
+                      inspection: catalogInspection?.scope,
                       hostname: features?.parsed.hostname ??
                           checkUrlInput(_submitted).hostname,
                     ),
@@ -556,14 +583,11 @@ class _HomePageState extends State<HomePage> {
                         ),
                       ),
                     ),
-                  FutureBuilder<OfflineBrandCatalog>(
-                    future: _offlineCatalog,
-                    builder: (context, catalog) => BrandPanel(
-                      status: brandStatus,
-                      inspection: brand,
-                      catalog: catalog.data,
-                      parsed: features?.parsed,
-                    ),
+                  BrandPanel(
+                    status: brandStatus,
+                    inspection: brand,
+                    catalog: _offlineCatalog,
+                    catalogInspection: catalogInspection,
                   ),
                   const SizedBox(height: 20),
                   if (outcome != null || features != null) _qrPanel(),
@@ -807,9 +831,7 @@ class _Footer extends StatelessWidget {
       title: const Text('Thông tin mô hình và thiết bị'),
       childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SelectableText('$extractorLine$studentLine$teacherLine'),
-      ],
+      children: [SelectableText('$extractorLine$studentLine$teacherLine')],
     );
   }
 }
@@ -828,16 +850,18 @@ class _Hero extends StatelessWidget {
               child: const Text(
                 'Kiểm tra link trước khi mở',
                 style: TextStyle(
-                    fontFamily: guardHeadingFont,
-                    fontSize: 28,
-                    height: 1.2,
-                    fontWeight: FontWeight.w700),
+                  fontFamily: guardHeadingFont,
+                  fontSize: 28,
+                  height: 1.2,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
             const SizedBox(height: 8),
             Text(
-                'Phân tích ngay trên thiết bị. URL và ảnh QR được xử lý tại chỗ.',
-                style: TextStyle(color: PgColors.of(context).muted)),
+              'Phân tích ngay trên thiết bị. URL và ảnh QR được xử lý tại chỗ.',
+              style: TextStyle(color: PgColors.of(context).muted),
+            ),
           ],
         ),
       );

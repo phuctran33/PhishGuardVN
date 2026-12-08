@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:phishguard_features/risk_policy.dart';
 
 import 'api_client.dart';
 import 'browser_files.dart';
@@ -163,18 +164,31 @@ class _BatchToolState extends State<BatchTool> {
 
   bool _show(_BatchRow row) => switch (_filter) {
     _BatchFilter.all => true,
-    _BatchFilter.flagged => row.prediction?.label == 'phishing',
-    _BatchFilter.failed => row.error != null,
+    _BatchFilter.flagged => switch (row.prediction?.risk.level) {
+      RiskLevel.high || RiskLevel.caution => true,
+      _ => false,
+    },
+    _BatchFilter.failed =>
+      row.error != null || row.prediction?.risk.level == RiskLevel.inconclusive,
   };
+
+  String _hostname(_BatchRow row) => row.prediction?.risk.hostname == null
+      ? defangedHostname(row.url)
+      : defangHost(row.prediction!.risk.hostname);
 
   List<List<String>> get _safeRows => [
     for (final (i, row) in _rows.indexed)
       [
-        widget.private ? 'Liên kết ${i + 1}' : defangedHostname(row.url),
+        widget.private ? 'Liên kết ${i + 1}' : _hostname(row),
         row.prediction?.label ?? (row.error == null ? 'pending' : 'error'),
         row.prediction?.model ?? '',
         row.prediction?.score.toString() ?? '',
         row.prediction?.threshold?.toString() ?? '',
+        row.prediction?.risk.level.wire ??
+            (row.error == null ? 'pending' : 'inconclusive'),
+        row.prediction?.risk.reasons.join('|') ?? row.error?.code ?? '',
+        row.prediction?.risk.inspectionComplete.toString() ?? '',
+        row.prediction?.risk.policyVersion ?? '',
       ],
   ];
 
@@ -198,7 +212,17 @@ class _BatchToolState extends State<BatchTool> {
     }
 
     final csv = [
-      ['hostname', 'label', 'model', 'score', 'threshold'],
+      [
+        'hostname',
+        'label',
+        'model',
+        'score',
+        'threshold',
+        'risk_level',
+        'risk_reasons',
+        'inspection_complete',
+        'policy_version',
+      ],
       ..._safeRows,
     ].map((row) => row.map(quote).join(',')).join('\r\n');
     final ok = saveBrowserFile(
@@ -343,7 +367,7 @@ class _BatchToolState extends State<BatchTool> {
                 children: [
                   for (final (filter, label) in const [
                     (_BatchFilter.all, 'Tất cả'),
-                    (_BatchFilter.flagged, 'Có dấu hiệu'),
+                    (_BatchFilter.flagged, 'Có cảnh báo'),
                     (_BatchFilter.failed, 'Có lỗi'),
                   ])
                     ChoiceChip(
@@ -357,7 +381,7 @@ class _BatchToolState extends State<BatchTool> {
               if (_show(row))
                 ExpansionTile(
                   title: Text(
-                    widget.private ? 'Liên kết ${i + 1}' : row.url,
+                    widget.private ? 'Liên kết ${i + 1}' : _hostname(row),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -366,14 +390,19 @@ class _BatchToolState extends State<BatchTool> {
                         ? 'Đang kiểm tra'
                         : row.prediction != null
                         ? verdictTitle(row.prediction!)
-                        : row.error?.message ?? 'Đang chờ',
+                        : row.error != null
+                        ? RiskLevel.inconclusive.title
+                        : 'Đang chờ',
                   ),
                   children: [
                     if (row.prediction case final prediction?)
                       ListTile(
-                        title: Text(prediction.model),
+                        title: Text(prediction.risk.level.action),
                         subtitle: Text(
-                          'Điểm ${scoreValue(prediction)} · Ngưỡng ${prediction.threshold ?? '—'}',
+                          [
+                            ...prediction.risk.reasonLabels,
+                            prediction.risk.inspectionNote,
+                          ].join('\n'),
                         ),
                       ),
                     if (row.error case final error?)
@@ -471,8 +500,7 @@ class _CompareToolState extends State<CompareTool> {
     super.dispose();
   }
 
-  bool _valid(_CompareSide side) =>
-      captureHost(side.input.text) != null;
+  bool _valid(_CompareSide side) => captureHost(side.input.text) != null;
 
   Future<void> _inspect() async {
     if (!_valid(_left) || !_valid(_right)) {
@@ -685,10 +713,30 @@ class _CompareToolState extends State<CompareTool> {
         SectionTitle('URL $label', level: 4),
         if (side.inspectionFailure case final message?)
           WorkspaceNotice(message, warning: true),
-        if (side.inspection case final inspection?) ...[
-          if (side.prediction case final prediction?)
-            Text('${verdictTitle(prediction)} · ${scoreValue(prediction)}')
-          else
+        if (side.inspection != null || side.inspectionFailure != null) ...[
+          if (side.prediction case final prediction?) ...[
+            Text(verdictTitle(prediction)),
+            if (!widget.private)
+              Text(
+                defangHost(
+                  prediction.risk.hostname ??
+                      side.inspection?.hostname ??
+                      captureHost(side.input.text),
+                ),
+              ),
+            if (prediction.risk.reasons.isNotEmpty)
+              Text(prediction.risk.reasonLabels.first),
+            Text(prediction.risk.level.action),
+            Text(prediction.risk.inspectionNote),
+            ExpansionTile(
+              title: const Text('Chi tiết mô hình'),
+              children: [
+                Text(
+                  '${prediction.model} · ${prediction.label} · ${scoreValue(prediction)}',
+                ),
+              ],
+            ),
+          ] else
             TextButton(
               onPressed: side.predicting ? null : () => _predict(side),
               child: Text(
@@ -697,9 +745,12 @@ class _CompareToolState extends State<CompareTool> {
                     : 'Chạy Teacher cho URL $label',
               ),
             ),
-          if (side.predictionFailure case final message?)
+          if (side.predictionFailure case final message?) ...[
+            Text(RiskLevel.inconclusive.title),
             WorkspaceNotice(message, warning: true),
-          BrandFindings(inspection: inspection, private: widget.private),
+          ],
+          if (side.inspection case final inspection?)
+            BrandFindings(inspection: inspection, private: widget.private),
         ],
       ],
     ),

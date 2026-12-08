@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import 'package:phishguard_android/main.dart';
 import 'package:phishguard_android/src/bootstrap.dart';
 import 'package:phishguard_android/src/extractor_loader.dart';
 import 'package:phishguard_android/src/home_page.dart';
+import 'package:phishguard_android/src/offline_brand_catalog.dart';
 import 'package:phishguard_android/src/parity_page.dart';
 import 'package:phishguard_android/src/student_loader.dart';
 import 'package:phishguard_android/src/teacher_contract.dart';
@@ -16,8 +18,16 @@ import 'package:phishguard_features/phishguard_features.dart';
 import 'support/engine_fakes.dart';
 import 'support/map_bundle.dart';
 
-Future<void> _pumpHome(WidgetTester tester, AppRuntime runtime) async {
-  await tester.pumpWidget(MaterialApp(home: HomePage(runtime: runtime)));
+Future<void> _pumpHome(WidgetTester tester, AppRuntime runtime,
+    {bool catalog = false}) async {
+  await tester.pumpWidget(MaterialApp(
+      home: HomePage(
+    runtime: runtime,
+    loadBrandCatalog: catalog
+        ? () async => OfflineBrandCatalog.fromJson(
+            File('assets/brand_catalog_offline.json').readAsStringSync())
+        : loadOfflineBrandCatalog,
+  )));
 }
 
 /// Các test dưới đây kiểm thẻ kết quả Teacher nên chọn Teacher tường minh
@@ -71,8 +81,8 @@ void main() {
       await _analyze(tester, 'https://vietcombank-login.top/verify');
 
       expect(find.byKey(const Key('result_teacher')), findsOneWidget);
-      expect(find.text('Có dấu hiệu lừa đảo'), findsOneWidget);
-      expect(find.text('Chưa phát hiện dấu hiệu lừa đảo'), findsNothing);
+      expect(find.text('Nguy cơ cao'), findsOneWidget);
+      expect(find.text('Chưa phát hiện dấu hiệu rõ ràng'), findsNothing);
       final details = find.byKey(const Key('decision_details'));
       expect(find.textContaining('0.910000', findRichText: true), findsNothing);
       await tester.ensureVisible(details);
@@ -91,18 +101,18 @@ void main() {
     });
 
     testWidgets('benign: nhãn đúng, không khẳng định an toàn', (tester) async {
-      await _pumpHome(
-          tester,
-          _runtimeWith(
-              FakeTeacherClassifier(fakeExtractor(), phishing: false)));
+      await _pumpHome(tester,
+          _runtimeWith(FakeTeacherClassifier(fakeExtractor(), phishing: false)),
+          catalog: true);
       await _useTeacher(tester);
       await _analyze(tester, 'https://www.vietcombank.com.vn/');
 
       expect(find.byKey(const Key('result_teacher')), findsOneWidget);
-      expect(find.text('Chưa phát hiện dấu hiệu lừa đảo'), findsOneWidget);
-      expect(find.text('Có dấu hiệu lừa đảo'), findsNothing);
-      expect(
-          find.textContaining('không bảo đảm website an toàn'), findsOneWidget);
+      expect(find.text('Chưa phát hiện dấu hiệu rõ ràng'), findsOneWidget);
+      expect(find.text('Nguy cơ cao'), findsNothing);
+      expect(find.textContaining('Đã kiểm tra cấu trúc URL'), findsOneWidget);
+      expect(find.textContaining('Kiểm tra nguồn gửi trước khi mở'),
+          findsOneWidget);
       expect(find.textContaining('%'), findsNothing);
     });
 
@@ -175,8 +185,8 @@ void main() {
       expect(find.byKey(const Key('result_error')), findsOneWidget);
       expect(find.text('Lỗi khi chạy mô hình'), findsOneWidget);
       expect(find.byKey(const Key('result_teacher')), findsNothing);
-      expect(find.text('Có dấu hiệu lừa đảo'), findsNothing);
-      expect(find.text('Chưa phát hiện dấu hiệu lừa đảo'), findsNothing);
+      expect(find.text('Nguy cơ cao'), findsNothing);
+      expect(find.text('Chưa phát hiện dấu hiệu rõ ràng'), findsNothing);
     });
 
     testWidgets('chân trang hiển thị phiên bản Teacher và thời gian nạp',

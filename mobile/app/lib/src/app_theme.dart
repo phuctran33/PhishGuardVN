@@ -22,6 +22,8 @@ class PgColors {
   Color get benignSurface => palette.signalSurface;
   Color get warning => palette.warning;
   Color get warningSurface => palette.warningSurface;
+  Color get info => palette.info;
+  Color get infoSurface => palette.infoSurface;
   Color get dangerBorder => danger.withValues(alpha: .5);
   Color get tealBorder => teal.withValues(alpha: .36);
   Color get tealBorderSoft => teal.withValues(alpha: .25);

@@ -17,12 +17,23 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
     await (FontLoader(guardBodyFont)
-          ..addFont(rootBundle.load('packages/phishguard_ui/assets/fonts/Roboto-Regular.ttf'))
-          ..addFont(rootBundle.load('packages/phishguard_ui/assets/fonts/Roboto-Bold.ttf')))
+          ..addFont(
+            rootBundle.load(
+              'packages/phishguard_ui/assets/fonts/Roboto-Regular.ttf',
+            ),
+          )
+          ..addFont(
+            rootBundle.load(
+              'packages/phishguard_ui/assets/fonts/Roboto-Bold.ttf',
+            ),
+          ))
         .load();
-    await (FontLoader(
-      guardHeadingFont,
-    )..addFont(rootBundle.load('packages/phishguard_ui/assets/fonts/BeVietnamPro-Bold.ttf'))).load();
+    await (FontLoader(guardHeadingFont)..addFont(
+          rootBundle.load(
+            'packages/phishguard_ui/assets/fonts/BeVietnamPro-Bold.ttf',
+          ),
+        ))
+        .load();
   });
   Future<void> start(
     WidgetTester tester,
@@ -220,10 +231,11 @@ void main() {
       expect(find.byKey(const Key('score-value')), findsNothing);
       await tap(tester, 'tech-details');
       expect(find.text('Nhãn mô hình: benign'), findsOneWidget);
-      expect(find.text('49.00%'), findsOneWidget);
+      expect(find.text('0.490000'), findsOneWidget);
       expect(find.text('synthetic_fixture'), findsOneWidget);
+      expect(find.text('Chưa thể đánh giá đầy đủ'), findsOneWidget);
       expect(
-        find.textContaining('không bảo đảm website an toàn'),
+        find.textContaining('xác minh qua kênh chính thức', findRichText: true),
         findsOneWidget,
       );
     },
@@ -271,7 +283,8 @@ void main() {
       expect(find.text('0.600000'), findsOneWidget);
       expect(find.text('Quy tắc backend: score ≥ 0.7'), findsOneWidget);
       expect(find.textContaining('chưa được hiệu chuẩn'), findsOneWidget);
-      expect(find.text('Có dấu hiệu phishing'), findsNothing);
+      expect(find.text('Nguy cơ cao'), findsNothing);
+      expect(find.text('Chưa thể đánh giá đầy đủ'), findsOneWidget);
     },
   );
   testWidgets('invalid URL error keeps input editable', (tester) async {
@@ -350,20 +363,60 @@ void main() {
   ) async {
     await start(
       tester,
-      (_) async =>
-          jsonResponse({...predictionFixture(score: .9), 'label': 'phishing'}),
+      (_) async => jsonResponse({
+        ...predictionFixture(score: .9),
+        'label': 'phishing',
+        'model': 'teacher-stacking-v2',
+        'decision_rule': 'score >= threshold',
+        'threshold': .6945740700635259,
+      }),
     );
     await tester.enterText(find.byKey(const Key('url-input')), 'example.com');
     await check(tester);
-    final warningText = find.text('Có dấu hiệu phishing');
+    final warningText = find.text('Nguy cơ cao');
     expect(warningText, findsOneWidget);
     expect(
       tester.widget<Text>(warningText).style!.color,
       GuardPalette.light.danger,
     );
     expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
-    expect(find.textContaining('Cân nhắc dừng truy cập'), findsOneWidget);
+    expect(find.textContaining('Dừng trước khi mở'), findsOneWidget);
   });
+
+  testWidgets(
+    'product caution is shown above the unchanged benign model label',
+    (tester) async {
+      await start(
+        tester,
+        (_) async => jsonResponse({
+          ...predictionFixture(score: .3),
+          'decision_rule': 'score >= threshold',
+          'threshold': .6945740700635259,
+          'model': 'teacher-stacking-v2',
+          'risk': {
+            'risk_level': 'caution',
+            'risk_reasons': ['brand_credential_cue'],
+            'inspection_complete': true,
+            'hostname': 'example.org',
+            'policy_version': 'url-risk-v1+brand-preview',
+            'model_version': 'teacher-stacking-v2',
+            'inspection_engine_version': 'brand-inspection-v3.2.0',
+            'capabilities': ['model', 'brand_direct'],
+            'scope_limits': [],
+            'brand_ids': ['paypal'],
+          },
+        }),
+      );
+      await tester.enterText(find.byKey(const Key('url-input')), 'example.org');
+      await check(tester);
+      expect(find.text('Cần thận trọng'), findsOneWidget);
+      expect(find.textContaining('dấu hiệu yêu cầu xác thực'), findsOneWidget);
+      expect(find.text('Nhãn mô hình: benign'), findsNothing);
+      await tap(tester, 'tech-details');
+      expect(find.text('Nhãn mô hình: benign'), findsOneWidget);
+      expect(find.text('Cần thận trọng'), findsOneWidget);
+    },
+  );
   testWidgets(
     '200% text at 320px and reduced motion retain controls without overflow',
     (tester) async {

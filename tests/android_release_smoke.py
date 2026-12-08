@@ -71,6 +71,8 @@ def smoke(serial: str, apk: Path, output: Path):
     try:
         adb("shell", "cmd", "connectivity", "airplane-mode", "enable")
         adb("shell", "svc", "wifi", "disable")
+        assert setting("airplane_mode_on") == "1"
+        assert setting("wifi_on") == "0"
         adb("shell", "am", "force-stop", PACKAGE)
         adb("shell", "am", "start", "-W", "-n", ACTIVITY)
         wait_for("Kiểm tra link trước khi mở")
@@ -86,14 +88,23 @@ def smoke(serial: str, apk: Path, output: Path):
         launch_share("https://example.org/offline-check")
         wait_for("Đã nhận URL từ chia sẻ")
         wait_for("Phân tích URL", tap=True, scroll=True, exact=True)
+        wait_for("Chưa phát hiện dấu hiệu rõ ràng", scroll=True)
         wait_for("Hostname đã kiểm tra", scroll=True)
         wait_for("example.org", scroll=True, exact=True)
         screenshot("android-offline-result")
+        adb("shell", "am", "force-stop", PACKAGE)
+        launch_share("https://vietcombank-verify.example.net/login/secure")
+        wait_for("Đã nhận URL từ chia sẻ")
+        wait_for("Teacher v2", tap=True, scroll=True, exact=True)
+        wait_for("Phân tích URL", tap=True, scroll=True, exact=True)
+        wait_for("Nguy cơ cao", scroll=True)
+        screenshot("android-offline-teacher")
         invalid = "https://example.org:65536/"
         launch_share(invalid)
         wait_for("Đã nhận URL từ chia sẻ")
         wait_for(invalid, scroll=True, exact=True)
         wait_for("Phân tích URL", tap=True, scroll=True, exact=True)
+        wait_for("Chưa thể đánh giá đầy đủ", scroll=True)
         wait_for("Không phân loại được", scroll=True)
         screenshot("android-invalid-url")
     finally:
@@ -106,8 +117,9 @@ def smoke(serial: str, apk: Path, output: Path):
     result = {
         "apk": apk.name, "sha256": digest,
         "android_api": adb("shell", "getprop", "ro.build.version.sdk").strip(),
+        "abi": adb("shell", "getprop", "ro.product.cpu.abi").strip(),
         "checks": ["app launch", "light/dark theme", "offline Student after cold share",
-                   "invalid port rejected after warm share"],
+                   "offline Teacher warning after cold share", "inconclusive invalid port after warm share"],
     }
     output.joinpath("android-smoke.json").write_text(json.dumps(result, indent=2) + "\n")
     print(json.dumps(result))

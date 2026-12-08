@@ -12,17 +12,21 @@
     <header>
       <p class="wordmark">PhishGuardVN</p>
       <h1>Kiểm tra đường dẫn</h1>
-      <p class="muted" id="hostname" hidden></p>
     </header>
     <section class="card" id="card" aria-busy="true">
       <h2 id="status" role="status">Đang kiểm tra…</h2>
+      <p class="muted" id="hostname" hidden></p>
+      <ul id="reasons"></ul>
+      <p id="note" hidden></p>
+      <p class="muted" id="scope" hidden></p>
       <dl id="details" hidden>
         <dt>Nhãn mô hình</dt><dd id="label"></dd>
         <dt>Phiên bản engine</dt><dd id="model"></dd>
         <dt id="score-label">Điểm Teacher</dt><dd id="score"></dd>
         <dt id="threshold-label">Ngưỡng quyết định</dt><dd id="threshold"></dd>
+        <dt>Chính sách</dt><dd id="policy"></dd>
+        <dt>Bộ kiểm tra</dt><dd id="inspection-engine"></dd>
       </dl>
-      <p class="muted" id="note" hidden></p>
       <button type="button" class="primary" id="retry" hidden>Thử lại</button>
     </section>
     <footer>

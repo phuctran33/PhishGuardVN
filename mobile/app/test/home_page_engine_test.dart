@@ -58,7 +58,7 @@ void main() {
 
       expect(find.byKey(const Key('result_student')), findsOneWidget);
       expect(find.byKey(const Key('result_teacher')), findsNothing);
-      expect(find.text('Có dấu hiệu lừa đảo'), findsOneWidget);
+      expect(find.text('Nguy cơ cao'), findsOneWidget);
       await tester.ensureVisible(find.byKey(const Key('decision_details')));
       await _tap(tester, 'decision_details');
       expect(find.textContaining('student-mlp-kd-int8-v1'), findsOneWidget);

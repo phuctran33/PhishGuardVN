@@ -67,6 +67,27 @@ function invalidResponse() {
   return new CheckError('INVALID_RESPONSE', 'Phản hồi không đúng API contract.', true);
 }
 
+const riskLevels = ['high_risk', 'caution', 'no_clear_signal', 'inconclusive'];
+
+function parseAssessment(risk, prediction) {
+  if (!risk || !riskLevels.includes(risk.risk_level) ||
+      typeof risk.inspection_complete !== 'boolean' ||
+      typeof risk.policy_version !== 'string' || !risk.policy_version ||
+      (risk.hostname != null && typeof risk.hostname !== 'string') ||
+      (risk.model_version != null && risk.model_version !== prediction.model) ||
+      !['risk_reasons', 'scope_limits', 'capabilities', 'brand_ids'].every(
+        key => Array.isArray(risk[key]) && risk[key].every(item => typeof item === 'string')
+      ) || !risk.risk_reasons.length ||
+      (risk.inspection_complete &&
+        (!risk.inspection_engine_version || !risk.model_version || risk.scope_limits.length)) ||
+      (risk.risk_level === 'no_clear_signal' && !risk.inspection_complete) ||
+      (risk.risk_level === 'high_risk' && prediction.label !== 'phishing') ||
+      (risk.model_version && prediction.label === 'phishing' && risk.risk_level !== 'high_risk')) {
+    throw invalidResponse();
+  }
+  return risk;
+}
+
 export function parsePrediction(body) {
   if (!body || !['benign', 'phishing'].includes(body.label) ||
       !['probability', 'decision_function'].includes(body.score_kind) ||
@@ -81,12 +102,25 @@ export function parsePrediction(body) {
       (body.decision_rule === 'estimator.predict' && body.threshold != null)) {
     throw invalidResponse();
   }
-  return {
+  const prediction = {
     label: body.label,
     model: body.model,
     score: body.score,
     score_kind: body.score_kind,
     threshold: body.threshold ?? null,
+  };
+  if (body.risk != null) prediction.risk = parseAssessment(body.risk, prediction);
+  return prediction;
+}
+
+export function riskForPrediction(prediction) {
+  if (prediction.risk) return prediction.risk;
+  const high = prediction.model === 'teacher-stacking-v2' && prediction.label === 'phishing' &&
+    prediction.threshold !== null && prediction.score >= prediction.threshold;
+  return {
+    risk_level: high ? 'high_risk' : 'inconclusive',
+    risk_reasons: high ? ['model_threshold', 'inspection_unavailable'] : ['inspection_unavailable'],
+    inspection_complete: false,
   };
 }
 
@@ -123,8 +157,8 @@ export async function waitForBackend(backend, {
 }
 
 export async function predict(raw, backend, { timeoutMs = 8000, send = fetch } = {}) {
-  selectedHostname(raw);
-  const endpoint = backendOrigin(backend) + '/predict';
+  const hostname = selectedHostname(raw);
+  const endpoint = backendOrigin(backend) + '/predict?assessment=v1';
   const signal = AbortSignal.timeout(timeoutMs);
   let response;
   let json;
@@ -150,8 +184,11 @@ export async function predict(raw, backend, { timeoutMs = 8000, send = fetch } =
     throw new CheckError('NETWORK_ERROR', 'Không kết nối được backend. Kiểm tra cấu hình hoặc thử lại.', true);
   }
   switch (response.status) {
-    case 200:
-      return parsePrediction(json);
+    case 200: {
+      const result = parsePrediction(json);
+      if (result.risk && result.risk.hostname !== hostname) throw invalidResponse();
+      return result;
+    }
     case 408:
       throw new CheckError('TIMEOUT', 'Máy chủ phản hồi quá chậm. Hãy thử lại.', true);
     case 429:
