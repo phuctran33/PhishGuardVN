@@ -367,6 +367,7 @@ async function captureSmoke(browser) {
     await clickControl(page, 'Kiểm tra URL');
     await visible(page, expected.body.label === 'phishing' ? 'Có dấu hiệu phishing' : 'Chưa phát hiện dấu hiệu phishing');
     await clickControl(page, 'Brand Detector & URL X-Ray');
+    await visible(page, 'Brand Detector đối chiếu URL theo quy tắc danh mục.');
     await resultTab(page, 'URL X-Ray');
     await visible(page, 'Domain đăng ký thực tế: example.com');
     assert.deepEqual(writes.slice(1), [
@@ -975,7 +976,7 @@ async function webSmoke(backend) {
     }
     await clickControl(page, 'Thử lại');
     await visible(page, 'Chưa phát hiện dấu hiệu phishing');
-    record(backend ? 'Web real shutdown, restart and retry in the same tab' : 'Public Web recovers after retry');
+    record(backend ? 'Web real shutdown, restart and retry in the same tab' : 'Web recovers after retry against the configured API');
     assert.deepEqual(errors, []);
     assert.deepEqual(assetFailures, []);
     record('Web release without JavaScript errors or failed static resources');
@@ -1159,9 +1160,11 @@ async function main() {
   const report = {
     revision: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
     browser: version,
-    execution: stagedFiles ? 'Headless Chromium with verified staged Web bytes and public API' :
-      deployed ? 'Headless Chromium with public Web and API' :
-      'Headless Chromium; extension input provided to production handler by test-only worker',
+    execution: stagedFiles ? 'Headless Chromium with verified staged Web bytes' :
+      extensionOnly ? 'Headless Chromium; extension input provided to the production handler by a test worker' :
+      'Headless Chromium against the configured Web and API',
+    web,
+    api,
     platform: process.platform + ' ' + process.arch,
     model: release.model_version,
     artifact_sha256: release.bundle.sha256,
