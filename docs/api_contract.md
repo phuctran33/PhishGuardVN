@@ -222,7 +222,7 @@ Vietcombank ở path. [Danh mục và fixture QA](../reports/week8_9_hung_verifi
 
 ## POST /inspect/v3 — Bằng chứng theo thương hiệu
 
-Request dùng cùng schema như `/inspect`. Phiên bản `brand-inspection-v3.0.0`
+Request dùng cùng schema như `/inspect`. Phiên bản `brand-inspection-v3.1.0`
 đọc hostname và nội dung theo vùng, đối chiếu từng brand với domain tham chiếu,
 và phân biệt site/tenant dưới private Public Suffix List. Teacher chạy độc lập.
 

@@ -234,6 +234,7 @@ class LimitPostBody:
         self.in_flight += 1
         try:
             body = bytearray()
+            too_large = False
             try:
                 with anyio.fail_after(10):
                     while True:
@@ -242,9 +243,8 @@ class LimitPostBody:
                             return
                         chunk = message.get("body", b"")
                         if len(body) + len(chunk) > MAX_BODY_BYTES:
-                            response = error(413, "REQUEST_TOO_LARGE", "Nội dung yêu cầu quá lớn.", "body_too_large")
-                            await response(scope, receive, send)
-                            return
+                            too_large = True
+                            break
                         body.extend(chunk)
                         if not message.get("more_body", False):
                             break
@@ -253,6 +253,10 @@ class LimitPostBody:
                 await response(scope, receive, send)
                 return
 
+            if too_large:
+                response = error(413, "REQUEST_TOO_LARGE", "Nội dung yêu cầu quá lớn.", "body_too_large")
+                await response(scope, receive, send)
+                return
             payload = bytes(body)
 
             async def replay():

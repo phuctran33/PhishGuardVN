@@ -110,7 +110,7 @@ $qaAssets='mobile/app/assets'; New-Item -ItemType Directory -Force $qaAssets | O
 
 ### CI Web tuần 7
 
-Workflow [`week7-web.yml`](../.github/workflows/week7-web.yml) có tên **Week 7 QA**, chạy khi push/PR và hỗ trợ chạy thủ công. Hai job **Web and Android host / ubuntu-latest** và **Web and Android host / windows-latest** dùng Flutter 3.47.9 và Python 3.11. Các bước 1–3 chạy trên cả hai hệ điều hành; bước 4 chỉ chạy trên Windows, dùng Node.js 24 và Playwright theo npm lockfile:
+Workflow **Week 7 QA** được lưu trong lịch sử [PR #43](https://github.com/phuctran33/PhishGuardVN/pull/43). Workflow [Release checks](../.github/workflows/tests.yml) chạy trên code tích hợp hiện hành. Hai job **Web and Android host / ubuntu-latest** và **Web and Android host / windows-latest** dùng Flutter 3.47.9 và Python 3.11. Các bước 1–3 chạy trên cả hai hệ điều hành; bước 4 chỉ chạy trên Windows, dùng Node.js 24 và Playwright theo npm lockfile:
 
 1. `flutter pub get --enforce-lockfile`, analyze, unit/widget tests và release build không CDN.
 2. API/inspection/Teacher tests upstream, full regression và hai gate QA có sẵn (`inspection_qa.py`, Teacher API acceptance), trên cùng source Web đã chọn. Cài đủ `api,test,teacher` extras để full regression không thiếu LightGBM/notebook dependencies.

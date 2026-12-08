@@ -311,3 +311,33 @@ def test_cors_is_explicit_and_applies_to_errors():
         r = client.options("/predict", headers={"Origin": "https://unlisted.example", "Access-Control-Request-Method": "POST"})
         assert r.status_code == 400 and "access-control-allow-origin" not in r.headers
     with pytest.raises(ValueError): api.create_app(cors_origins=["*"])
+
+
+def test_concurrent_predictions_receive_retry_hint_without_echo(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    entered, finish = Event(), Event()
+    original = api.predict_url
+
+    def hold_first(url, model, name):
+        entered.set()
+        assert finish.wait(10)
+        return original(url, model, name)
+
+    with TestClient(api.create_app(bundle_path=artifact(tmp_path, bundle()))) as client:
+        monkeypatch.setattr(api, "predict_url", hold_first)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            pending = pool.submit(client.post, "/predict", json={"url": "https://example.org/"})
+            try:
+                assert entered.wait(10)
+                other = client.post("/predict", json={"url": "https://example.net/?opaque=value"})
+                assert other.status_code == 429
+                assert other.headers["Retry-After"] == "1"
+                assert other.headers["Cache-Control"] == "no-store"
+                assert other.json()["error"]["code"] == "SERVICE_BUSY"
+                assert "opaque" not in other.text
+            finally:
+                finish.set()
+            assert pending.result(timeout=10).status_code == 200
+        assert client.post("/predict", json={"url": "https://example.net/"}).status_code == 200
