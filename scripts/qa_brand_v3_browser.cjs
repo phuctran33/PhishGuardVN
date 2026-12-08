@@ -95,7 +95,7 @@ async function main() {
   const page = await context.newPage();
   const posts = [], assets = [], errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  page.on('request', request => {
+  context.on('request', request => {
     const url = new URL(request.url());
     if (url.origin === api && request.method() === 'POST') posts.push([url.pathname, request.postDataJSON()]);
     if (url.origin === web) assets.push(url.pathname);
@@ -237,14 +237,31 @@ async function main() {
     await visible(page, 'https://example.com/guide');
     await checkedDownload(page, 'Tải PNG', 'phishguard-qr.png');
     await clickControl(page, 'Mở trong công cụ ảnh');
-    await visible(page, 'https://example.com/guide');
     await visible(page, 'Dùng URL từ QR');
     await snapshot(page, 'v3-qr');
-    await page.keyboard.press('Escape');
+    await clickControl(page, 'Dùng URL từ QR');
     await page.getByRole('dialog').waitFor({ state: 'detached' });
+    assert.equal(await page.locator('input:focus, textarea:focus').first().inputValue(), 'https://example.com/guide');
     assert.equal(posts.length, learnAt);
     assert.ok(assets.some(asset => asset.endsWith('quiz_vi.json')));
     pass('Education, lazy quiz, feedback and generated QR decoded locally');
+
+    await clickControl(page, 'Đối chiếu ảnh & QR');
+    const chooser = page.waitForEvent('filechooser');
+    await clickControl(page, 'Chọn ảnh');
+    await (await chooser).setFiles(path.join(root, 'apps/web/test/fixtures/message_image_compare.png'));
+    await visible(page, 'Hai địa chỉ máy chủ khác nhau');
+    await visible(page, 'Vùng chữ trên ảnh');
+    await visible(page, 'Vùng mã QR trên ảnh');
+    await visible(page, 'example.org');
+    await visible(page, 'example.com');
+    assert.ok(assets.includes('/ocr/eng.traineddata.gz'));
+    assert.ok(assets.includes('/ocr/vie.traineddata.gz'));
+    await snapshot(page, 'v3-ocr');
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    assert.equal(posts.length, learnAt);
+    pass('Image text and QR reveal different hostnames without submitting the image or URL');
 
     await choose(page, 'Tiện ích Chrome');
     await visible(page, 'Load unpacked');
@@ -298,7 +315,7 @@ async function main() {
     await browser.close();
   }
   fs.writeFileSync(path.join(out, 'workspace-v3-browser.json'), JSON.stringify({
-    execution: process.env.PGVN_STAGED_FILES ? 'Verified staged bytes with public API' : 'Public Web and API',
+    web, api, staged_files: Boolean(process.env.PGVN_STAGED_FILES),
     browser: execFileSync(chromium.executablePath(), ['--version'], { encoding: 'utf8' }).trim(),
     checks, posts: names(), assets: [...new Set(assets)],
   }, null, 2) + '\n');

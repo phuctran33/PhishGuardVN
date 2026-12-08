@@ -51,7 +51,7 @@ void main() {
           tester.widget<ChoiceChip>(find.byKey(const Key('engine_teacher'))).selected,
           isFalse);
       expect(find.byKey(const Key('engine_status')), findsOneWidget);
-      expect(find.textContaining('student-mlp-kd-int8-v1'), findsWidgets);
+      expect(find.textContaining('student-mlp-kd-int8-v1'), findsNothing);
 
       await _enter(tester, 'https://example.com/login');
       await _tap(tester, 'analyze_button');
@@ -59,6 +59,9 @@ void main() {
       expect(find.byKey(const Key('result_student')), findsOneWidget);
       expect(find.byKey(const Key('result_teacher')), findsNothing);
       expect(find.text('Có dấu hiệu lừa đảo'), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('decision_details')));
+      await _tap(tester, 'decision_details');
+      expect(find.textContaining('student-mlp-kd-int8-v1'), findsOneWidget);
       expect(student.classifyCalls, 1);
       expect(teacher.inferCalls, 0);
     });

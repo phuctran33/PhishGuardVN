@@ -72,6 +72,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   final TextEditingController _controller = TextEditingController();
+  final ScrollController _scroll = ScrollController();
 
   AnalysisEngine _engine = AnalysisEngine.student;
   final _qrKey = GlobalKey();
@@ -106,6 +107,7 @@ class _HomePageState extends State<HomePage> {
     _cancelShareListener?.call();
     _controller.removeListener(_onTextChanged);
     _controller.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -243,6 +245,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _handleSharedText(String text) async {
+    if (_scroll.hasClients) _scroll.jumpTo(0);
     final extraction = extractHttpUrls(text);
     if (extraction.urls.isEmpty) {
       setState(() {
@@ -469,6 +472,7 @@ class _HomePageState extends State<HomePage> {
       ),
       body: SafeArea(
         child: SingleChildScrollView(
+          controller: _scroll,
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
           child: Center(
             child: ConstrainedBox(
@@ -477,12 +481,15 @@ class _HomePageState extends State<HomePage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (banner != null)
-                    CandidateBanner(
-                      key: const Key('candidate_banner'),
-                      title: banner.title,
-                      message: banner.message,
-                      isError: banner.isError,
-                      onDismiss: () => setState(() => _banner = null),
+                    Semantics(
+                      liveRegion: true,
+                      child: CandidateBanner(
+                        key: const Key('candidate_banner'),
+                        title: banner.title,
+                        message: banner.message,
+                        isError: banner.isError,
+                        onDismiss: () => setState(() => _banner = null),
+                      ),
                     ),
                   const _Hero(),
                   _inputCard(canXRay),
@@ -762,17 +769,8 @@ class _HomePageState extends State<HomePage> {
         ),
       );
     }
-    final detail = switch (_engine) {
-      AnalysisEngine.student => runtime.studentInfo == null
-          ? ''
-          : ' · ${runtime.studentInfo!.modelVersion} · ngưỡng ${runtime.studentInfo!.threshold}',
-      AnalysisEngine.teacher => runtime.teacherInfo == null
-          ? ''
-          : ' · ${runtime.teacherInfo!.modelVersion} · ngưỡng ${runtime.teacherInfo!.threshold}',
-    };
-    final isDefault = _engine == AnalysisEngine.student ? ' · mặc định' : '';
     return Text(
-      'Đang dùng: ${_engine.label}$detail$isDefault',
+      'Sẵn sàng phân tích ngoại tuyến.',
       key: const Key('engine_status'),
       style: TextStyle(color: colors.muted, fontSize: 12, height: 1.45),
     );
@@ -793,11 +791,13 @@ class _Footer extends StatelessWidget {
         '${i == null ? '' : ' · ${i.nBrands} brand · ref ${i.brandSha256.substring(0, 12)}… · ${i.pslRules} quy tắc PSL'}';
     final studentLine = s == null
         ? ''
-        : '\nStudent ${s.modelVersion} · nạp ${s.timings.total.inMilliseconds} ms · '
+        : '\nStudent ${s.modelVersion} · ngưỡng ${s.threshold} · '
+            'nạp ${s.timings.total.inMilliseconds} ms · '
             '${s.modelBytes + s.pslBytes} byte';
     final teacherLine = t == null
         ? ''
-        : '\nTeacher ${t.modelVersion} · nạp ${t.timings.total.inMilliseconds} ms '
+        : '\nTeacher ${t.modelVersion} · ngưỡng ${t.threshold} · '
+            'nạp ${t.timings.total.inMilliseconds} ms '
             '(đọc ${t.timings.read.inMilliseconds}, băm ${t.timings.hash.inMilliseconds}, '
             'parse ${t.timings.parse.inMilliseconds}, dựng ${t.timings.build.inMilliseconds}) · '
             '${t.svmBytes + t.modelBytes} byte JSON';
