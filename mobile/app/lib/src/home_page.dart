@@ -493,7 +493,8 @@ class _HomePageState extends State<HomePage> {
                       engine: _engine,
                       outcome: outcome,
                       parserReason: features?.errorReason,
-                      hostname: features?.parsed.hostname,
+                      hostname: features?.parsed.hostname ??
+                          checkUrlInput(_submitted).hostname,
                     ),
                     const SizedBox(height: 16),
                   ],

@@ -33,7 +33,10 @@ def smoke(serial: str, apk: Path, output: Path):
             ]
             if matches:
                 if tap:
-                    x1, y1, x2, y2 = map(int, re.findall(r"\d+", matches[0].attrib["bounds"]))
+                    exact = [node for node in matches if label in (node.get("text"), node.get("content-desc"))]
+                    node = next((entry for entry in exact if entry.get("clickable") == "true"),
+                                (exact or matches)[0])
+                    x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.attrib["bounds"]))
                     adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
                 return tree
             if scroll and attempt >= 1:
@@ -53,12 +56,16 @@ def smoke(serial: str, apk: Path, output: Path):
 
     output.mkdir(parents=True, exist_ok=True)
     digest = hashlib.sha256(apk.read_bytes()).hexdigest()
-    network = adb("shell", "settings", "get", "global", "airplane_mode_on").strip()
+    def setting(name):
+        return adb("shell", "settings", "get", "global", name).strip()
+
+    network, wifi = setting("airplane_mode_on"), setting("wifi_on")
     adb("install", "-r", str(apk))
     adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
     adb("shell", "wm", "dismiss-keyguard")
     try:
         adb("shell", "cmd", "connectivity", "airplane-mode", "enable")
+        adb("shell", "svc", "wifi", "disable")
         adb("shell", "am", "force-stop", PACKAGE)
         adb("shell", "am", "start", "-W", "-n", ACTIVITY)
         wait_for("Kiểm tra link trước khi mở")
@@ -83,6 +90,8 @@ def smoke(serial: str, apk: Path, output: Path):
         adb("shell", "rm", "-f", "/sdcard/pgvn-smoke.xml")
         if network != "1":
             adb("shell", "cmd", "connectivity", "airplane-mode", "disable")
+        if wifi in {"1", "2", "3"}:
+            adb("shell", "svc", "wifi", "enable")
 
     result = {
         "apk": apk.name, "sha256": digest,

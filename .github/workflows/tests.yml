@@ -130,7 +130,7 @@ jobs:
             --env PHISHGUARD_CORS_ORIGINS=https://web.example.org phishguardvn:ci)
           trap 'docker stop "$container" >/dev/null 2>&1 || true' EXIT
           time curl --fail --silent --show-error --retry 90 --retry-all-errors --retry-delay 1 http://127.0.0.1:18000/ready
-          python3 scripts/smoke_release.py http://127.0.0.1:18000 --origin https://web.example.org
+          python3 scripts/smoke_release.py http://127.0.0.1:18000 --origin https://web.example.org --inspection-v3
           docker stats --no-stream --format '{{.MemUsage}}' "$container"
           docker exec "$container" cat /sys/fs/cgroup/memory.peak
       - name: Verify the installed resources offline
@@ -169,7 +169,7 @@ jobs:
           java-version: "17"
       - uses: android-actions/setup-android@v3
         with:
-          packages: platforms;android-36 build-tools;36.0.0 ndk;28.2.13676358 platform-tools
+          packages: platforms;android-35 platforms;android-36 build-tools;36.0.0 ndk;28.2.13676358 cmake;3.22.1 platform-tools
       - name: Analyze and test the Dart feature package
         working-directory: mobile/packages/phishguard_features
         run: |

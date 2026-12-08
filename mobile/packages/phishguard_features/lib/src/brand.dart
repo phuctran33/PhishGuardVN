@@ -102,7 +102,8 @@ int osaDistance(String a, String b) {
           j > 1 &&
           a.codeUnitAt(i - 1) == b.codeUnitAt(j - 2) &&
           a.codeUnitAt(i - 2) == b.codeUnitAt(j - 1)) {
-        if (prev2![j - 2] + 1 < v) v = prev2![j - 2] + 1;
+        final transposition = prev2![j - 2] + 1;
+        if (transposition < v) v = transposition;
       }
       cur[j] = v;
     }

@@ -68,7 +68,7 @@ def smoke(base, origin, *, inspection_v3=False):
         predictions[label] = prediction["score"]
 
     invalid, _ = request("/predict", payload="https://example.com:bad/private-qa", status=422)
-    assert json.loads(invalid)["error"]["reason"] == "invalid_port"
+    assert json.loads(invalid)["error"]["reason"] == "invalid_port_or_hostname"
     assert b"private-qa" not in invalid
 
     inspection = json.loads(request("/inspect", payload="https://napas.com.vn/")[0])
@@ -102,16 +102,18 @@ def smoke(base, origin, *, inspection_v3=False):
         assert {"/inspect/v3", "/brand-directory"} <= schema["paths"].keys()
         v3_manifest = json.loads((root / "src/phishguard_vn/resources/brand_catalog_v3.manifest.json")
                                  .read_text(encoding="utf-8"))
-        raw, _ = request("/inspect/v3", payload=("https://qa-user:qa-password@napas.example.org/"
+        rejected, _ = request("/inspect/v3", payload="https://reader@example.org/", status=422)
+        assert json.loads(rejected)["error"]["reason"] == "invalid_authority"
+        raw, _ = request("/inspect/v3", payload=("https://napas.example.org/"
                                                  "qa-private-path?session=qa-private-query#qa-fragment"))
-        assert all(marker not in raw for marker in (b"qa-user", b"qa-password", b"qa-private-path",
-                                                    b"qa-private-query", b"qa-fragment"))
+        assert all(marker not in raw for marker in (b"qa-private-path", b"qa-private-query", b"qa-fragment"))
         inspected = json.loads(raw)
         assert inspected["catalog_version"] == v3_manifest["version"]
         assert inspected["findings"][0]["brand_id"] == "napas"
         assert inspected["findings"][0]["evidence"][0]["type"] == "hostname_brand_mismatch"
-        assert all(inspected["anatomy"][field] for field in ("path_present", "query_present", "fragment_present",
-                                                            "userinfo_present"))
+        assert all(inspected["anatomy"][field] for field in ("path_present", "query_present", "fragment_present"))
+        assert not inspected["anatomy"]["userinfo_present"]
+        assert inspected["inspection_engine_version"] == v3_manifest["engine_version"]
         public = json.loads(request("/inspect/v3", payload="https://napas.com.vn/")[0])
         assert public["official_brand_ids"] == ["napas"]
         tenant = json.loads(request("/inspect/v3", payload="https://napas.github.io/")[0])["anatomy"]

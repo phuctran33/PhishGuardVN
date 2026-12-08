@@ -3,7 +3,7 @@
 import 'dart:js_interop';
 
 @JS('URL')
-extension type _BrowserUrl(JSObject _) implements JSObject {
+extension type _BrowserUrl._(JSObject _) implements JSObject {
   external factory _BrowserUrl(String input);
   external String get hostname;
 }
