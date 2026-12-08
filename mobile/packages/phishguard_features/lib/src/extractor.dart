@@ -1,5 +1,6 @@
 import 'brand.dart';
 import 'features.dart';
+import 'inspection.dart';
 import 'psl.dart';
 import 'url_parser.dart';
 
@@ -39,4 +40,8 @@ class E2Extractor {
     final brand = scanBrandFeatures(parsed, reference);
     return FeatureResult(parsed, [...lex, ...brand]);
   }
+
+  /// Kiểm tra theo quy tắc (Brand Detector + X-Ray) cho một URL. Null nếu URL không hợp lệ.
+  /// Dùng cùng parser và cùng lõi quét brand với [extract], nên không lệch với 8 brand feature.
+  UrlInspection? inspect(String? url) => inspectParsedUrl(parser.parse(url), reference);
 }

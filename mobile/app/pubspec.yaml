@@ -10,6 +10,10 @@ dependencies:
   flutter:
     sdk: flutter
   crypto: ^3.0.3
+  # QR từ ảnh (W9): cùng ràng buộc phiên bản với apps/web/pubspec.yaml.
+  file_selector: ^1.1.0
+  image: ^4.13.1
+  zxing2: ^0.2.4
   phishguard_features:
     path: ../packages/phishguard_features
 
