@@ -1,0 +1,77 @@
+\section{Giới thiệu bài toán}
+PhishGuardVN là hệ thống hỗ trợ phát hiện nguy cơ lừa đảo từ chuỗi URL trong bối cảnh Việt Nam. Bài toán chính là phân loại nhị phân theo nhãn kế thừa từ bộ dữ liệu (phạm vi abuse/anti-fraud rộng hơn riêng credential phishing): \texttt{benign} (nhãn 0) và \texttt{phishing} (nhãn 1). Đầu vào là URL do người dùng cung cấp; đầu ra gồm điểm mô hình, nhãn dự đoán và, khi phù hợp, các tín hiệu quan sát được từ cấu trúc URL. Hệ thống không tải nội dung trang web để xác minh nhãn tại thời điểm suy luận. Điểm mô hình không phải xác suất đã hiệu chuẩn về việc một website thực sự lừa đảo.
+
+Trong ứng dụng cảnh báo, bỏ sót URL nguy hiểm (false negative, FN) và cảnh báo nhầm URL lành tính (false positive, FP) đều gây hậu quả. Vì vậy, nhóm không chỉ tối đa hóa độ chính xác tổng thể mà còn quan tâm đến khả năng xếp hạng mẫu phishing, recall và tỷ lệ cảnh báo nhầm (FPR) tại các ngưỡng quyết định. Ngoài chất lượng dự đoán, hệ thống cần có chi phí suy luận phù hợp cho Web/API và Android ngoại tuyến.
+
+\subsection{Phạm vi và đóng góp}
+Nhóm so sánh hai cách biểu diễn URL bằng đặc trưng số và chuỗi ký tự, sau đó kết hợp hai nguồn thông tin trong Teacher Stacking v2. Để giảm dung lượng lưu trữ trên điện thoại, nhóm chưng cất tri thức từ Teacher sang Student MLP và lượng tử hóa lớp đầu của Student. Các bảng thực nghiệm sử dụng dữ liệu tại phiên bản \texttt{cc6587f} ngày 06/12/2026. Nhóm phân biệt các lần chạy chẩn đoán để vẽ đường học với lần đánh giá chính thức trên tập Test sau khi cố định mô hình và ngưỡng \cite{main,evidence,testfinal}.
+
+Ở phiên bản tích hợp \texttt{cce6946}, Web và tiện ích Chrome gọi Teacher v2 qua API. Ứng dụng Android mặc định chạy Student int8 ngoại tuyến và cho phép người dùng chọn Teacher v2 \cite{product}.
+
+\section{Tổng quan dữ liệu đầu vào}
+\subsection{Nguồn, nhãn và các tập con}
+Nhóm sử dụng PhishVN v3.1.0 của Thai Nguyen Vu (UTC2) \cite{phishvn}, bộ dữ liệu URL tiếng Việt có thông tin thời điểm, nhãn và mức độ tin cậy. Phishing Core đến từ NCSC/Tín Nhiệm Mạng; benign từ danh mục tín nhiệm và Tranco. Bronze gồm dữ liệu mở rộng ChongLuaDao/OpenPhish. Nhóm kiểm định, xử lý và đánh giá phiên bản có sẵn, không nhận công thu thập 53.116 URL gốc. Bộ dữ liệu gốc gồm 53.116 URL; Core (gold/silver) gồm 18.997 URL và phần mở rộng Bronze gồm 34.119 URL, toàn bộ mang nhãn phishing. Bronze có độ tin cậy khác Core, do đó không được trộn như mẫu Core thông thường. Giai đoạn Teacher chủ yếu dùng Core; một phần Bronze được dùng có kiểm soát trong nghiên cứu Student.
+
+\begin{table}[H]
+\centering\caption{Quy mô dữ liệu theo mức tin cậy và phân hoạch (đơn vị: URL)}\label{tab:pop}
+\small\begin{tabular}{lrrr}
+\toprule Tập & Tổng & Benign & Phishing \\\midrule
+Dữ liệu gốc & 53.116 & 16.410 & 36.706 \\
+Core gold/silver & 18.997 & 16.410 & 2.587 \\
+Bronze & 34.119 & 0 & 34.119 \\
+Core Train trước kiểm tra parser & 13.080 & 11.004 & 2.076 \\
+Core Train đủ điều kiện & 13.078 & 11.004 & 2.074 \\
+Core Validation & 1.585 & 1.561 & 24 \\
+Core Official Test & 4.332 & 3.845 & 487 \\\bottomrule
+\end{tabular}
+\par\footnotesize Nguồn: \repo{reports/tables/data_report/class_populations.csv}{class\_populations.csv}, \repo{reports/tables/data_report/split_integrity.csv}{split\_integrity.csv}, \cite{testfinal}. Không khai thác phân bố nhãn Test để chọn mô hình.
+\end{table}
+
+\subsection{Chia tập và chống rò rỉ dữ liệu}
+Nhóm giữ nguyên phân hoạch chính thức của bộ dữ liệu thay vì chia ngẫu nhiên theo tỷ lệ 70/15/15. Trên Core trước lọc parser, Train/Validation/Test lần lượt là 13.080/1.585/4.332 URL, tương ứng khoảng 68,85\%/8,34\%/22,80\%. Nếu xét toàn bộ dữ liệu (kể cả Bronze), tỷ lệ là 69,49\%/13,68\%/16,83\%. Sau khi loại hai mẫu Train không hợp lệ, tỷ lệ Core đủ điều kiện là 68,85\%/8,34\%/22,81\% \cite{evidence}. Cách này tôn trọng thiết kế chia theo thời gian và nhóm của PhishVN. Hai URL phishing Train không xác định được registrable domain bị loại khỏi ma trận huấn luyện, nhưng vẫn được lưu vết trong bảng audit. Không thay đổi ID hoặc nhãn gốc để cải thiện kết quả.
+
+\begin{table}[H]
+\centering\caption{Quy mô và tỷ lệ tập chia chính thức trước lọc parser}\label{tab:split}
+\small\begin{tabular}{lrrrr}
+\toprule Tập & Toàn bộ & Core & Tỷ lệ Core (\%) & Vai trò \\\midrule
+Train & 36.909 & 13.080 & 68,85 & Huấn luyện, chọn mô hình \\
+Validation & 7.266 & 1.585 & 8,34 & Kiểm tra bổ sung \\
+Official Test & 8.941 & 4.332 & 22,80 & Đánh giá cuối kỳ \\\bottomrule
+\end{tabular}
+\par\footnotesize Nguồn: \repo{reports/tables/data_report/split_integrity.csv}{split\_integrity.csv}; tỷ lệ tính trên 18.997 Core URL, làm tròn hai chữ số.
+\end{table}
+
+Ba outer folds cố định được xây dựng trên Core Train đủ điều kiện bằng nhóm registrable domain. Kiểm tra ghi nhận không có giao domain giữa Train--Validation, Train--Test và Validation--Test (trên phạm vi Core audit); tập Train có 8.835 nhóm domain. Tập con dùng fitting của mỗi fold và tập holdout không dùng chung nhóm. Validation chỉ có 24 mẫu phishing, nên nhóm sử dụng nested Group CV trên Train để lựa chọn mô hình thay vì tối ưu trên một tập Validation nhỏ. Đây là biện pháp chống rò rỉ theo tên miền, không đồng nghĩa đã loại hết liên hệ theo chiến dịch hoặc nguồn thu thập.
+
+\begin{table}[H]
+\centering\caption{Ba outer folds của Core Train (đơn vị: URL hoặc nhóm domain)}\label{tab:fold}
+\small\begin{tabular}{rrrrrrr}
+\toprule Fold & Fitting & Holdout & Nhóm holdout & Benign & Phishing & Phishing (\%) \\\midrule
+0 & 8.719 & 4.359 & 2.938 & 3.668 & 691 & 15,85 \\
+1 & 8.719 & 4.359 & 2.947 & 3.668 & 691 & 15,85 \\
+2 & 8.718 & 4.360 & 2.950 & 3.668 & 692 & 15,87 \\\bottomrule
+\end{tabular}
+\par\footnotesize Benign/phishing là support của holdout. Nguồn: \repo{reports/tables/data_report/fold_summary.csv}{fold\_summary.csv}.
+\end{table}
+
+\subsection{Tiền xử lý và đặc trưng}
+Trước huấn luyện, nhóm kiểm tra schema, ID, nhãn, URL trùng, tính hợp lệ của parser và giao domain; sử dụng PSL đóng gói ngoại tuyến để xác định registrable domain. Parser cắt khoảng trắng, thêm scheme nếu thiếu chỉ để phân tích, tách host/path/query, xử lý IP và IDNA/Punycode. Trường hợp URL lỗi được báo lỗi rõ ràng; không tự gán benign. Hai mẫu bị loại do \texttt{unresolved\_domain} có bản ghi ở \repo{reports/tables/data_report/excluded_rows.csv}{excluded\_rows.csv}.
+
+\begin{table}[H]
+\centering\caption{Hợp đồng đặc trưng lexical E1 và brand E2}\label{tab:features}
+\small\begin{tabularx}{\textwidth}{p{0.29\textwidth}Y}
+\toprule Nhóm & Đặc trưng và ý nghĩa \\\midrule
+E1: chiều dài, cấu trúc & \texttt{url\_len}, \texttt{dom\_len}, \texttt{path\_len}; \texttt{is\_ip}, \texttt{subdom\_cnt}: độ dài và cấu trúc domain/path. \\
+E1: ký tự & \texttt{letter\_cnt}, \texttt{digit\_cnt}, \texttt{dot\_cnt}, \texttt{dash\_cnt}, \texttt{under\_cnt}, \texttt{slash\_cnt}, \texttt{entropy}: tần suất ký tự và entropy Shannon. \\
+E2: nhận diện thương hiệu & \texttt{brand\_in\_domain}, \texttt{brand\_in\_subdomain}, \texttt{brand\_in\_path}, \texttt{brand\_domain\_mismatch}, \texttt{brand\_typo\_score}: vị trí, không khớp domain, độ gần tên. \\
+E2: tín hiệu bổ sung & \texttt{susp\_token\_cnt}, \texttt{idna\_flag}, \texttt{homoglyph\_brand\_hit}: token đáng chú ý, IDNA và ký tự tương đồng. \\\bottomrule
+\end{tabularx}
+\par\footnotesize E2 = 12 lexical + 8 brand; thứ tự chính xác theo manifest, không đổi lúc triển khai. Nguồn: \repo{docs/mobile_feature_contract.md}{mobile\_feature\_contract.md}.
+\end{table}
+
+Entropy của chuỗi $s$ sau khi bỏ scheme được tính bằng $H(s)=-\sum_c p_c\log_2 p_c$, với $p_c$ là tần suất tương đối của ký tự $c$. Brand E2 v1 dùng reference 45 thương hiệu đã xác minh; chuỗi được gấp chữ, chuẩn hóa Unicode và tách token. Brand feature là dấu hiệu hình thức, không là kết luận website giả mạo. Giai đoạn E2 v0 với 37 brand dạng draft chỉ là thí nghiệm lịch sử.
+
+LR, SVM RBF và MLP sử dụng StandardScaler, với $z_j=(x_j-\mu_j)/\sigma_j$; các thống kê chỉ học từ fitting partition. Các mô hình cây dùng trực tiếp các cột số, không cần chuẩn hóa khoảng cách. Audit kiểm tra ID duy nhất, nối one-to-one, schema/dtype và không có NaN/Inf trong đặc trưng hợp lệ; không tự điền vector 0 khi parser thất bại. Không có bằng chứng tạo mẫu tổng hợp bằng SMOTE hay augmentation trên Train trong benchmark được trình bày; các phép biến đổi URL stress chỉ dùng kiểm tra, không trộn vào huấn luyện. Không đưa ID, nguồn, tier, split, status, scenario, abuse type hay \texttt{is\_https} vào X. Không dùng nhãn Validation/Test để fit scaler hoặc từ điển. Các thí nghiệm chuỗi sử dụng TF-IDF ký tự, token hóa, canonicalization hoặc biểu diễn neural theo từng pipeline riêng; chi tiết ở Mục~\ref{sec:models} và Mục~\ref{sec:research}.
+
+\subsection{Mất cân bằng lớp và sai lệch nguồn}
+Core Train đủ điều kiện có 15,86\% phishing, trong khi Core Validation chỉ có 1,51\%. Ngoài ra, các nguồn trong Core Train trước lọc parser phân tách hoàn toàn theo nhãn: nguồn \texttt{tinnhiemmang} cung cấp 2.076 phishing, còn \texttt{tranco}, \texttt{tranco\_vn}, \texttt{tinnhiem\_web}, \texttt{tinnhiem\_org} cung cấp benign (lần lượt 4.170, 1.813, 3.362, 1.659). Điều này gây nhiễu nguồn--nhãn: một mô hình có thể học dấu hiệu định dạng của nguồn thay vì tính chất lừa đảo. Nhóm kiểm tra class weighting, lấy mẫu cân bằng trong fitting và ngưỡng FPR thấp; không cân bằng tập holdout một cách nhân tạo.

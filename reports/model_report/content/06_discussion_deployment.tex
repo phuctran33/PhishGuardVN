@@ -1,0 +1,77 @@
+\section{Thảo luận, phân tích lỗi và triển khai}\label{sec:discussion}
+\subsection{Khả năng tổng quát hóa, overfitting và underfitting}
+Các kết quả CV trên Core Train cho thấy khả năng xếp hạng tốt hơn khi mô hình sử dụng chuỗi ký tự. Tuy nhiên khoảng cách giữa AP OOF của Teacher v2 (0,919750 ở lượt fit threshold) và AP Core Validation (0,554910) rất lớn. Có ít nhất ba nguyên nhân cần phân biệt: overfitting do cấu hình hoặc khai thác đặc điểm riêng của Train, distribution shift theo thời gian và nguồn, và sự khác biệt tỷ lệ lớp dương (15,86\% so với 1,51\%). AP nhạy với tỷ lệ lớp và không thể tách riêng nguyên nhân chỉ từ một cặp số. FastText-style có fitting loss giảm nhưng recall native bằng 0; có dấu hiệu mô hình chưa học/đạt điểm vận hành hữu ích trong ngân sách huấn luyện đã thử, không đủ kết luận underfitting toàn bộ kiến trúc.
+
+Các biện pháp nhóm đã thực hiện gồm: chia theo domain; fit scaler, vocabulary, selector và meta-model trong group CV; giới hạn lưới tham số; regularization; dropout với FT-Transformer; kiểm tra chênh lệch định dạng; canonical hóa đầu vào text; và khóa threshold từ fitting/OOF thay vì chỉnh sau khi xem Official Test. Bootstrap theo domain được dùng để mô tả độ bất định trong so sánh stacking. Những biện pháp này giảm một số nguồn sai lệch chứ không bảo đảm không còn overfitting.
+
+Kết quả Train--Test ở Bảng~\ref{tab:train-test} và đường học ở Mục~\ref{sec:curves} bổ sung hai góc nhìn. Teacher và Student có chênh lệch rõ giữa resubstitution và Test; BERT-tiny có BCE gap lớn trong held-fold, MLP có dấu hiệu loss Validation tăng sau cực tiểu, Student hard-only có gap cao hơn KD. Đây là các dấu hiệu overfitting hoặc suy giảm tổng quát hóa cần ghi nhận. FastText-style cho thấy khả năng học hạn chế trong ngân sách bốn epoch: AP thấp ngay trên fitting, accuracy gần mốc đa số. Điều đó phù hợp với underfitting trong cấu hình đã thử, không chứng minh tăng epoch sẽ giải quyết được.
+
+Tỷ lệ phishing Core lần lượt là 15,86\%, 1,51\% và 11,24\% trên Train, Validation và Test. Tất cả phishing trong Core ở cả ba tập đến từ \texttt{tinnhiemmang}; cả 487 mẫu phishing Test có dạng host-only. Đặc điểm nguồn thu thập có thể tạo tương quan giả giữa nhãn và định dạng. Kết quả Test phản ánh PhishVN tại các điểm vận hành đã khóa, không phải kiểm định độc lập mọi chiến dịch phishing thực tế. Cần đánh giá thêm trên tập thu thập ngoài nguồn hiện tại nếu muốn kết luận tổng quát hơn. \cite{evidence,testfinal}
+
+\subsection{Phân tích trường hợp dự đoán sai}
+Nhóm đã lưu phân tích 79 trường hợp sai của Teacher v2, gồm 23 trên Core Validation và 56 trên external pilot. Trên Validation, cả 9 FN và 14 FP đều không có tín hiệu reference brand. Trên external, 20/55 FN có brand trong subdomain, 21/55 có mismatch, 1/55 near-match, 32/55 không có tín hiệu reference; các nhóm có thể chồng lấp. Các thống kê này chỉ là liên hệ quan sát, không chứng minh đặc trưng gây lỗi. \cite{errors}
+
+\begin{table}[H]
+\centering\caption{Một số lỗi Teacher v2 đã lưu và giả thuyết giải thích}\label{tab:errors}
+\small\begin{tabularx}{\textwidth}{p{.31\textwidth}p{.14\textwidth}Y}
+\toprule URL đã vô hiệu hóa liên kết & Lỗi / score & Quan sát và giả thuyết \\\midrule
+fuguohengxing589629[.]com & Val FP / .942724 & Chuỗi tên miền dài, có nhiều chữ số; có thể giống mẫu nguy cơ đã học, cần kiểm tra margin và E2. \\
+m[.]kone365[.]com & Val FN / .356198 & Host ngắn và không có tín hiệu reference; thông tin cấu trúc có thể chưa đủ phân biệt lớp dương. \\
+acb[.]chamsoc-the-uudaikhachhang-tructuyen[.]com[.]vn & External FN / .585974 & Dấu hiệu brand xuất hiện trong chuỗi nhưng score dưới ngưỡng; dạng host-only và phân phối nguồn khác có thể ảnh hưởng. \\
+www[.]co-opbank[.]vn & External FP / .943176 & Near-match thương hiệu và dấu gạch nối có thể bị mô hình diễn giải như mẫu lừa đảo; nhãn tham chiếu của pilot là benign. \\
+\bottomrule\end{tabularx}
+\par\footnotesize Nguồn URL, loại lỗi và score: \cite{errors}. Giải thích là giả thuyết dựa trên chuỗi URL, không xác minh nội dung website và không phải SHAP/attribution nhân quả.
+\end{table}
+
+Ablation E2 cũng ghi nhận ví dụ sửa đúng FN thành TP như \texttt{quatangshopeevn[.]com}; đồng thời có mẫu TN thành FP như \texttt{vnpayment[.]vn} và TP thành FN như \texttt{vaynganhang24hbldv[.]com}. Các trường hợp này minh họa rằng tăng đặc trưng thương hiệu không luôn làm kết quả tốt hơn. Validation FP gồm 13 mẫu Tranco và 1 Tranco VN, còn FN thuộc nguồn tinnhiemmang; sự phụ thuộc nguồn cần được lưu ý. Các URL trong báo cáo được trình bày dạng defanged để tránh tạo liên kết truy cập trực tiếp. \cite{ablation,errors}
+
+\subsection{Lỗi trên Official Test}
+Teacher v2 có 341 dự đoán sai (24 FP, 317 FN). 19/24 FP thuộc Tranco. Trong 92 phishing có tín hiệu reference brand, 32 bị bỏ sót (FNR 34,78\%); trong 395 phishing không có tín hiệu, 285 bị bỏ sót (FNR 72,15\%). Hai nhóm có thể khác phân phối và độ khó, không thể suy ra tín hiệu thương hiệu trực tiếp gây ra chênh lệch. Nhóm giữ toàn bộ dữ liệu và ngưỡng, chỉ phân tích sau đánh giá.
+\begin{table}[H]
+\centering\caption{Ví dụ lỗi Teacher v2 trên Official Test tại ngưỡng 0,6945740701}\label{tab:testerrors}
+\small\begin{tabularx}{\textwidth}{p{.25\textwidth}p{.15\textwidth}Y}
+\toprule Host (defanged) & Lỗi / score & Quan sát và giả thuyết \\\midrule
+skyeye[.]com[.]vn & FN / 0,000282 & Host-only, không có reference signal; cấu trúc ngắn có thể thiếu thông tin để phân biệt. \\
+vib-care[.]com & FN / 0,155813 & Brand trong domain và mismatch đều bật, nhưng score dưới ngưỡng; một tín hiệu đơn lẻ không đủ quyết định. \\
+jjlxoi[.]cn & FP / 0,988335 & Benign theo nhãn Silver của Tranco; không có reference signal. Có thể chuỗi ký tự tương tự các mẫu nguy cơ đã học. \\
+giaohangtietkiem[.]vn & FP / 0,768099 & Benign theo nhãn Gold, brand và mismatch bật; cần xem ngữ cảnh benign và độ bao phủ reference. \\
+\bottomrule\end{tabularx}
+\par\footnotesize Nguồn: \repo{reports/tables/official_test/error_examples.csv}{error\_examples.csv} và \repo{reports/tables/official_test/error_strata.csv}{error\_strata.csv}. Nhãn là nhãn dataset, không xác minh trực tiếp nội dung trang; giải thích là giả thuyết, không phải attribution nhân quả.
+\end{table}
+
+Để cải thiện, hướng nghiên cứu tiếp theo là mở rộng reference có kiểm chứng, bổ sung dữ liệu đại diện các chiến dịch mới, đánh giá theo nguồn và nhóm lỗi, kiểm tra domain/campaign leakage, theo dõi drift, phân tích điểm từng nhánh và thử calibration trên tập phù hợp riêng. Không dùng Official Test cho những vòng điều chỉnh này. Với external host-only, cần thu thập URL đầy đủ khi hợp lệ thay vì cố suy luận path/query không được quan sát.
+
+\subsection{Triển khai trên Web, tiện ích Chrome và Android}
+Nhóm đối chiếu 25.992 dự đoán của sáu mô hình trên 4.332 URL, 165 kết quả theo fold và 3.762 điểm đo từ 41 lần chạy chẩn đoán \cite{evidence}.
+Ở phiên bản \texttt{cce6946}, Web và tiện ích Chrome gửi URL đến API để chạy Teacher Stacking v2. Android nạp mô hình trực tiếp từ gói ứng dụng. Student MLP int8 là lựa chọn mặc định trên Android, còn Teacher v2 là tùy chọn ngoại tuyến. Sự khác biệt này ảnh hưởng đến kết quả người dùng nhận được vì hai mô hình có cách biểu diễn và ngưỡng phân loại riêng. Các phiên bản đều phân tích chuỗi URL mà không tự truy cập trang đích \cite{product}.
+
+\begin{table}[H]
+\centering\caption{Kết quả kiểm thử tích hợp ở giai đoạn nghiên cứu}
+\small\begin{tabularx}{\textwidth}{p{.31\textwidth}Y}\toprule Hạng mục & Kết quả có bằng chứng \\\midrule
+Python/Web API & Parity Python--HTTP 10/10, tolerance $10^{-12}$; browser 18 checks không lỗi/mạng theo báo cáo tuần 7; Flutter web 47 tests passed \\
+Android Flutter & Flutter analyze không phát hiện vấn đề; 57/57 tests passed \\
+Teacher Android & 41/41 fixture Python parity, tolerance $10^{-6}$; gồm 25 phishing và 16 benign \\
+Student export & Parity trên 13.078 Core Train: max error $2,22\cdot10^{-16}$, không khác quyết định trong phép kiểm tra export \\
+Student Android QA & 54 URL và 9 input bị reject được ghi nhận trong QA; không đồng nhất với parity toàn bộ dữ liệu trên thiết bị vật lý \\
+Ngoại tuyến & Thử nghiệm trên máy giả lập ở tuần 7, trước khi đổi mô hình mặc định trên Android \\
+\bottomrule\end{tabularx}
+\par\footnotesize Nguồn: \cite{student,mobile,webqa}. Các phép đo này phản ánh phiên bản tại thời điểm kiểm thử.
+\end{table}
+
+\begin{table}[H]
+\centering\caption{Benchmark suy luận Android emulator (ms, Pixel 6 AVD, API 35, arm64)}
+\small\begin{tabular}{llrr}\toprule Mô hình & Nhóm URL & p50 & p95 \\\midrule
+Teacher & Benign & .102 & .460 \\
+Teacher & Phishing & .195 & .904 \\
+Student & Benign & .036 & .059 \\
+Student & Phishing & .318 & 1.063 \\\bottomrule\end{tabular}
+\par\footnotesize Nguồn: \cite{mobile}. Không suy rộng thành benchmark thiết bị vật lý, không so trực tiếp với desktop batch 16/128.
+\end{table}
+
+Trong phép đo trên máy giả lập, Student có độ trễ p95 thấp hơn Teacher đối với URL lành tính (0,059 so với 0,460 ms) nhưng cao hơn đối với URL phishing (1,063 so với 0,904 ms). Dung lượng tệp nhỏ hơn vì thế chưa đủ để dự đoán tốc độ suy luận. Cần đo lại trên điện thoại thật với cùng dữ liệu, thời gian khởi động và điều kiện chạy trước khi suy rộng kết quả.
+
+\clearpage
+\section{Kết luận}
+Trên 4.332 URL thuộc tập Core Test, Teacher Stacking v2 đạt AP 0,7738 và ROC-AUC 0,9506, cao nhất trong sáu mô hình. Ở ngưỡng đã chọn, Teacher chỉ cảnh báo nhầm 24 trong 3.845 URL lành tính nhưng bỏ sót 317 trong 487 URL phishing. Nếu ưu tiên giảm số ca bỏ sót, LR cân bằng lớp phát hiện thêm 224 URL phishing so với Teacher, đồng thời tạo thêm 665 cảnh báo nhầm.
+
+Student int8 đạt AP 0,7137 và recall 32,44\%. Gói mô hình nhỏ hơn giúp triển khai Student ngoại tuyến trên Android, song người dùng cần hiểu rằng kết quả âm tính chưa bảo đảm URL an toàn. Cả 487 URL phishing trong tập Test đều chỉ có tên máy chủ và đến từ cùng một nguồn. Để đánh giá khả năng phát hiện các chiến dịch mới, nhóm cần một tập độc lập có nhiều nguồn, đường dẫn và tham số truy vấn. Nhóm giữ nguyên ngưỡng đã công bố để bảo toàn giá trị của lần đánh giá này.

@@ -1,0 +1,184 @@
+\section{Teacher Stacking và Student trên Android}\label{sec:release}
+\subsection{Nghiên cứu stacking và quyết định chọn Teacher}
+Teacher v2 được nghiên cứu để kết hợp tín hiệu của chuỗi URL đã canonical hóa với 20 đặc trưng E2 tính từ URL gốc. Stacking được huấn luyện theo hai tầng: tạo dự đoán OOF của các mô hình cơ sở bằng group CV trong phần fitting, sau đó học meta-learner trên những dự đoán OOF này. Khi suy luận outer holdout, các mô hình cơ sở và meta-learner chỉ được học từ phần fitting. Không đưa score in-sample của mẫu holdout vào tập huấn luyện meta. Phương pháp dựa trên stacked generalization \cite{wolpert,stacking}.
+
+\begin{figure}[H]
+\centering\includegraphics[width=.98\textwidth]{img/teacher_architecture.pdf}
+\caption{Luồng Teacher stacking v2: hai nhánh đầu vào, meta LR và ngưỡng phát hành; nhánh E2 không nhận chuỗi canonical thay thế URL gốc.}\label{fig:teacher}
+\end{figure}
+
+\begin{table}[H]
+\centering\caption{Benchmark stacking: 11 pipeline trên ba outer folds}\label{tab:stack}
+\small\begin{tabular}{lrrrrrr}
+\toprule Pipeline & AP & Prec. & Recall & FPR (\%) & F1 & MiB \\\midrule
+Stack HistGB + Extra Trees & .9311 & .9031 & .8134 & 1.64 & .8559 & 30.89 \\
+Stack LightGBM & .9309 & .8986 & .8158 & 1.74 & .8552 & 2.10 \\
+\textbf{Stack HistGB (chọn)} & \textbf{.9307} & .8989 & .8182 & 1.74 & .8566 & 1.62 \\
+Stack HistGB + LightGBM & .9306 & .8999 & .8149 & 1.71 & .8553 & 2.63 \\
+Stack Extra Trees & .9304 & .8990 & .8110 & 1.72 & .8527 & 30.36 \\
+Hybrid SVM & .9277 & .9161 & .7898 & 1.36 & .8483 & 1.09 \\
+Stack hybrid & .9272 & .8828 & .8129 & 2.04 & .8464 & 2.18 \\
+Raw SVM & .9256 & .9281 & .7777 & 1.14 & .8463 & 1.08 \\
+Canonical wide SVM & .9229 & .9094 & .7816 & 1.47 & .8405 & 1.09 \\
+Canonical SVM & .9193 & .9203 & .7691 & 1.25 & .8379 & 1.05 \\
+HistGB & .7234 & .8272 & .5015 & 1.97 & .6242 & .53 \\
+\bottomrule\end{tabular}
+\par\footnotesize Nguồn: \repo{reports/tables/stacking/summary.csv}{stacking/summary.csv} và \cite{stacking}; chỉ số native, kích thước trung bình mô hình CV, không phải tệp phát hành.
+\end{table}
+Nghiên cứu gồm 53 cấu hình và 585 fit thành công (552 fit benchmark, 33 fit ứng viên), 143.858 dòng dự đoán OOF cho 11 pipeline. Stack HistGB đạt AP 0,930667 và F1 native 0,856647. Stack HistGB+Extra Trees có AP cao hơn 0,000464 nhưng kích thước trung bình khoảng 30,89 MiB so với 1,62 MiB; mức chênh AP nhỏ không đủ thuyết phục để tăng chi phí. Stack LightGBM có AP cao hơn 0,000183, song cũng lớn hơn. Teacher được chọn không phải vì đạt AP lớn nhất tuyệt đối, mà vì đánh đổi giữa AP, recall, tính ổn định định dạng và kích thước.
+
+\begin{table}[H]
+\centering\caption{Chênh lệch AP và khoảng tin cậy 95\% của paired domain bootstrap (2.000 lần)}
+\small\begin{tabular}{lrrr}\toprule So sánh & Chênh AP & Cận dưới & Cận trên \\\midrule
+Stack HistGB $-$ raw SVM & .005039 & -.000570 & .011136 \\
+Stack HistGB+Extra $-$ Stack HistGB & .000464 & -.000339 & .001413 \\
+Stack LightGBM $-$ Stack HistGB & .000183 & -.000500 & .000933 \\\bottomrule\end{tabular}
+\par\footnotesize Nguồn: \cite{stacking}. Khoảng tin cậy đều chứa 0; chưa đủ bằng chứng kết luận AP vượt trội một cách thống kê.
+\end{table}
+
+\subsection{Kiểm tra độ ổn định trước thay đổi định dạng}
+Trên các phép thử stress đã lưu, raw SVM giảm recall native từ 77,77\% xuống 25,41\% khi thêm HTTPS và 3,23\% khi viết hoa host. Stack HistGB giữ recall native 81,82\% và không đổi nhãn với hai phép thử trên cũng như bỏ scheme; điểm số có thể thay đổi, ví dụ mức thay đổi tối đa 0,138192 khi viết hoa host. Kết quả hỗ trợ lựa chọn canonicalization và hai nhánh bổ sung cho nhau. Đây là chẩn đoán biến đổi định dạng có kiểm soát, không phải kiểm chứng rằng mọi URL biến đổi đều tương đương về nội dung, cũng không phải chứng nhận chống mọi cách né mô hình. \cite{stacking}
+
+\subsection{Cấu hình Teacher stacking v2 đã khóa}
+\begin{table}[H]
+\centering\caption{Hợp đồng mô hình Teacher phát hành}\label{tab:teacherconfig}
+\small\begin{tabularx}{\textwidth}{p{.28\textwidth}Y}\toprule Thành phần & Giá trị \\\midrule
+Phiên bản & \texttt{teacher-stacking-v2}, dùng trên Web và tiện ích Chrome \\
+Nhánh canonical & TF-IDF char 2--5; max features 100.000; vocab thực tế 37.106; min\_df=2; sublinear TF, L2 norm; Linear SVM $C=1$ \\
+Nhánh E2 & 20 đặc trưng; HistGB 300 iteration; tốc độ học 0,05; max\_leaf\_nodes=15; min\_samples\_leaf=20; L2=0; early stopping tắt \\
+Meta-learner & StandardScaler + Logistic Regression $C=0,1$, hai score đầu vào \\
+Quy tắc quyết định & Phishing khi score $\geq 0,6945740700635259$ \\
+Ngưỡng mục tiêu & FPR 1\% trên pooled Core Train group OOF đã fit riêng cho threshold \\
+Runtime / kích thước & CPython 3.11 (3.11.7 ở môi trường khóa); bundle 2.130.586 byte \\
+\bottomrule\end{tabularx}
+\par\footnotesize Nguồn: \repo{configs/teacher_lock.json}{teacher lock}, \cite{release,stacking}; \repo{artifacts/teacher_v2_android/manifest.json}{Android Teacher manifest}. Linear SVM có 37.106 hệ số và 1 bias, meta LR có 2 hệ số và 1 bias; cây lưu cấu trúc node thay vì số tham số dense.
+\end{table}
+
+Gọi $s_1$ là margin của Linear SVM từ canonical URL, $s_2$ là score xác suất lớp dương của HistGB từ E2. Với $\tilde s_i=(s_i-\mu_i)/\sigma_i$ và các tham số meta học từ OOF, score của Teacher có dạng $\sigma(b+w_1\tilde s_1+w_2\tilde s_2)$. Nhóm lựa chọn ngưỡng sao cho phù hợp ngân sách FP trên OOF của phần huấn luyện; ngưỡng cố định khi đánh giá Validation/external. Score meta chưa được hiệu chuẩn như xác suất rủi ro ngoài thực tế. Nhóm giữ nguyên trọng số đã chọn khi triển khai Teacher.
+
+\begin{table}[H]
+\centering\caption{So sánh điểm vận hành native và ngưỡng fitting mục tiêu FPR 1\% (outer CV)}
+\small\begin{tabular}{lrrrr}\toprule Mô hình & \multicolumn{2}{c}{Native (\%)} & \multicolumn{2}{c}{Mục tiêu 1\% (\%)} \\
+ & Recall & FPR & Recall & FPR \\\midrule
+Raw SVM & 77.77 & 1.14 & 75.89 & 0.87 \\
+Canonical wide SVM & 78.16 & 1.47 & 75.07 & 1.05 \\
+Canonical SVM & 76.91 & 1.25 & 74.16 & 0.98 \\
+Hybrid SVM & 78.98 & 1.36 & 75.36 & 0.96 \\
+Stack HistGB & 81.82 & 1.74 & 75.55 & 1.07 \\
+Stack LightGBM & 81.58 & 1.74 & 75.41 & 1.04 \\
+Stack HistGB+Extra & 81.34 & 1.64 & 75.46 & 1.02 \\
+\bottomrule\end{tabular}
+\par\footnotesize Nguồn: \cite{stacking}. Ngưỡng được ước lượng trong fitting của mỗi fold; giá trị thực đạt trên holdout có thể khác 1\%.
+\end{table}
+
+\subsection{Kết quả Teacher trên các tập đã đánh giá}
+\begin{table}[H]
+\centering\caption{Teacher v2: kết quả Train OOF, Validation, external pilot và Official Test}\label{tab:evaluation}
+\small\begin{tabular}{lrrrrrr}
+\toprule Tập & N & AP & Accuracy & Precision & Recall & F1 \\\midrule
+Train OOF (fit threshold) & 13.078 & .919750 & .9451 & .930203 & .706847 & .803288 \\
+Core Validation & 1.585 & .554910 & .9855 & .517241 & .625000 & .566038 \\
+External pilot (eligible) & 99 & .981343 & .4343 & .973684 & .402174 & .569231 \\
+Official Test & 4.332 & .773794 & .9213 & .876289 & .349076 & .499266 \\
+\bottomrule\end{tabular}
+\par\footnotesize Official Test dùng gói Teacher phát hành và ngưỡng đã khóa (xem Mục~\ref{sec:testfinal}). Nguồn: \cite{testfinal}, \repo{reports/tables/stacking/candidate/evaluation.json}{evaluation.json}, \cite{release,stacking}. Accuracy được tính lại từ confusion counts; OOF dùng để chọn threshold nên không phải đánh giá độc lập.
+\end{table}
+\begin{table}[H]
+\centering\caption{Số dự đoán theo từng loại và FPR của Teacher v2 (đơn vị: URL)}
+\small\begin{tabular}{lrrrrr}\toprule Tập & TN & FP & FN & TP & FPR (\%) \\\midrule
+Train OOF & 10.894 & 110 & 608 & 1.466 & 0.9996 \\
+Core Validation & 1.547 & 14 & 9 & 15 & 0.8969 \\
+External pilot & 6 & 1 & 55 & 37 & 14.2857 \\
+Official Test & 3.821 & 24 & 317 & 170 & 0.6242 \\
+\bottomrule\end{tabular}
+\end{table}
+\begin{figure}[H]
+\centering\includegraphics[width=.98\textwidth]{img/confusion.pdf}
+\caption{Ma trận nhầm lẫn Teacher v2 trên ba tập nghiên cứu trước đánh giá cuối kỳ (Train OOF, Validation và external); hàng là nhãn thật, cột là nhãn dự đoán. Ma trận Official Test xem Hình~\ref{fig:testcm}.}\label{fig:confusion}
+\end{figure}
+Trên Validation, Teacher phát hiện 15/24 phishing và bỏ sót 9; cảnh báo nhầm 14/1.561 benign. Accuracy 98,55\% cần được đọc cùng recall 62,5\%, vì lớp benign chiếm phần lớn. External pilot gồm 167 ứng viên, 99 đủ điều kiện (92 phishing và 7 benign), 68 pending không đưa vào mẫu số. Pilot sử dụng hostname lịch sử đã được đối chiếu tài liệu; báo cáo dữ liệu ghi nhận 99 human-checked theo xác nhận của reviewer, không phải một lần kiểm tra độc lập mới. Pilot khác phân phối và dạng đầu vào của Core; AP cao không có nghĩa threshold phát hành phù hợp. 37/92 phishing được phát hiện, 55 bị bỏ sót; FPR 1/7 rất nhạy với một mẫu. Không kết luận external là tập kiểm thử độc lập đại diện production.
+
+Teacher v1 raw SVM trước đây đạt Validation AP 0,4011, recall 13/24, FP 31, FN 11 và F1 0,3824; trên external pilot tương ứng recall 29/92, FP 1/7, FN 63 và F1 0,4754. Teacher v2 đạt recall và F1 cao hơn trên hai tập đã lưu nhưng so sánh có khác biệt về cấu hình và chính sách ngưỡng; đây không phải chứng minh nhân quả của riêng stacking. Tệp \repo{reports/tables/teacher_release/evaluation.json}{teacher\_release/evaluation.json} chứa kết quả lịch sử v1, không được dùng nhầm cho v2.
+
+\subsection{Nghiên cứu Knowledge Distillation và Student MLP int8}
+Nhóm xây dựng Student để giảm dung lượng lưu trữ và cho phép suy luận ngoại tuyến trên Android. Nhóm nghiên cứu cả hard-label và knowledge distillation (KD). Thử nghiệm ban đầu cho TF-IDF 8.192 + LR cho thấy AP Validation lần lượt 0,292578 (hard) và 0,304568 (KD, $\alpha=0,5$), cùng recall 8/24 tại điểm vận hành đã chọn; FP lần lượt 14 và 13. Đây là kết quả development có tuning ngưỡng trên Validation và teacher targets in-sample, không phải kết quả độc lập của Student MLP hiện hành. Tài liệu cũng đề cập hướng Student LightGBM; không có đủ bảng benchmark phát hành tương ứng trên main để gán số liệu cho hướng đó. \cite{studenthistory}
+
+Student hiện hành là \texttt{student-mlp-kd-int8-v1}, một MLP sparse trên TF-IDF canonical char 3--5. Vocabulary tối đa 4.096, min\_df=2, sublinear TF, L2 norm, giữ chữ hoa/thường và fit vocabulary trên Core. Kiến trúc 4.096 đầu vào $\rightarrow$ 64 ReLU $\rightarrow$ 1 logit $\rightarrow$ sigmoid. Số tham số dense là $(4096+1)\cdot64+65=262.273$ (gồm bias). Lớp đầu lưu 262.144 mã trọng số int8 và scale theo từng neuron, bias/đầu ra vẫn lưu float; từ vựng và IDF là dữ liệu tiền xử lý, không phải tham số neural. \cite{student,kd}
+
+\begin{figure}[H]
+\centering\includegraphics[width=.97\textwidth]{img/student_architecture.pdf}
+\caption{Luồng chưng cất Teacher--Student và suy luận Android. Các teacher scores chỉ dùng trong huấn luyện Student; thiết bị không cần gọi Teacher API.}\label{fig:student}
+\end{figure}
+
+\begin{table}[H]
+\centering\caption{Cấu hình huấn luyện và xuất artifact Student hiện hành}
+\small\begin{tabularx}{\textwidth}{p{.29\textwidth}Y}\toprule Thành phần & Giá trị \\\midrule
+Dữ liệu & 13.078 Core Train, 8.192 Bronze được chọn; Bronze không coi là ground truth chất lượng Core \\
+Soft targets & $q_c=(1-\alpha)y+\alpha s_T$ với $\alpha=0,9$; $q_b=s_T$ cho Bronze \\
+Trọng số mẫu & Core 1; Bronze mỗi mẫu $0,25\cdot13.078/8.192$; tổng trọng số Bronze bằng 25\% tổng Core \\
+Huấn luyện & Seed 49; Adam, tốc độ học 0,003; batch 128, 384 steps; dropout 0 \\
+Xuất model & Lớp đầu int8; chuẩn hóa và suy luận theo hợp đồng; artifact gzip 283.334 byte \\
+Ngưỡng & $s_S\geq0,72961075$; sigmoid chưa calibration \\
+\bottomrule\end{tabularx}
+\par\footnotesize Nguồn: \cite{student}; \repo{scripts/prepare_android_mlp.py}{prepare\_android\_mlp.py}. Mã huấn luyện được khóa tại revision nghiên cứu \texttt{8389b37} và truy vết trong \cite{evidence}. Adam có $\beta_1=0,9$, $\beta_2=0,999$, $\epsilon=10^{-8}$; không dùng scheduler, dropout, dừng theo Validation hay class weighting bổ sung.
+\end{table}
+Objective KD nhị phân thực tế là BCE có trọng số:
+\[\mathcal L_{KD}=\frac{\sum_i w_i\mathcal{L}(q_i,s_S(x_i))}{\sum_i w_i}.\] Đây là weighted BCE chia cho tổng trọng số, theo cấu hình nguồn khóa tại \texttt{8389b37}. Teacher theo từng outer fitting fold tạo soft targets cho nghiên cứu Group CV; Teacher full-Train tạo targets cho lần fit full-Train. Không dùng nhiệt độ distillation hay scheduler riêng. \cite{evidence,kd}
+
+\begin{table}[H]
+\centering\caption{Kết quả pooled Core Train group OOF tại ngưỡng đã fit, Teacher và Student int8}
+\small\begin{tabular}{lrrrrrr}\toprule Mô hình & AP & Precision & Recall & F1 & FPR (\%) & Accuracy \\\midrule
+Teacher v2 & .919750 & .930203 & .706847 & .803288 & .9996 & .9451 \\
+Student int8 & .901515 & .927869 & .682257 & .786330 & .9996 & .9412 \\
+\bottomrule\end{tabular}
+\par\footnotesize Student: TN=10.894, FP=110, FN=659, TP=1.415; N=13.078. Nguồn: \cite{student,stacking}. Threshold lựa chọn từ OOF; không suy diễn là Official Test hoặc phép so sánh độc lập.
+\end{table}
+Student giảm AP 0,018235 và recall khoảng 2,46 điểm phần trăm so với kết quả OOF mô tả của Teacher, ở FPR thực đạt giống nhau 110/11.004. Tệp gzip Student khoảng 7,52 lần nhỏ hơn bundle Teacher (giảm khoảng 86,7\% theo số byte), nhưng đây là hai định dạng lưu khác nhau, không phải tỷ lệ RAM hoặc latency. Artifact Student int8 hiện hành đã được chấm trên Official Test (Mục~\ref{sec:testfinal}); các lần chạy lại float32/int8 trên Validation được trình bày riêng dưới đây. Student là mô hình mặc định trên Android ở phiên bản tích hợp \cite{product}.
+
+
+\subsection{Đối chứng chưng cất và lượng tử hóa}\label{sec:kdextra}
+Trong nghiên cứu Student, nhóm đối chiếu cùng kiến trúc sparse MLP và ngân sách huấn luyện giữa hard-only (A), Core KD (B), Bronze hard (C) và Bronze soft KD (D). Các nghiên cứu mở rộng khảo sát width 16/32/64 và tốc độ học 0,0015/0,003/0,006 cho đối chứng hard-only; đánh giá trên ba domain folds và các seed 49--51. Bảng dưới đây dùng mean-fold AP từ các lần fit lịch sử, không phải pooled AP tại ngưỡng đã chọn hay kết quả Test.
+\begin{table}[H]
+\centering\caption{Đối chứng Student sparse MLP trên các fold phát triển}\label{tab:kdcompare}
+\small\begin{tabular}{lrr}\toprule Cấu hình & Mean-fold AP & Chênh AP của D \\\midrule
+A: hard-only, cùng width & .888441 & .013620 \\
+B: Core KD & .893479 & .008582 \\
+C: Bronze hard & .895523 & .006538 \\
+A: hard-only, lưới mở rộng & .894608 & .007453 \\
+D: Bronze soft KD (chọn) & .902061 & -- \\
+\bottomrule\end{tabular}
+\par\footnotesize Nguồn: \repo{reports/tables/student_kd/historical_kd_effect.csv}{historical\_kd\_effect.csv}. Ba folds, ba seed; cùng dữ liệu Core và các điều kiện đối chứng tương ứng.
+\end{table}
+Chênh AP B--A là 0,005038; D--B là 0,008582, cho thấy việc đưa soft targets vào Core và việc bổ sung Bronze có liên hệ với cải thiện xếp hạng. D--A có khoảng tin cậy paired domain bootstrap 95\% [0,009427; 0,017897]; D--C là [0,004548; 0,008736]. So sánh D với B thay đổi cả nguồn lẫn số mẫu, do đó không thể quy toàn bộ chênh lệch cho cách làm mềm nhãn. Các fold đã được dùng trong quá trình phát triển, nên kết quả không phải xác nhận độc lập trên Test. \cite{evidence}
+
+Ngoài MLP, nhóm thử Student byte-CNN nhận chuỗi tối đa 128 byte UTF-8, embedding 257 hàng, Conv1D kernel 5, masked global max pooling và một đầu ra sigmoid. Profile nhỏ dùng embedding 6, 16 kênh, 2.055 tham số; profile lớn dùng embedding 8, 24 kênh, 3.065 tham số, ReLU và không dropout. Nhóm đối chứng này nghiên cứu khả năng giảm tham số và không phải mô hình mặc định.
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=3mm, every node/.style={font=\scriptsize}, box/.style={draw,rounded corners=2pt,align=center,minimum height=10mm,inner sep=3pt,text width=22mm}]
+\node[box] (b) {UTF-8 byte IDs\\128 vị trí};
+\node[box,right=of b] (e) {Embedding\\257 $\times$ 6/8};
+\node[box,right=of e] (c) {Conv1D + ReLU\\kernel 5\\16/24 kênh};
+\node[box,right=of c] (m) {Masked global\\max pooling};
+\node[box,right=of m] (o) {Dense 1\\sigmoid};
+\foreach \x/\y in {b/e,e/c,c/m,m/o}{\draw[-{Stealth[length=2mm]}] (\x) -- (\y);}
+\end{tikzpicture}
+\caption{Kiến trúc hai profile Student byte-CNN đã khảo sát (nhỏ/lớn). Nguồn: \repo{reports/tables/ml_evidence/architecture.csv}{architecture.csv}.}
+\end{figure} Sơ đồ và đường học chi tiết được lưu tại \repo{reports/figures/ml_evidence/architectures.svg}{sơ đồ kiến trúc} và \repodir{reports/figures/learning_curves/}{thư mục đường học}. 
+
+\begin{figure}[H]
+\centering\includegraphics[width=.96\textwidth]{img/replay_student.pdf}
+\caption{Student Bronze KD: BCE nhãn thật, Accuracy và AP của Core fitting/held-fold, cùng objective KD có trọng số trên fitting (panel riêng). Trung bình ba replay folds, ghi tại bước 1 và mỗi 32 bước optimizer. Nguồn: \repo{reports/tables/learning_curves/student.csv}{student.csv}.}\label{fig:studentcurve}
+\end{figure}
+BCE nhãn thật Train giảm từ 0,6754 xuống 0,0784; Validation giảm từ 0,6776 xuống 0,1468. AP Validation tăng từ 0,3204 lên 0,9010; cuối ngân sách, AP fitting cao hơn khoảng 0,0743. Các bước sau 192 cải thiện chậm hơn và có dao động nhẹ; ba fold có gap BCE cuối 0,0503--0,0842. Hard-only có gap BCE lớn hơn (0,1006--0,1463), phù hợp với tín hiệu regularization từ KD nhưng chưa chứng minh hiệu quả ngoài phân phối này. Đường weighted objective KD không so trực tiếp với BCE nhãn thật. Không chọn lại số bước từ kết quả Test.
+
+Lượng tử hóa ma trận trọng số đầu tiên theo từng hidden unit $j$: $s_j=\max_i|w_{ij}|/127$, mã $q_{ij}=\mathrm{round}(w_{ij}/s_j)$ trong miền int8; suy luận xấp xỉ $w_{ij}\simeq s_j q_{ij}$. Ma trận đầu có 262.144 mã int8, phần còn lại giữ số thực; các scale và vocabulary vẫn cần lưu. Các gói OOF giảm 69,65--70,39\% so với bản đối chứng cùng dạng lưu, agreement quyết định 99,98--100\%. Gói phát hành có 283.334 byte gzip. Không đồng nhất byte trọng số thô (1.049.092 byte float32 toàn mạng) với kích thước gói nén.
+\begin{table}[H]
+\centering\caption{Đối chiếu float32/int8 trên cùng 1.585 mẫu Official Validation của hai replay}
+\small\begin{tabularx}{\textwidth}{Yrrrr}
+\toprule Replay & AP float32 & AP int8 & Max $|\Delta s|$ & Agreement \\\midrule
+Refit vocabulary & .320283 & .320029 & .001600 & 100\% \\
+Vocabulary phát hành & .294410 & .294735 & .001489 & 100\% \\
+\bottomrule\end{tabularx}
+\par\footnotesize Nguồn: \repo{reports/tables/student_kd/quantization_validation.json}{quantization\_validation.json}. Cùng ngưỡng 0,72961075 trong từng replay; mỗi cặp có TN=1.540, FP=21, FN=14, TP=10.
+\end{table}
+Refit vocabulary lệch 78 thuật ngữ theo hiệu đối xứng so với gói phát hành; chênh score tối đa 0,24222, hai quyết định khác. Giữ đúng vocabulary phát hành giảm chênh tối đa còn 0,00073 và khớp cả 1.585 quyết định với gói phát hành, nhưng trọng số vẫn không byte-identical. Do đó đây là chẩn đoán tái lập, không phải khẳng định hai checkpoint giống nhau. Official Test dùng chính gói int8 phát hành, không dùng replay. \cite{evidence,testfinal}

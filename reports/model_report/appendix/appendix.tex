@@ -1,0 +1,15 @@
+\section{Nguồn tài nguyên và khả năng tái lập}
+\begin{table}[H]
+\centering\caption{Chỉ mục dữ liệu thực nghiệm theo giai đoạn}
+\small\begin{tabularx}{\textwidth}{p{.29\textwidth}Y}
+\toprule Nội dung & Tài nguyên trên phiên bản \texttt{cc6587f} \\\midrule
+Dữ liệu và chia tập & \repo{reports/data_report_final.md}{Báo cáo dữ liệu}; \repo{reports/tables/ml_evidence/split_populations.csv}{split populations}; \repo{reports/tables/ml_evidence/source_format_label.csv}{source/format/label} \\
+Mô hình số và E1/E2 & \repo{reports/tables/04_cv_summary.csv}{baseline}; \repo{reports/tables/06_comparison.csv}{ablation}; \repo{reports/tables/week6/comparison.csv}{E2 v1} \\
+Biểu diễn URL & \repo{reports/tables/url_research/comparison.csv}{comparison}; \repo{reports/tables/url_research/fit_ledger.csv}{fit ledger} \\
+Kiến trúc và đường học & \repo{reports/tables/ml_evidence/architecture.csv}{architecture}; \repo{reports/tables/ml_evidence/training_config.json}{training config}; \repodir{reports/tables/learning_curves/}{CSV/JSON đường học}; \repodir{reports/figures/learning_curves/}{SVG đường học theo từng fold} \\
+Teacher và Student & \repodir{reports/tables/stacking/}{stacking}; \repodir{reports/tables/student_kd/}{KD, quantization}; \href{https://github.com/phuctran33/PhishGuardVN/tree/8389b371728d4aab8246c0cf9606eb788a8e0365}{archive Student khóa} \\
+Official Test & \repodir{reports/tables/official_test/}{Freeze, audit, predictions, metrics, PR/ROC, lỗi}; \repodir{reports/figures/official_test/}{hình đánh giá} \\
+Kiểm chứng & \repo{docs/ml_evidence_handoff.md}{Lệnh tái lập}; \repo{reports/tables/ml_evidence/verification.json}{verification.json} \\
+\bottomrule\end{tabularx}
+\end{table}
+Môi trường kiểm chứng dùng CPython 3.11 và các thư viện phụ thuộc được ghi trong \repo{requirements-teacher.txt}{requirements-teacher.txt}; sử dụng extras research, teacher, api và test khi cần. Archive Student tại revision \texttt{8389b37} chứa mã huấn luyện gốc; scripts replay sử dụng worktree riêng và không sửa mô hình phát hành. Hướng dẫn kiểm chứng ở \cite{evidence} cung cấp các lệnh tái tính metrics từ predictions, tái dựng biểu đồ và chạy test. Không chạy lại Official Test để chọn cấu hình. Các file dữ liệu theo epoch/step và biểu đồ gốc là nguồn đầy đủ; một số hình trong báo cáo sử dụng trung bình theo fold và số liệu làm tròn bốn chữ số để trình bày.

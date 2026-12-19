@@ -1,0 +1,142 @@
+\section{Kết quả thực nghiệm và so sánh mô hình}
+\subsection{Chỉ số và giao thức báo cáo}
+Phishing là lớp dương. Với TP, TN, FP, FN lần lượt là số dương đúng, âm đúng, dương giả và âm giả, các chỉ số sử dụng gồm:
+\begin{align*}
+\mathrm{Accuracy}&=\frac{TP+TN}{TP+TN+FP+FN}, & \mathrm{Precision}&=\frac{TP}{TP+FP},\\
+\mathrm{Recall}&=\frac{TP}{TP+FN}, & F_1&=\frac{2\,\mathrm{Precision}\,\mathrm{Recall}}{\mathrm{Precision}+\mathrm{Recall}},\\
+\mathrm{FPR}&=\frac{FP}{FP+TN}.
+\end{align*}
+Average precision tổng hợp precision theo các mức tăng recall trên đường precision--recall, không phải ROC-AUC. Với dữ liệu mất cân bằng, AP và recall/FPR phản ánh nhiều thông tin hơn Accuracy đơn lẻ. Các bảng CV dùng trung bình chỉ số theo ba outer folds, trừ khi ghi rõ pooled OOF (gộp toàn bộ dự đoán ngoài fold); hai cách tính không nhất thiết bằng nhau. FPR/recall tại một ngưỡng không đồng nhất với AP trên toàn dải score.
+
+\subsection{Baseline và ablation E1/E2}
+\begin{table}[H]
+\centering\caption{Kết quả baseline E1 tuần 4 (trung bình outer CV, tỷ lệ từ 0 đến 1)}
+\small\begin{tabular}{lrrrrr}\toprule Mô hình & AP & Precision & Recall & F1 & FPR \\\midrule
+Dummy & 0,1586 & 0 & 0 & 0 & 0 \\
+LR & 0,5942 & 0,7300 & 0,3269 & 0,4500 & 0,0230 \\
+LR balanced & 0,5577 & 0,3449 & 0,8071 & 0,4831 & 0,2894 \\\bottomrule\end{tabular}
+\par\footnotesize Nguồn: \cite{baseline}; ngưỡng 0,5, chọn baseline bằng F1.
+\end{table}
+Dummy không phát hiện lớp dương dù Accuracy có thể cao. LR balanced tăng recall hơn 48 điểm phần trăm nhưng FPR tăng rất lớn; ở Validation 23/24 phishing được phát hiện, đồng thời cảnh báo nhầm 646/1.561 benign. Đây là lý do nhóm cần nghiên cứu các mô hình và điểm vận hành khác, thay vì chỉ tối ưu recall hoặc F1 của một baseline.
+
+\begin{table}[H]
+\centering\caption{Ablation E1 và E2 sơ bộ tuần 5 trên cùng outer folds}
+\small\begin{tabular}{lrrrrrr}\toprule & \multicolumn{2}{c}{AP} & \multicolumn{2}{c}{F1} & \multicolumn{2}{c}{FPR (\%)}\\
+Mô hình & E1 & E2 & E1 & E2 & E1 & E2 \\\midrule
+LR & .5942 & .6417 & .4500 & .4944 & 2.30 & 2.27 \\
+LR balanced & .5577 & .6306 & .4831 & .5439 & 28.94 & 18.28 \\
+SVM RBF & .6426 & .6545 & .5596 & .5961 & 1.45 & 1.55 \\
+MLP & .6992 & .7335 & .5989 & .6315 & 2.32 & 1.76 \\
+HistGB & .6979 & .7224 & .6066 & .6272 & 2.01 & 1.92 \\\bottomrule\end{tabular}
+\par\footnotesize Nguồn: \cite{ablation}; E2 v0 có 37 tham chiếu thương hiệu nháp, khác E2 v1 đã rà soát ở tuần 6.
+\end{table}
+
+E2 tăng AP ở cả năm cấu hình, đáng chú ý MLP tăng 0,0343 và HistGB tăng 0,0245. Tuy nhiên chỉ 578/13.078 URL Train (4,42\%) có ít nhất một tín hiệu brand (342 phishing, 236 benign). Với MLP, trong nhóm có tín hiệu brand, TP tăng từ 225 lên 315 và FN giảm từ 117 xuống 27, nhưng FP tăng từ 2 lên 14. Trong nhóm không có brand, FN lại tăng từ 959 lên 1.000. Tổng FP giảm 255 xuống 194 và FN giảm 1.076 xuống 1.027. Hiệu quả không đồng đều giữa các nhóm mẫu.
+
+Trên Validation, AP của MLP E1/E2 là 0,4314/0,3762; F1 tăng từ 0,3288 lên 0,3824, FP 37 xuống 31 và FN 12 xuống 11. HistGB E1/E2 có AP 0,4338/0,4278; F1 tăng 0,4063 lên 0,4590, FP 27 xuống 23 và FN 11 xuống 10. Vì vậy tăng AP trên CV không bảo đảm tăng AP trên Validation. \cite{ablation}
+
+\subsection{Benchmark 13 cấu hình tuần 6}
+E2 v1 dùng 45 tham chiếu thương hiệu đã rà soát. Bảng dưới đây tách nhóm đầu vào số và nhóm chuỗi ký tự thô. Cột thời gian là p50 desktop batch 128 và dung lượng là kích thước mô hình được lưu; đây không phải latency một URL trên Android hay RAM chạy thực tế.
+\begin{table}[H]
+\centering\caption{Kết quả outer CV tuần 6 theo đầu vào và thuật toán}\label{tab:week6}
+\small\begin{tabular}{llrrrrrr}\toprule Đầu vào & Mô hình & AP & Recall (\%) & FPR (\%) & F1 & ms & KiB \\\midrule
+E2 & CatBoost & .7332 & 49.81 & 1.57 & .6292 & 1.228 & 225.05 \\
+E2 & MLP & .7264 & 50.10 & 1.88 & .6259 & 1.229 & 35.84 \\
+E2 & HistGB & .7230 & 50.68 & 2.00 & .6279 & 2.978 & 143.55 \\
+E2 & LightGBM & .7222 & 49.66 & 1.84 & .6222 & 2.057 & 181.38 \\
+E2 & Balanced RF & .7192 & 73.24 & 16.45 & .5630 & 20.728 & 21771.63 \\
+E2 & XGBoost & .7183 & 46.29 & 1.39 & .6014 & 1.820 & 222.93 \\
+E2 & Random Forest & .7176 & 73.09 & 17.07 & .5557 & 21.007 & 5275.26 \\
+E2 & Extra Trees & .7065 & 81.77 & 25.52 & .5164 & 18.841 & 3218.21 \\
+E2 & SVM RBF & .6547 & 46.29 & 1.56 & .5990 & 34.205 & 531.14 \\
+E2 & LR & .6432 & 36.84 & 2.28 & .4942 & 1.162 & 2.44 \\
+E2 & LR balanced & .6327 & 74.35 & 19.24 & .5390 & 1.138 & 2.45 \\
+Raw URL & TF-IDF + Linear SVM & .9256 & 77.77 & 1.14 & .8463 & 4.889 & 1523.58 \\
+Raw URL & TF-IDF + LR & .9222 & 70.83 & 0.77 & .8098 & 5.647 & 1523.72 \\\bottomrule\end{tabular}
+\par\footnotesize Nguồn: \cite{week6}; score native của mỗi mô hình, chưa phải ngưỡng phát hành cuối.
+\end{table}
+\begin{figure}[H]
+\centering\includegraphics[width=.83\textwidth]{img/week6_ap.pdf}
+\caption{AP trung bình outer CV của 13 cấu hình tuần 6. Hai mô hình TF-IDF ký tự có AP cao hơn nhóm E2 số trong thí nghiệm này.}\label{fig:week6}
+\end{figure}
+Kết quả ủng hộ học trực tiếp cấu trúc chuỗi URL: Linear SVM có AP 0,9256 so với CatBoost 0,7332 (cao nhất nhóm E2). Tuy nhiên toàn bộ 2.074 phishing Core Train không có scheme trong chuỗi gốc, trong khi 1.659 benign có scheme. Mô hình raw có thể học dấu vết thu thập dữ liệu thay vì tín hiệu nguy cơ thực. Nhóm tiếp tục thử chuẩn hóa và phối hợp hai nhánh để kiểm tra vấn đề này. \cite{week6,research}
+
+\begin{table}[H]
+\centering\caption{Kết quả bổ sung trên Core Validation tuần 6 (1.585 URL)}
+\small\begin{tabular}{lrrrr}\toprule Mô hình & AP & Recall (\%) & FPR (\%) & F1 \\\midrule
+LR & .3489 & 54.17 & 2.05 & .3768 \\
+LR balanced & .3102 & 95.83 & 25.56 & .1031 \\
+SVM RBF & .2448 & 50.00 & 1.41 & .4138 \\
+MLP & .3931 & 50.00 & 2.31 & .3333 \\
+HistGB & .4473 & 58.33 & 1.47 & .4590 \\
+Random Forest & .3854 & 95.83 & 27.87 & .0954 \\
+Extra Trees & .2775 & 100.00 & 42.54 & .0674 \\
+Balanced RF & .3797 & 95.83 & 22.29 & .1165 \\
+LightGBM & .4556 & 41.67 & 1.09 & .3922 \\
+XGBoost & .4780 & 37.50 & 1.09 & .3600 \\
+CatBoost & .4488 & 58.33 & 1.47 & .4590 \\
+TF-IDF + Linear SVM & .4011 & 54.17 & 1.99 & .3824 \\
+TF-IDF + LR & .3540 & 50.00 & 1.73 & .3810 \\\bottomrule\end{tabular}
+\par\footnotesize Nguồn: \cite{week6}. Chỉ có 24 mẫu phishing; kết quả không dùng để chọn lại Teacher.
+\end{table}
+Validation có 1,51\% phishing, khác mức 15,86\% của Core Train. AP phụ thuộc vào prevalence; sự giảm AP và recall là dấu hiệu cần khảo sát distribution shift, không tự động chứng minh quá khớp. Tại ngưỡng mục tiêu FPR 2\% trên fitting, tuần 6 ghi nhận raw SVM có recall outer 81,97\%, FPR thực tế 1,83\%, F1 0,8554; LR raw có recall 80,57\%, FPR 2,11\%. FPR mục tiêu không bảo đảm FPR thực đạt ở dữ liệu khác.
+
+\subsection{Nghiên cứu biểu diễn URL và mạng neural}
+\begin{table}[H]
+\centering\caption{Kết quả khảo sát URL mở rộng (trung bình outer CV)}\label{tab:research}
+\small\begin{tabular}{lrrrr}\toprule Biểu diễn / mô hình & AP & Recall (\%) & FPR (\%) & F1 \\\midrule
+Raw TF-IDF SVM (mốc) & .9256 & 77.77 & 1.14 & .8463 \\
+Hybrid E2, weight 0,25 & .9232 & 72.13 & 1.03 & .8123 \\
+Raw TF-IDF LR (mốc) & .9222 & 70.83 & 0.77 & .8098 \\
+Hybrid brand & .9220 & 70.73 & 0.80 & .8085 \\
+Log TF & .9218 & 71.46 & 0.97 & .8091 \\
+Binary & .9218 & 71.50 & 0.96 & .8097 \\
+Count & .9218 & 71.41 & 0.98 & .8086 \\
+Hybrid E2 & .9200 & 73.14 & 1.09 & .8175 \\
+Hybrid E2, weight 4 & .9184 & 73.00 & 1.14 & .8155 \\
+Hybrid E1 & .9183 & 72.71 & 1.02 & .8163 \\
+Canonical lower & .9145 & 69.72 & 0.92 & .7987 \\
+Canonical & .9145 & 69.72 & 0.92 & .7987 \\
+Char + regex & .9137 & 71.70 & 1.16 & .8061 \\
+Host only & .9136 & 69.72 & 0.92 & .7987 \\
+BERT URL & .8891 & 76.28 & 3.20 & .7888 \\
+BPE & .8798 & 65.09 & 1.28 & .7571 \\
+Unigram & .8767 & 65.62 & 1.39 & .7584 \\
+WordPiece & .8706 & 63.89 & 1.31 & .7479 \\
+L1 selector & .8621 & 52.02 & 0.88 & .6636 \\
+Char-CNN & .8036 & 51.89 & 1.67 & .6419 \\
+CatBoost E2 (mốc) & .7332 & 49.81 & 1.57 & .6292 \\
+Regex & .7186 & 51.06 & 1.57 & .6405 \\
+FT-Transformer & .6512 & 39.83 & 1.94 & .5258 \\
+FastText-style & .3450 & 0.00 & 0.00 & .0000 \\\bottomrule\end{tabular}
+\par\footnotesize Nguồn: \cite{research}, bảng kết quả gồm 21 biến thể nghiên cứu và ba mốc so sánh; không phải 24 kiến trúc độc lập.
+\end{table}
+BERT là mạng neural tốt nhất trong nhóm khảo sát về AP (0,8891), nhưng vẫn thấp hơn Linear SVM raw, đồng thời FPR native cao hơn. Hybrid E2 trọng số 0,25 tiến gần mốc raw SVM về AP, song recall thấp hơn ở điểm native. FastText-style không dự đoán dương tại ngưỡng mặc định dù AP khác 0; đây là ví dụ về khác biệt giữa năng lực xếp hạng và lựa chọn ngưỡng. Với ngân sách epoch ngắn và cấu hình đã thực nghiệm, không thể kết luận mạng neural nói chung kém hơn mô hình tuyến tính. Các lựa chọn được đánh giá trên đúng dữ liệu, biểu diễn và budget đã khóa.
+
+
+\subsection{Đường học và nhận xét hội tụ}\label{sec:curves}
+Nhóm bổ sung 41 lần chạy chẩn đoán với 3.762 điểm quan sát, giữ phân hoạch theo domain và cấu hình nghiên cứu; không thay trọng số các mô hình phát hành. Loss dùng để so sánh Train--Validation trong các hình là BCE trên nhãn thật sau mỗi epoch (nats/URL), khác optimizer loss bình quân mini-batch. Accuracy được đo tại ngưỡng phân loại 0,5 trong các chẩn đoán neural; AP cung cấp thông tin xếp hạng độc lập với ngưỡng. Với outer replay, Validation là phần holdout của fold trong Official Train, không phải Official Validation. MLP còn có replay full-Train trên Official Validation. Student được ghi tại các bước optimizer, không quy đổi thành epoch giả. \cite{evidence}
+
+\begin{figure}[H]
+\centering\includegraphics[width=.97\textwidth]{img/replay_mlp.pdf}
+\caption{MLP E2 v1: BCE và Accuracy từng epoch của lần chạy full-Train (258 epoch), đánh giá trên Official Validation. Nguồn: \repo{reports/tables/learning_curves/mlp_e2_v1.csv}{mlp\_e2\_v1.csv}.}\label{fig:mlpcurve}
+\end{figure}
+MLP E2 v1 giảm BCE Train từ 0,4684 xuống 0,2290; Validation từ 0,3005 xuống 0,1573, đạt mức thấp nhất 0,1388 tại epoch 245. Accuracy Validation cuối đạt 96,97\%, cao hơn Train 91,09\%, nhưng AP tương ứng chỉ 0,3931 so với 0,7557. Sự chênh lệch prevalence khiến Accuracy/BCE khác nhau ngay cả khi khả năng phân biệt suy giảm. Validation loss dao động và tăng sau điểm cực tiểu; đây là dấu hiệu hạn chế tổng quát hóa, không dùng để đổi epoch của mô hình đã khóa. Trong ba outer folds, BCE gap cuối là 0,0173--0,0335; AP gap 0,0277--0,0558. MLP E1 và E2 v0 có kết quả chi tiết trong cùng thư mục; không dùng số epoch của lần fit này thay cho fold khác.
+
+\begin{figure}[H]
+\centering\includegraphics[width=.89\textwidth,height=.75\textheight,keepaspectratio]{img/replay_neural.pdf}
+\caption{BCE và Accuracy Train--Validation từng epoch của bốn neural URL models; trung bình số học trên ba outer replays, mỗi epoch có đủ ba fold. Nguồn: \repodir{reports/tables/learning_curves/}{CSV đường học}.}\label{fig:loss}
+\end{figure}
+\begin{table}[H]
+\centering\caption{Kết quả cuối ngân sách neural URL (trung bình ba replay folds)}
+\small\begin{tabular}{lrrrrrr}\toprule Mô hình & BCE Train & BCE Val & Acc. Train & Acc. Val & AP Train & AP Val \\\midrule
+Char-CNN & .1981 & .2166 & .9215 & .9096 & .8496 & .8036 \\
+FastText-style & .4509 & .4536 & .8414 & .8414 & .3850 & .3450 \\
+FT-Transformer & .2722 & .2820 & .8983 & .8924 & .6837 & .6626 \\
+BERT-tiny & .0698 & .1684 & .9750 & .9352 & .9768 & .8820 \\
+\bottomrule\end{tabular}
+\par\footnotesize BCE tính theo nats/URL; các chỉ số còn lại thuộc [0,1]. Nguồn: \repo{reports/tables/learning_curves/gap_by_run.csv}{gap\_by\_run.csv}. Đây là replay, không thay cho benchmark ở Bảng~\ref{tab:research}.
+\end{table}
+Char-CNN giảm BCE ở cả hai phần dữ liệu, AP Validation tăng từ 0,5611 lên 0,8036, chưa có bằng chứng đã hội tụ sau bốn epoch. FastText-style giảm loss nhưng Accuracy giữ gần tỷ lệ lớp đa số 84,14\%; AP huấn luyện/kiểm định đều thấp. Điều này phù hợp với underfitting hoặc điểm vận hành chưa hữu ích trong ngân sách đã thử. FT-Transformer giảm loss nhanh đầu quá trình, nhưng Validation loss trung bình tăng nhẹ từ 0,2819 lên 0,2820 ở epoch cuối (fold 0 tăng rõ hơn); cần tránh suy diễn hội tụ. BERT-tiny học nhanh, nhưng gap BCE cuối giữa fitting và holdout là 0,092--0,107 nats/URL, và AP gap trung bình khoảng 0,095. Đây là tín hiệu overfitting đáng chú ý; chỉ có hai epoch nên không đủ kết luận diễn biến dài hạn.
+
+MLP số tái lập scores lịch sử gần sai số số học; FT-Transformer và BERT-tiny có chênh lệch so với lần huấn luyện lịch sử trên môi trường khác, dù đã kiểm tra cấu hình và checkpoint. Báo cáo dùng các đường replay để nhận xét quá trình học, giữ bảng benchmark lịch sử cho quyết định lựa chọn mô hình. Toàn bộ log theo fold, AP, thời lượng, tốc độ học và các hình gốc được lưu trong \repodir{reports/tables/learning_curves/}{learning\_curves} và \repodir{reports/figures/learning_curves/}{hình gốc}. Không điều chỉnh mô hình phát hành từ kết quả chẩn đoán.
