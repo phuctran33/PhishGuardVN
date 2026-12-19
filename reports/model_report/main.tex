@@ -1,0 +1,56 @@
+\documentclass[12pt]{article}
+\usepackage{hcmus-report-template}
+\usepackage{array,tabularx,longtable,ragged2e}
+\usepackage{caption}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric}
+\usepackage{enumitem}
+\usepackage{placeins}
+\setlength{\parindent}{0pt}
+\renewcommand{\baselinestretch}{1.5}
+\setlength{\parskip}{3pt}
+\setlength{\emergencystretch}{2em}
+\setlength{\tabcolsep}{5pt}
+\captionsetup{font=small,labelfont=bf,justification=centering}
+\setlist{nosep,leftmargin=1.6em}
+\newcolumntype{Y}{>{\RaggedRight\arraybackslash}X}
+\newcommand{\coursename}{CSC14005 -- Xây dựng và Triển khai Hệ thống Học máy Ứng dụng}
+\newcommand{\reportname}{PhishGuardVN: Phát hiện nguy cơ lừa đảo từ URL}
+\newcommand{\reporttitle}{Báo cáo về mô hình}
+\newcommand{\revision}{cc6587fd894fccc26d556b64ca6f71c547ed9b2e}
+\newcommand{\repo}[2]{\href{https://github.com/phuctran33/PhishGuardVN/blob/cc6587fd894fccc26d556b64ca6f71c547ed9b2e/#1}{#2}}
+\newcommand{\repodir}[2]{\href{https://github.com/phuctran33/PhishGuardVN/tree/cc6587fd894fccc26d556b64ca6f71c547ed9b2e/#1}{#2}}
+\lhead{\reporttitle{} -- PhishGuardVN}
+\rhead{Trường Đại học Khoa học Tự nhiên -- ĐHQG HCM\\CSC14005 -- Hệ thống học máy ứng dụng}
+\lfoot{PhishGuardVN \enspace | \enspace Nhóm 4}
+\definecolor{ink}{HTML}{174963}
+\hypersetup{pdfauthor={Nhóm 4},pdftitle={PhishGuardVN - Báo cáo về mô hình},urlcolor=ink,citecolor=ink,linkcolor=ink}
+\begin{document}
+\pagenumbering{roman}
+\hypersetup{pageanchor=false}
+\input{content/title.tex}
+\hypersetup{pageanchor=true}
+\begingroup
+\small
+\renewcommand{\baselinestretch}{1.15}\selectfont
+\tableofcontents
+\clearpage
+\listoftables
+\clearpage
+\listoffigures
+\clearpage
+\endgroup
+\pagenumbering{arabic}
+\setcounter{page}{1}
+\input{content/01_problem_data}
+\input{content/02_models_training}
+\input{content/03_experiments}
+\input{content/04_teacher_student}
+\input{content/05_official_test}
+\input{content/06_discussion_deployment}
+\clearpage
+\input{ref/ref.tex}
+\clearpage
+\appendix
+\input{appendix/appendix.tex}
+\end{document}

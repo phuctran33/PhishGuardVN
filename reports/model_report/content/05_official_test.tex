@@ -1,0 +1,72 @@
+\section{Đánh giá cuối kỳ trên Official Test}\label{sec:testfinal}
+\subsection{Giao thức đánh giá và tính toàn vẹn dữ liệu}
+Nhóm đăng ký quy trình đánh giá tại \texttt{14fca92} và cố định dữ liệu, mô hình, tiền xử lý, ngưỡng quyết định cùng các chỉ số tại \texttt{c589c44} lúc 13:31:59 UTC ngày 06/12/2026. Lần đánh giá diễn ra từ 13:32:28 đến 13:32:38 UTC. Nhóm lưu kết quả tại \texttt{ed66c2f}. Các chỉ số dưới đây đo chất lượng phân loại bằng Python trên các mô hình đã cố định. Kiểm thử trên thiết bị Android được trình bày riêng ở Mục 7.4 \cite{testfinal,evidence}.
+
+Tập Test gốc gồm 8.941 URL (2.673 Gold, 1.659 Silver, 4.609 Bronze); đánh giá định lượng sử dụng 4.332 Gold/Silver theo phạm vi nhãn Core đã định. Tất cả 3.845 benign và 487 phishing đều đủ điều kiện, không có mẫu lỗi parser. Bronze không thuộc cohort dùng để tính metric, không bị loại vì dự đoán sai. Có hai nhóm canonical trùng (bốn URL), giữ nguyên toàn bộ; không có ID hay URL thô trùng. Audit kiểm tra ID, URL thô, URL canonical, registrable domain: không có overlap với Train, Validation hoặc 8.192 mẫu Bronze đã dùng để fit Student. Có 4.332/4.332 vector E2 hữu hạn và 9 vector Student TF-IDF bằng 0, vẫn được chấm theo mô hình khóa. Coverage của từng mô hình là 100\%. Độ độc lập theo nhóm đã kiểm định không loại trừ liên hệ theo nguồn hoặc chiến dịch. \cite{testfinal}
+
+\begin{table}[H]
+\centering\caption{Danh sách mô hình và điểm vận hành khóa trước khi chấm}
+\small\begin{tabularx}{\textwidth}{p{.23\textwidth}p{.21\textwidth}Y}
+\toprule Mô hình & Ngưỡng & Quy tắc và vai trò \\\midrule
+Teacher v2 & 0,6945740701 & Điểm sigmoid của mô hình kết hợp $\geq$ ngưỡng; mô hình phát hành \\
+Student int8 & 0,72961075 & Điểm sigmoid $\geq$ ngưỡng; mặc định trên Android \\
+Teacher v1 & 0 & Native decision/margin LinearSVC; mốc lịch sử \\
+Dummy E1 & 0,5 & Native predict, lớp đa số; mốc tham chiếu \\
+LR balanced E1 & 0,5 & Native predict; mốc tăng recall bằng cân bằng lớp \\
+CatBoost E2 & 0,5 & Native predict; đối chứng boosting trên E2 \\
+\bottomrule\end{tabularx}
+\par\footnotesize Nguồn: \repo{reports/tables/official_test/freeze.json}{freeze.json}. Ba đối chứng Dummy/LR/CatBoost refit từ Train trước freeze; không chọn bằng Test. Các score có loại khác nhau, không so trực tiếp giá trị tuyệt đối như xác suất hiệu chuẩn.
+\end{table}
+
+\subsection{Kết quả định lượng và ma trận nhầm lẫn}
+\begin{table}[H]
+\centering\caption{Kết quả Official Test của sáu mô hình trên cùng 4.332 URL (đơn vị: \%)}\label{tab:testmetrics}
+\small\begin{tabular}{lrrrrrr}
+\toprule Mô hình & Accuracy & Precision & Recall & F1 & AP & ROC-AUC \\\midrule
+Teacher v2 & 92,13 & 87,63 & 34,91 & 49,93 & 77,38 & 95,06 \\
+Student int8 & 91,78 & 85,41 & 32,44 & 47,02 & 71,37 & 93,83 \\
+Teacher v1 & 91,69 & 83,60 & 32,44 & 46,75 & 70,13 & 94,07 \\
+Dummy E1 & 88,76 & 0,00$^*$ & 0,00 & 0,00 & 11,24 & 50,00 \\
+LR balanced E1 & 81,95 & 36,38 & 80,90 & 50,19 & 61,22 & 91,32 \\
+CatBoost E2 & 91,94 & 81,08 & 36,96 & 50,78 & 65,24 & 91,67 \\
+\bottomrule\end{tabular}
+\par\footnotesize Nguồn: \repo{reports/tables/official_test/metrics.csv}{metrics.csv}. $^*$Dummy không dự đoán mẫu dương; precision không xác định theo công thức, bảng dùng quy ước 0 của evaluator. AP là Average Precision, không phải ROC-AUC hay tích phân hình thang PR.
+\end{table}
+\begin{table}[H]
+\centering\caption{Số dự đoán theo từng loại (URL), balanced accuracy và tỷ lệ lỗi trên Official Test}\label{tab:testconfusion}
+\small\begin{tabular}{lrrrrrrr}
+\toprule Mô hình & TN & FP & FN & TP & Bal. Acc. (\%) & FPR (\%) & FNR (\%) \\\midrule
+Teacher v2 & 3.821 & 24 & 317 & 170 & 67,14 & 0,624 & 65,09 \\
+Student int8 & 3.818 & 27 & 329 & 158 & 65,87 & 0,702 & 67,56 \\
+Teacher v1 & 3.814 & 31 & 329 & 158 & 65,82 & 0,806 & 67,56 \\
+Dummy E1 & 3.845 & 0 & 487 & 0 & 50,00 & 0,000 & 100,00 \\
+LR balanced E1 & 3.156 & 689 & 93 & 394 & 81,49 & 17,919 & 19,10 \\
+CatBoost E2 & 3.803 & 42 & 307 & 180 & 67,93 & 1,092 & 63,04 \\
+\bottomrule\end{tabular}
+\par\footnotesize Specificity = $1-\mathrm{FPR}$. Mỗi hàng có TN+FP=3.845, TP+FN=487; coverage 100\%. Nguồn: \cite{testfinal}.
+\end{table}
+\begin{figure}[H]
+\centering\includegraphics[width=.98\textwidth]{img/official_test_confusion.pdf}
+\caption{Ma trận nhầm lẫn Official Test; số trong ô là số URL, độ đậm chuẩn hóa theo từng hàng nhãn thật để không che khuất lớp thiểu số. Nguồn: \repo{reports/tables/official_test/metrics.csv}{metrics.csv}.}\label{fig:testcm}
+\end{figure}
+Teacher v2 có AP và ROC-AUC cao nhất trong sáu mô hình, nhưng không đạt recall cao nhất hay F1 cao nhất ở các ngưỡng đã khóa. Với 170/487 phishing được phát hiện, 317 mẫu bị bỏ sót; FPR thấp 0,624\% (24/3.845). LR balanced bắt được 394 phishing, đổi lại 689 cảnh báo nhầm (FPR 17,919\%). CatBoost đạt F1 0,5078, nhỉnh hơn Teacher v2 0,4993 ở hai điểm vận hành khác nhau. Vì vậy, không dùng một chỉ số duy nhất để kết luận mô hình tốt nhất cho mọi ứng dụng. Dummy có Accuracy 88,76\% dù không phát hiện phishing nào; đây là minh chứng trực tiếp cho hạn chế của Accuracy trên dữ liệu mất cân bằng.
+
+Student đạt AP 0,7137, thấp hơn Teacher v2 0,0601, recall thấp hơn 2,46 điểm phần trăm và FPR cao hơn khoảng 0,078 điểm phần trăm. So với Teacher v1, Student có cùng TP/FN, ít hơn bốn FP và AP cao hơn 0,0124; ROC-AUC lại thấp hơn nhẹ. Student đánh đổi chất lượng lấy dung lượng và triển khai ngoại tuyến. Không khẳng định ưu thế có ý nghĩa thống kê trên Test khi chưa có phân tích bất định tương ứng. Các đường \repo{reports/figures/official_test/pr.svg}{Precision--Recall}, \repo{reports/figures/official_test/roc.svg}{ROC} và \repo{reports/figures/official_test/score_distribution.svg}{phân bố score} cùng các điểm gốc đã được lưu trong repo để truy vết. Không sử dụng các đường này để chọn lại ngưỡng sau khi xem Test.
+
+\subsection{So sánh Train--Test tại ngưỡng đã khóa}
+\begin{table}[H]
+\centering\caption{Đối chiếu Train resubstitution và Official Test (đơn vị: \%)}\label{tab:train-test}
+\small\begin{tabular}{lrrrrrr}
+\toprule & \multicolumn{2}{c}{Accuracy} & \multicolumn{2}{c}{Recall} & \multicolumn{2}{c}{AP} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Mô hình & Train & Test & Train & Test & Train & Test \\\midrule
+Teacher v2 & 99,17 & 92,13 & 94,94 & 34,91 & 99,96 & 77,38 \\
+Student int8 & 96,31 & 91,78 & 80,42 & 32,44 & 96,59 & 71,37 \\
+Teacher v1 & 99,10 & 91,69 & 94,99 & 32,44 & 99,84 & 70,13 \\
+Dummy E1 & 84,14 & 88,76 & 0,00 & 0,00 & 15,86 & 11,24 \\
+LR balanced E1 & 73,05 & 81,95 & 80,67 & 80,90 & 56,13 & 61,22 \\
+CatBoost E2 & 91,42 & 91,94 & 52,12 & 36,96 & 76,30 & 65,24 \\
+\bottomrule\end{tabular}
+\par\footnotesize Train resubstitution: đánh giá lại 13.078 mẫu mà mô hình đã học, không phải OOF. Test: 4.332 mẫu. Nguồn: \repo{reports/tables/ml_evidence/frozen_train_test_comparison.csv}{frozen\_train\_test\_comparison.csv}.
+\end{table}
+Teacher v2 có chênh recall Train--Test khoảng 60,03 điểm phần trăm, AP khoảng 22,58 điểm; Teacher v1 và Student cũng có gap lớn. Đây là bằng chứng về hạn chế tổng quát hóa và phù hợp với dấu hiệu quá khớp trên Train, nhưng Train resubstitution lạc quan và phân phối giữa các tập khác nhau. Không thể quy toàn bộ chênh lệch cho overfitting. LR balanced có recall ổn định hơn nhưng FPR vẫn cao, trong khi AP thấp hơn Teacher. Mục~\ref{sec:discussion} phân tích chi tiết các yếu tố dữ liệu, đường học và biện pháp giảm rủi ro.

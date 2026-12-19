@@ -1,0 +1,82 @@
+\section{Lựa chọn mô hình và cấu hình huấn luyện}\label{sec:models}
+\subsection{Thiết kế thí nghiệm và tiêu chí lựa chọn}
+Nhóm triển khai theo từng giai đoạn để tách tác động của biểu diễn đầu vào, thuật toán và ngưỡng quyết định. Baseline Dummy và Logistic Regression kiểm tra giá trị của đặc trưng E1; các mô hình phi tuyến kiểm tra khả năng học tương tác giữa các đặc trưng. Các mô hình văn bản học trực tiếp mẫu ký tự trong URL, nhằm giữ thông tin mà các đặc trưng đếm có thể làm mất. Stacking kết hợp hai loại biểu diễn; Student hướng đến giảm kích thước để suy luận trên thiết bị. Các mô hình được khảo sát nhiều hơn số mô hình được phát hành.
+
+Giao thức từ tuần 5 sử dụng nested group cross-validation: ba outer folds cố định, hai inner folds thuộc phần fitting của từng outer fold, seed 42. Mô hình, scaler, bộ từ vựng, bộ chọn đặc trưng và IDF được fit trong đúng phần fitting; chọn cấu hình bằng average precision (AP) trung bình inner folds. Khi khóa ứng viên, có bước tìm cấu hình và refit trên toàn Core Train. Validation chính thức được dùng để báo cáo bổ sung; không chọn lại cấu hình Teacher dựa trên kết quả Validation hoặc Test. Các lần khảo sát dùng lại outer folds nên vẫn có nguy cơ thiên lệch do lựa chọn qua nhiều thử nghiệm. \cite{week5,week6,stacking}
+
+\subsection{Mô hình trên đặc trưng số}
+\begin{table}[H]
+\centering\caption{Các thuật toán số, mục đích khảo sát và cấu hình tuần 5--6}\label{tab:params}
+\small\begin{tabularx}{\textwidth}{p{.22\textwidth}YY}
+\toprule Thuật toán & Lý do lựa chọn & Cấu hình, lưới tìm kiếm \\\midrule
+Dummy most frequent & Mốc không học đặc trưng & Luôn chọn lớp phổ biến \\
+Logistic Regression (LR) & Mốc tuyến tính, dễ diễn giải & $C=1$, max\_iter=2000; thường và class\_weight=balanced \\
+SVM RBF & Ranh giới phi tuyến & $C\in\{0.5,2\}$, gamma=scale, cache 256 MB \\
+MLP & Học tương tác đặc trưng & 32 hoặc 32--16 nút ẩn; ReLU; Adam; $\alpha=0.001$, batch 256, tối đa 1000 vòng, n\_iter\_no\_change=20 \\
+HistGradientBoosting (HistGB) & Boosting trên đặc trưng số & 150 vòng, tốc độ học 0,1, L2=1; 7 hoặc 15 lá; early stopping tắt \\
+Random Forest / Extra Trees & Tổ hợp cây, giảm phương sai & 200 cây, min\_samples\_leaf=2, max\_features=sqrt, depth 12 hoặc None; cân bằng trọng số lớp \\
+Balanced RF & Kiểm tra cân bằng lớp bằng lấy mẫu & 200 cây, lá tối thiểu 2, depth 12/None; sampling=all, replacement=True, bootstrap=False \\
+LightGBM & Boosting histogram hiệu quả & 200 cây, tốc độ học 0,05, min\_child\_samples=20, L2=1; lá 7/15 \\
+XGBoost & Boosting có regularization & 200 cây, tốc độ học 0,05, hist, L2=1; depth 3/5 \\
+CatBoost & Boosting đối chứng mạnh & 200 vòng, tốc độ học 0,05, L2=3; depth 4/6; không dùng eval\_set để chọn best model \\
+\bottomrule\end{tabularx}
+\par\footnotesize Nguồn: \repo{notebooks/05_advanced_models.ipynb}{Notebook tuần 5}, \repo{notebooks/06_teacher_v1.ipynb}{Notebook tuần 6}, \cite{week6}. LR/SVM/MLP dùng StandardScaler trong pipeline khi được khai báo; không chuẩn hóa bằng toàn bộ dữ liệu trước CV.
+\end{table}
+
+LR số dùng L-BFGS, LR văn bản dùng LIBLINEAR; RBF SVM dùng LIBSVM (tối ưu kiểu SMO), LinearSVC dùng LIBLINEAR. Với LR, $p=\sigma(w^Tx+b)$, hàm mất mát logistic nhị phân có phạt L2; $C$ là nghịch đảo độ mạnh regularization. Balanced LR tăng trọng số lớp thiểu số, giúp recall nhưng có thể tăng FP. Hàm hinge của SVM phạt các điểm vi phạm biên, phù hợp với mục tiêu tìm biên phân cách rộng; SVM RBF dùng kernel $\exp(-\gamma\|x-x'\|^2)$, không có epoch theo nghĩa mạng neural. LinearSVC sử dụng margin và squared hinge theo mặc định thư viện. RF/Extra Trees dùng tổng hợp cây; balanced RF lấy mẫu trong từng fit. Các biến thể boosting tối ưu hàm mất mát phân loại qua các vòng thêm cây; XGBoost dùng binary:logistic, CatBoost dùng Logloss.  \cite{sklearn,week6}
+
+MLP sklearn tối ưu binary log loss cộng phạt L2 bằng Adam. MLP sklearn sử dụng ReLU ở tầng ẩn và đầu ra logistic cho phân loại nhị phân. Cấu hình mặc định Adam có tốc độ học ban đầu 0,001; code đặt rõ batch, regularization và giới hạn vòng lặp, không thiết lập scheduler riêng hoặc early stopping bằng tập Validation. Với $d$ đầu vào và $h$ nút ẩn, số tham số của MLP một tầng ẩn là $(d+1)h+(h+1)$. E1 (12 đầu vào) với 32 nút có 449 tham số; cấu hình 32--16 có 961 tham số. E2 (20 đầu vào) tương ứng 705 hoặc 1.217 tham số. Số tham số bao gồm bias và không tính tham số của scaler.
+\begin{figure}[H]
+\centering\includegraphics[width=.85\textwidth]{img/baseline_mlp.pdf}
+\caption{Hai cấu hình MLP sklearn được khảo sát trên E1/E2. Đầu ra sigmoid cho bài toán hai lớp.}
+\end{figure}
+
+\subsection{Biểu diễn chuỗi URL và mô hình văn bản}\label{sec:research}
+Teacher v1 được khảo sát trên ký tự n-gram thay vì chỉ các đặc trưng số. TF-IDF dùng char n-gram 3--5, min\_df=2, tối đa 50.000 đặc trưng, sublinear TF và giữ chữ hoa/thường; bộ từ vựng học riêng từng fitting fold. Linear SVM và LR (liblinear) thử $C=0,5$ hoặc 2, giới hạn lần lặp tương ứng 10.000 và 2.000. Linear SVM cho điểm margin, không trực tiếp cho xác suất; các phép so sánh ngưỡng sử dụng đúng loại score.
+
+Nghiên cứu URL mở rộng 21 nhóm thí nghiệm, 42 cấu hình với 325 fit thành công. Nhóm khảo sát: ghép sparse TF-IDF và E1/E2 (trọng số numeric 0,25/1/4); canonical URL và biến thể lower/host-only; regex theo thành phần, char+regex; Count, binary, log-TF; BPE, WordPiece, Unigram (vocabulary tối đa 2.048); chọn đặc trưng L1; và bốn mô hình neural. Nhiều cấu hình là biến thể biểu diễn của cùng một họ thuật toán, không được tính như các kiến trúc độc lập. \cite{research}
+
+Canonical URL chuẩn hóa host bằng IDNA, bỏ scheme/default port/userinfo/fragment, giữ path/query theo hợp đồng của ứng viên. Các biến thể lower hoặc host-only làm mất thêm thông tin; cần đánh giá sự đánh đổi thay vì giả định mọi chuẩn hóa đều cải thiện AP. Regex dựa trên thành phần URL bổ sung góc nhìn cấu trúc; BPE/WordPiece/Unigram thử nén biểu diễn từ chuỗi. L1 selector được fit trong pipeline, $C=1$. Các biến thể TF-IDF dùng cùng lưới nhỏ để so sánh có kiểm soát.
+
+\subsection{Kiến trúc neural được thực nghiệm}
+\begin{figure}[H]
+\centering\includegraphics[width=.97\textwidth]{img/neural_architectures.pdf}
+\caption{Kiến trúc rút gọn của bốn mô hình neural nghiên cứu; logit được chuyển thành score bằng sigmoid khi suy luận. Nguồn: mã nguồn \texttt{research\_neural.py}.}\label{fig:neural}
+\end{figure}
+\begin{table}[H]
+\centering\caption{Cấu hình kiến trúc và số tham số neural}\label{tab:neural}
+\small\begin{tabularx}{\textwidth}{p{.19\textwidth}YY}
+\toprule Mô hình & Cấu trúc và activation & Tham số học được \\\midrule
+Char-CNN & Chuỗi 256 ký tự; embedding 32; Conv1D kernel 3/5/7, mỗi nhánh 32 kênh, ReLU, global max pooling; ghép 96 chiều, linear 1 & 17.057, 17.185, 17.153 (vocab 47, 51, 50 theo fold) \\
+FastText-style & Token và hashed char subword 3--5; tối đa 512 vị trí; EmbeddingBag mean 32; linear 1 & 259.169 (8.098 hàng embedding) \\
+FT-Transformer & 20 đặc trưng số, token 32 chiều, CLS; 1 encoder, 2 heads, FFN 64, GELU, dropout 0,1; LayerNorm và linear 1 & 9.953 \\
+BERT URL & Checkpoint BERT nhỏ, 2 encoder layers, hidden 128, 2 heads, WordPiece; tối đa 64 token, CLS, linear 1; GELU & 4.369.537 (cả ba fold) \\
+\bottomrule\end{tabularx}
+\par\footnotesize Nguồn: \repo{src/phishguard_vn/research_neural.py}{research\_neural.py}; \cite{research,bert,ft,fasttext}.
+\end{table}
+BERT được khởi tạo từ checkpoint \texttt{google/bert\_uncased\_L-2\_H-128\_A-2} (revision khóa \texttt{30b0a37}). Encoder có hai block, hidden size 128, FFN 512, vocab 30.522 và dropout 0,1. Bảng \ref{tab:neural} dùng số đếm thực tế trong \repo{reports/tables/ml_evidence/architecture.csv}{architecture.csv}; tất cả tham số được khai báo trainable, không có tham số frozen. Hàng PAD của Char-CNN và FastText-style không nhận gradient; điều này không đồng nghĩa toàn bộ embedding bị khóa. FastText-style là biến thể lấy cảm hứng từ subword embedding, không phải bản triển khai chính thức FastText; FT-Transformer là kiến trúc thu gọn theo bài báo gốc. \cite{bert,ft,fasttext,evidence}
+
+Với MLP số, kiến trúc full-Train được chọn gồm 32--16 nút ẩn cho E1 (961 tham số) và 32 nút ẩn cho E2 v0/v1 (705 tham số). Student sparse MLP gồm 262.273 tham số; các đối chứng Student byte-CNN có 2.055 và 3.065 tham số (xem Mục~\ref{sec:kdextra}). Các sơ đồ trong báo cáo mô tả luồng tính toán, không phải tỷ lệ kích thước tệp.
+
+\subsection{Hàm mất mát, optimizer và phương pháp tinh chỉnh}
+Với logit $z$, score $p=\sigma(z)=1/(1+e^{-z})$ và nhãn $y\in\{0,1\}$, hàm BCE được viết:
+\[\mathcal L(y,p)=-y\log p-(1-y)\log(1-p).\]
+Với nhãn nhị phân, BCE là âm log hợp lý của phân phối Bernoulli. Hàm này phạt mạnh các dự đoán sai có độ tin cậy cao. Khi chưng cất tri thức, thay $y$ bằng nhãn mềm trong $[0,1]$ giúp Student học cả mức độ tin cậy của Teacher. Nhóm dùng \texttt{BCEWithLogitsLoss} để tính sigmoid và BCE trong cùng một phép toán ổn định về số.
+
+Các mạng xử lý URL dùng AdamW với hệ số suy giảm trọng số 0,01. Thí nghiệm ban đầu dùng seed 42 và hai luồng CPU. Nhóm chạy lại trên macOS ARM để khảo sát đường học. Char-CNN, FastText-style, FT-Transformer dùng batch 256, tốc độ học 0,001, ngân sách 2 hoặc 4 epoch. BERT dùng batch 64, hai epoch và thử $2\cdot10^{-4}$ hoặc $5\cdot10^{-4}$; các outer refit lưu ở cấu hình $5\cdot10^{-4}$. Nhóm không sử dụng scheduler hoặc early stopping dựa trên Validation. Dropout 0,1 của FT-Transformer, weight decay, regularization L2 và giới hạn độ phức tạp cây là các biện pháp kiểm soát độ phức tạp đã có trong thực nghiệm; không suy diễn chúng đã loại bỏ overfitting.
+
+Không có scheduler riêng cho neural URL và Student; MLP sklearn dùng tốc độ học cố định với Adam và tiêu chí dừng theo training loss. Không dùng Early Stopping theo Official Validation. Việc tinh chỉnh là thử lưới cấu hình hữu hạn trên inner group CV, không phải random search. Quy tắc chọn và mọi score/threshold phải nhất quán với mô hình. Teacher stacking và Student có cấu hình riêng, trình bày tại Mục~\ref{sec:release}.
+
+
+\begin{table}[H]
+\centering\caption{Tóm tắt cấu hình huấn luyện neural theo giao thức đã ghi nhận}\label{tab:neuraltrain}
+\small\begin{tabularx}{\textwidth}{p{.22\textwidth}p{.19\textwidth}p{.13\textwidth}p{.10\textwidth}Y}
+\toprule Mô hình & Objective/optimizer & LR & Batch & Ngân sách, regularization \\\midrule
+MLP E1/E2 & BCE + L2, Adam & 0,001 & 256 & Tối đa 1.000 vòng; L2=0,001; patience 20 theo loss Train \\
+Char-CNN / FastText-style & BCE logits, AdamW & 0,001 & 256 & 2/4 epoch; weight decay 0,01 \\
+FT-Transformer & BCE logits, AdamW & 0,001 & 256 & 2/4 epoch; dropout 0,1; weight decay 0,01 \\
+BERT-tiny & BCE logits, AdamW & 0,0002 hoặc 0,0005 & 64 & 2 epoch; dropout 0,1; weight decay 0,01 \\
+Student MLP & Weighted BCE, Adam & 0,003 & 128 & 384 bước; dropout 0; seed 49 cho gói phát hành \\
+\bottomrule\end{tabularx}
+\par\footnotesize Nguồn: \repo{reports/tables/ml_evidence/training_config.json}{training\_config.json}. LR không có đơn vị; batch tính theo số mẫu; epoch khác optimizer step. Các cấu hình được chọn trong các giai đoạn riêng, không chọn bằng Test.
+\end{table}
